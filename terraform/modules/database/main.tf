@@ -68,3 +68,10 @@ resource "aws_db_instance" "this" {
   final_snapshot_identifier  = var.skip_final_snapshot ? null : "${var.name}-db-final"
   apply_immediately          = true
 }
+
+resource "aws_secretsmanager_secret_rotation" "master" {
+  secret_id = aws_db_instance.this.master_user_secret[0].secret_arn
+  rotation_rules {
+    automatically_after_days = var.master_secret_rotation_days
+  }
+}
