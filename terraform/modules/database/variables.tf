@@ -60,3 +60,9 @@ variable "skip_final_snapshot" {
   type    = bool
   default = true
 }
+
+variable "master_secret_rotation_days" {
+  type        = number
+  description = "How often RDS rotates the master password"
+  default     = 90
+}
