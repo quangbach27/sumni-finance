@@ -1,5 +1,0 @@
-package-lock.json
-pnpm-lock.yaml
-yarn.lock
-src/features/generated
-src/routeTree.gen.ts
