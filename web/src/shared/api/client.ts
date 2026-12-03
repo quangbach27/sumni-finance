@@ -32,7 +32,7 @@ function isTimeoutError(error: unknown) {
   return error instanceof DOMException && error.name === 'TimeoutError';
 }
 
-const getAccessToken = () => 'token_123'; // TODO: read from your auth store
+const getAccessToken = () => 'token-123'; // TODO: read from your auth store
 
 const middleware: Middleware = {
   onRequest: async function ({ request }) {

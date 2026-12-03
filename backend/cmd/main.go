@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/quangbach27/golang-common/http/auth"
 	commonLog "github.com/quangbach27/golang-common/log"
 
 	"backend/internal"
 	"backend/internal/configs"
-	"backend/internal/configs/auth"
 	"backend/internal/ledgers/adapters/bankverifier"
 )
 
@@ -36,10 +36,19 @@ func main() {
 		fatal("failed to create db conn", err)
 	}
 
-	tokenVerifier, err := auth.NewClerkVerifier(config.Clerk.ClerkSecretKey, config.Clerk.AuthorizedParties)
-	if err != nil {
-		fatal("failed to create clerk verifier", err)
-	}
+	// tokenVerifier, err := auth.NewClerkVerifier(config.Clerk.ClerkSecretKey, config.Clerk.AuthorizedParties)
+	// if err != nil {
+	// 	fatal("failed to create clerk verifier", err)
+	// }
+	// TODO: Replace with real token verifier (WorkOS as decision)
+	tokenVerifier := auth.NewStubTokenVerifier()
+	tokenVerifier.Add("token-123", &auth.Session{
+		Subject: "user-123",
+		Role:    "org:office_admin",
+		Extra: map[string]any{
+			"org": "org-srb-123",
+		},
+	})
 
 	svc, err := internal.New(
 		startCtx,
