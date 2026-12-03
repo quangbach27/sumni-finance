@@ -1,3 +1,8 @@
+import { SidebarInset, SidebarProvider } from '@/shared/ui/shadcn/sidebar';
+
+import { AppHeader } from './app-header';
+import { AppSidebar } from './app-sidebar';
+
 /**
  * App shell for authenticated pages.
  *
@@ -47,11 +52,15 @@
 type AppLayoutProps = {
   children: React.ReactNode;
 };
+
 export function AppLayout({ children }: AppLayoutProps) {
   return (
-    <div>
-      App Layout
-      {children}
-    </div>
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <AppHeader />
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

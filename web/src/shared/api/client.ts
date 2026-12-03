@@ -52,14 +52,11 @@ const middleware: Middleware = {
       )
       .catch(() => ({}));
 
-    throw new ApiError(
-      body.message || response.statusText || 'Request failed',
-      {
-        slug: body.slug ?? 'unknown-error',
-        status: response.status,
-        details: body.details,
-      },
-    );
+    throw new ApiError(body.message || response.statusText || 'Request failed', {
+      slug: body.slug ?? 'unknown-error',
+      status: response.status,
+      details: body.details,
+    });
   },
 
   onError: function ({ error }) {

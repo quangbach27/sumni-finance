@@ -22,8 +22,7 @@ function shouldRetry(failureCount: number, error: unknown) {
   if (error.slug === 'timeout') return failureCount < MAX_TIMEOUT_RETRIES;
 
   const { status } = error;
-  const retryable =
-    status === 0 || status === 408 || status === 429 || status >= 500;
+  const retryable = status === 0 || status === 408 || status === 429 || status >= 500;
 
   return retryable && failureCount < MAX_RETRIES;
 }

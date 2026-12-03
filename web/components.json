@@ -17,7 +17,7 @@
     "utils": "@/shared/lib",
     "ui": "@/shared/ui/shadcn",
     "lib": "@/shared/lib",
-    "hooks": "@/shared/shadcn/hooks"
+    "hooks": "@/shared/ui/shadcn/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

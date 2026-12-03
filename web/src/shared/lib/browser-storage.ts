@@ -51,8 +51,7 @@ export class BrowserStorage<T = unknown> {
   constructor(rootKey: string, options: BrowserStorageOptions<T> = {}) {
     this.rootKey = rootKey;
     this.storage =
-      options.storage ??
-      (options.persist ? globalThis.localStorage : globalThis.sessionStorage);
+      options.storage ?? (options.persist ? globalThis.localStorage : globalThis.sessionStorage);
 
     this.serialize = options.serialize ?? ((value) => JSON.stringify(value));
     this.deserialize = options.deserialize ?? ((raw) => JSON.parse(raw) as T);

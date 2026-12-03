@@ -11,7 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
-import { Route as AppFundSourceRouteImport } from './routes/_app/fund-source'
+import { Route as AppFundSourcesRouteImport } from './routes/_app/fund-sources'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,32 +22,32 @@ const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppFundSourceRoute = AppFundSourceRouteImport.update({
-  id: '/fund-source',
-  path: '/fund-source',
+const AppFundSourcesRoute = AppFundSourcesRouteImport.update({
+  id: '/fund-sources',
+  path: '/fund-sources',
   getParentRoute: () => AppRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/fund-source': typeof AppFundSourceRoute
+  '/fund-sources': typeof AppFundSourcesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/fund-source': typeof AppFundSourceRoute
+  '/fund-sources': typeof AppFundSourcesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteRouteWithChildren
-  '/_app/fund-source': typeof AppFundSourceRoute
+  '/_app/fund-sources': typeof AppFundSourcesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/fund-source'
+  fullPaths: '/' | '/fund-sources'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/fund-source'
-  id: '__root__' | '/' | '/_app' | '/_app/fund-source'
+  to: '/' | '/fund-sources'
+  id: '__root__' | '/' | '/_app' | '/_app/fund-sources'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -71,22 +71,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/fund-source': {
-      id: '/_app/fund-source'
-      path: '/fund-source'
-      fullPath: '/fund-source'
-      preLoaderRoute: typeof AppFundSourceRouteImport
+    '/_app/fund-sources': {
+      id: '/_app/fund-sources'
+      path: '/fund-sources'
+      fullPath: '/fund-sources'
+      preLoaderRoute: typeof AppFundSourcesRouteImport
       parentRoute: typeof AppRouteRoute
     }
   }
 }
 
 interface AppRouteRouteChildren {
-  AppFundSourceRoute: typeof AppFundSourceRoute
+  AppFundSourcesRoute: typeof AppFundSourcesRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
-  AppFundSourceRoute: AppFundSourceRoute,
+  AppFundSourcesRoute: AppFundSourcesRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
