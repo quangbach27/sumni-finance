@@ -44,9 +44,9 @@ func main() {
 	tokenVerifier := auth.NewStubTokenVerifier()
 	tokenVerifier.Add("token-123", &auth.Session{
 		Subject: "user-123",
-		Role:    "org:office_admin",
+		Role:    "office_admin",
 		Extra: map[string]any{
-			"org": "org-srb-123",
+			"organization": "org-srb-123",
 		},
 	})
 
