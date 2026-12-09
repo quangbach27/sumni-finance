@@ -15,7 +15,8 @@ export function mapFundSource({
     uuid: dto.uuid,
     name: dto.name,
     type: dto.type,
-    balance: dto.balance,
+    // Backend Decimal is serialized as a JSON string; normalize to number here.
+    balance: Number(dto.balance),
     currency: dto.currency,
     details: {
       ownerName: dto.details.owner_name,

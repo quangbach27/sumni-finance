@@ -12,7 +12,7 @@ export type FormFieldRenderProps<
 > = ControllerRenderProps<T, N> & {
   id: string;
   /** Use as `aria-labelledby` on non-labelable controls (groups, toggles). */
-  labelId: string;
+  labelid: string;
   'aria-invalid': boolean | undefined;
   'aria-describedby': string | undefined;
 };
@@ -79,7 +79,7 @@ export function FormField<T extends FieldValues, N extends Path<T>>({
             {render({
               ...field,
               id,
-              labelId,
+              labelid: labelId,
               'aria-invalid': invalid || undefined,
               'aria-describedby': describedBy,
             })}

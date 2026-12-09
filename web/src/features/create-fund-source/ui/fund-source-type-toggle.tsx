@@ -22,7 +22,7 @@ type Props = Omit<FormFieldRenderProps, 'value' | 'onChange'> & {
   onChange: (value: FundSourceType) => void;
 };
 
-export function FundSourceTypeToggle({ value, onChange, disabled, ...props }: Props) {
+export function FundSourceTypeToggle({ value, onChange, disabled }: Props) {
   const handleValueChange = (groupValue: string[]) => {
     // Clicking the active item emits [], so ignore it to keep a value selected
     const next = TYPE_OPTIONS.find((o) => o.value === groupValue[0]);
@@ -31,7 +31,6 @@ export function FundSourceTypeToggle({ value, onChange, disabled, ...props }: Pr
 
   return (
     <ToggleGroup
-      {...props}
       value={value ? [value] : []}
       onValueChange={handleValueChange}
       disabled={disabled}

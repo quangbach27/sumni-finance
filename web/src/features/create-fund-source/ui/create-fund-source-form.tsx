@@ -65,12 +65,18 @@ export type CreateFundSourceFormHandle = {
 };
 
 type CreateFundSourceFormProps = {
+  defaultFundSourceType?: FundSourceType;
   ref?: Ref<CreateFundSourceFormHandle>;
   onSuccess?: () => void;
   onCancel?: () => void;
 };
 
-export function CreateFundSourceForm({ ref, onSuccess, onCancel }: CreateFundSourceFormProps) {
+export function CreateFundSourceForm({
+  defaultFundSourceType = 'bank',
+  ref,
+  onSuccess,
+  onCancel,
+}: CreateFundSourceFormProps) {
   const {
     control,
     reset,
@@ -79,7 +85,7 @@ export function CreateFundSourceForm({ ref, onSuccess, onCancel }: CreateFundSou
     formState: { isDirty },
   } = useForm<CreateFundSourceSchema>({
     resolver: zodResolver(createFundSourceSchema),
-    defaultValues: getDefaultValues('bank'),
+    defaultValues: getDefaultValues(defaultFundSourceType),
   });
 
   const fsType = useWatch({ control: control, name: 'type' });
@@ -239,11 +245,11 @@ export function CreateFundSourceForm({ ref, onSuccess, onCancel }: CreateFundSou
 
       {/* pb-1: Button presses with translate-y-px; without room below, it overflows the scroll box and flashes a scrollbar */}
       <div className="flex flex-col gap-2 pb-2 md:flex-row md:justify-end">
-        <Button type="submit" size="lg">
-          Thêm nguồn quỹ
-        </Button>
         <Button type="button" size="lg" variant="destructive" onClick={handleCancel}>
           Hủy
+        </Button>
+        <Button type="submit" size="lg">
+          Thêm nguồn quỹ
         </Button>
       </div>
 

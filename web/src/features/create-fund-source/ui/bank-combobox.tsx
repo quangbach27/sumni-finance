@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronsUpDown } from 'lucide-react';
 
-import { type Bank,banksQueries } from '@/entities/banks';
+import { type Bank, banksQueries } from '@/entities/banks';
 
 import { Button } from '@/shared/ui/shadcn/button';
 import {
@@ -70,7 +70,6 @@ export function BankCombobox({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        nativeButton={false}
         render={
           <Button
             disabled={isPending || disabled}

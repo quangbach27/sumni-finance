@@ -1,12 +1,12 @@
-import { client, type paths, unwrap } from '@/shared/api';
+import type { paths } from '@/shared/api';
+import { client, unwrap } from '@/shared/api';
 
 import { mapFundSource } from '../mapper/map-fund-source';
-import type { FundSource } from '../models';
+import type { FundSource } from '../models/fund-source';
 
 const PATH = '/api/v1/fund-sources' as const;
 
-export type GetFundSourceQuery =
-  paths[typeof PATH]['get']['parameters']['query'];
+export type GetFundSourceQuery = paths[typeof PATH]['get']['parameters']['query'];
 
 export async function getFundSources(
   query?: GetFundSourceQuery,

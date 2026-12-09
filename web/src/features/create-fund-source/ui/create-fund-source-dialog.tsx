@@ -1,7 +1,9 @@
 import { useRef } from 'react';
 
+import type { FundSourceType } from '@/entities/fund-sources';
+
 import { useIsMobile } from '@/shared/lib/hooks/use-mobile';
-import type { DialogControlProps } from '@/shared/ui/lazy-dialog';
+import { createLazyDialog, type DialogControlProps } from '@/shared/ui/lazy-dialog';
 import {
   Dialog,
   DialogContent,
@@ -19,12 +21,18 @@ import {
 
 import { CreateFundSourceForm, type CreateFundSourceFormHandle } from './create-fund-source-form';
 
-type CreateFundSourceDialogProps = DialogControlProps;
+type CreateFundSourceDialogProps = DialogControlProps & {
+  defaultFundSourceType?: FundSourceType;
+};
 
 const TITLE = 'Thêm nguồn quỹ';
 const DESCRIPTION = 'Tạo nguồn quỹ mới bằng tiền mặt hoặc tài khoản ngân hàng.';
 
-export function CreateFundSourceDialog({ open, onOpenChange }: CreateFundSourceDialogProps) {
+export function CreateFundSourceDialog({
+  open,
+  onOpenChange,
+  defaultFundSourceType,
+}: CreateFundSourceDialogProps) {
   const isMobile = useIsMobile();
   const formRef = useRef<CreateFundSourceFormHandle>(null);
   const close = () => onOpenChange(false);
@@ -41,6 +49,7 @@ export function CreateFundSourceDialog({ open, onOpenChange }: CreateFundSourceD
       ref={formRef}
       onCancel={close}
       onSuccess={close}
+      defaultFundSourceType={defaultFundSourceType}
     />
   );
 
@@ -71,3 +80,8 @@ export function CreateFundSourceDialog({ open, onOpenChange }: CreateFundSourceD
     </Dialog>
   );
 }
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const CreateFundSourceLazyDialog = createLazyDialog(() =>
+  import('./create-fund-source-dialog').then((m) => m.CreateFundSourceDialog),
+);
