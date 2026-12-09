@@ -62,7 +62,7 @@
   --secondary: oklch(0.994 0 0);
   --secondary-foreground: oklch(0.2046 0 0);
   --muted: oklch(0.9461 0 0);
-  --muted-foreground: oklch(0.5 0 0);
+  --muted-foreground: oklch(0.5 0.01 200);
   --accent: oklch(0.9461 0 0);
   --accent-foreground: oklch(0.2435 0 0);
   --destructive: oklch(0.5523 0.1927 32.7272);
@@ -72,7 +72,7 @@
   --border: oklch(0.9037 0 0);
   --input: oklch(0.85 0 0);
   --placeholder: oklch(0.68 0 0);
-  --ring: oklch(0.8348 0.1302 160.908);
+  --ring: var(--primary);
 
   /* chart */
   --chart-1: oklch(0.8348 0.1302 160.908);

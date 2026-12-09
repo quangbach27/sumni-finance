@@ -8,8 +8,8 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 import { PanelLeftIcon } from 'lucide-react';
 
+import { useIsMobile } from '@/shared/lib/hooks/use-mobile';
 import { Button } from '@/shared/ui/shadcn/button';
-import { useIsMobile } from '@/shared/ui/shadcn/hooks/use-mobile';
 import { Input } from '@/shared/ui/shadcn/input';
 import { Separator } from '@/shared/ui/shadcn/separator';
 import {

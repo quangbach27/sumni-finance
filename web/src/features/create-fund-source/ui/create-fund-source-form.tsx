@@ -1,0 +1,216 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Sparkles } from 'lucide-react';
+import { useForm, useWatch } from 'react-hook-form';
+
+import type { FundSourceType } from '@/entities/fund-sources';
+
+import { getErrorMessage } from '@/shared/model/error-message';
+import { FormField } from '@/shared/ui/form-field';
+import { Button } from '@/shared/ui/shadcn/button';
+import { FieldGroup } from '@/shared/ui/shadcn/field';
+import { Input } from '@/shared/ui/shadcn/input';
+import { toast } from '@/shared/ui/shadcn/toast';
+
+import { useCreateFundSource } from '../api/use-create-fund-source';
+import { type CreateFundSourceSchema, createFundSourceSchema } from '../model/schema';
+
+import { BankCombobox } from './bank-combobox';
+import { FundSourceTypeToggle } from './fund-source-type-toggle';
+import { MoneyInput } from './money-input';
+
+const baseDefaults = {
+  name: '',
+  ownerName: '',
+  startBalance: 0,
+  currency: 'VND',
+} as const;
+
+const getDefaultValues = (type: FundSourceType): CreateFundSourceSchema =>
+  type === 'bank'
+    ? {
+        ...baseDefaults,
+        type: 'bank',
+        accountNumber: '',
+        bank: { code: '', bin: 0, shortName: '' },
+      }
+    : { ...baseDefaults, type: 'cash' };
+
+function buildSuggestedName(input: {
+  type: FundSourceType;
+  ownerName?: string;
+  bankShortName?: string;
+  accountNumber?: string;
+}) {
+  const owner = input.ownerName?.trim();
+
+  if (input.type === 'cash') {
+    return owner ? `Cash · ${owner}` : '';
+  }
+
+  const last3 = input.accountNumber?.trim().slice(-3);
+  if (!input.bankShortName || !last3) return '';
+
+  const account = `${input.bankShortName} *${last3}`;
+  return owner ? `${account} · ${owner}` : account;
+}
+
+type CreateFundSourceFormProps = {
+  onSuccess?: () => void;
+  onCancel?: () => void;
+};
+
+export function CreateFundSourceForm({ onSuccess, onCancel }: CreateFundSourceFormProps) {
+  const { control, reset, handleSubmit, setValue } = useForm<CreateFundSourceSchema>({
+    resolver: zodResolver(createFundSourceSchema),
+    defaultValues: getDefaultValues('bank'),
+  });
+
+  const fsType = useWatch({ control: control, name: 'type' });
+  const bankShortName = useWatch({ control: control, name: 'bank.shortName' });
+  const accountNumber = useWatch({ control: control, name: 'accountNumber' });
+  const ownerName = useWatch({
+    control: control,
+    name: 'ownerName',
+  });
+
+  const { mutate } = useCreateFundSource();
+
+  const suggestedName = buildSuggestedName({
+    type: fsType,
+    ownerName,
+    bankShortName,
+    accountNumber,
+  });
+
+  const handleFormSubmit = handleSubmit((input) => {
+    mutate(input, {
+      onSuccess: () => {
+        toast.add({
+          title: 'Đã thêm nguồn quỹ',
+          description: input.name,
+          type: 'success',
+        });
+        onSuccess?.();
+      },
+      onError: (error) => {
+        toast.add({
+          title: 'Không thể thêm nguồn quỹ',
+          description: <span className="whitespace-pre-line">{getErrorMessage(error)}</span>,
+          type: 'error',
+        });
+      },
+    });
+  });
+
+  return (
+    <form onSubmit={handleFormSubmit} noValidate>
+      <FieldGroup>
+        <FormField
+          control={control}
+          name="type"
+          label="Loại"
+          render={(props) => (
+            <FundSourceTypeToggle
+              {...props}
+              onChange={(nextFsType) => {
+                if (nextFsType === fsType) return;
+
+                props.onChange(fsType);
+                reset(getDefaultValues(nextFsType));
+              }}
+            />
+          )}
+        />
+
+        <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+          {fsType === 'bank' ? 'Chi tiết ngân hàng' : 'Chi tiết tiền mặt'}
+        </p>
+
+        {fsType === 'cash' && (
+          <FormField
+            control={control}
+            label="Người giữ tiền"
+            name="ownerName"
+            description="Người chịu trách nhiệm giữ tiền mặt"
+            render={(props) => <Input {...props} className="h-10" />}
+          />
+        )}
+
+        {fsType === 'bank' && (
+          <>
+            <FormField
+              control={control}
+              label="Ngân hàng"
+              name="bank.code"
+              render={(props) => (
+                <div>
+                  <BankCombobox
+                    value={props.value}
+                    onChange={(bank) => {
+                      props.onChange(bank.code);
+                      setValue('bank.bin', Number(bank.bin));
+                      setValue('bank.shortName', bank.shortName);
+                    }}
+                    placeholder="Chọn ngân hàng"
+                    invalid={props['aria-invalid']}
+                  />
+                </div>
+              )}
+            />
+
+            <div className="flex flex-col gap-4 sm:flex-row">
+              <FormField
+                control={control}
+                label="Chủ tài khoản"
+                name="ownerName"
+                render={(props) => <Input {...props} />}
+              />
+              <FormField
+                control={control}
+                label="Số tài khoản"
+                name="accountNumber"
+                render={(props) => <Input {...props} />}
+              />
+            </div>
+          </>
+        )}
+
+        <FormField
+          control={control}
+          label="Số dư ban đầu"
+          name="startBalance"
+          render={(props) => <MoneyInput {...props} />}
+        />
+
+        <FormField
+          control={control}
+          label="Tên nguồn quỹ"
+          labelAction={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="text-primary rounded-full"
+              disabled={!suggestedName}
+              onClick={() => {
+                setValue('name', suggestedName, { shouldDirty: true, shouldValidate: true });
+              }}
+            >
+              <Sparkles data-icon="inline-start" />
+              Tạo tên gợi ý
+            </Button>
+          }
+          name="name"
+          render={(props) => <Input {...props} />}
+        />
+      </FieldGroup>
+
+      <div className="flex justify-end gap-2 pt-3">
+        <Button variant="outline" onClick={() => onCancel?.()}>
+          Hủy
+        </Button>
+        <Button type="submit">Thêm nguồn quỹ</Button>
+      </div>
+    </form>
+  );
+}

@@ -5,7 +5,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 
 import { queryClient } from '@/shared/api/query-client';
-import { RouteErrorFallback, RouteNotFound, RoutePending } from '@/shared/ui/route-boundaries';
+import { RouteErrorFallback } from '@/shared/ui/route-boundaries/route-error-fallback';
+import { RouteNotFound } from '@/shared/ui/route-boundaries/route-not-found';
+import { RoutePending } from '@/shared/ui/route-boundaries/route-pending';
 
 import { routeTree } from './routeTree.gen';
 

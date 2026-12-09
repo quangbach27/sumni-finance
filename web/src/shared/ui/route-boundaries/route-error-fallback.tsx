@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
 
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
-import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router';
+import {
+  type ErrorComponentProps,
+  Link,
+  useRouter,
+} from '@tanstack/react-router';
 
-import { ApiError } from '@/shared/model';
+import { ApiError } from '@/shared/model/api-error';
 import { Button } from '@/shared/ui/shadcn/button';
 
 function describeError(error: unknown) {
@@ -70,7 +74,11 @@ export function RouteErrorFallback({ error, reset }: ErrorComponentProps) {
         >
           Thử lại
         </Button>
-        <Button variant="outline" nativeButton={false} render={<Link to="/">Về trang chủ</Link>} />
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/">Về trang chủ</Link>}
+        />
       </div>
 
       {import.meta.env.DEV && error instanceof Error && (

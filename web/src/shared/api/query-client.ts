@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 
-import { ApiError } from '../model';
+import { ApiError } from '../model/api-error';
 
 const BASE_DELAY_MS = 1000;
 const MAX_DELAY_MS = 10_000;

@@ -1,6 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 
 import { Toaster } from '@/shared/ui/shadcn/toast';
 
@@ -14,7 +13,6 @@ function RootLayout() {
     <>
       <Outlet />
       <Toaster />
-      <TanStackRouterDevtools />
     </>
   );
 }

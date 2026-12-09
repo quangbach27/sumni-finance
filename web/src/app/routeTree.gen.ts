@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AppFundSourcesRouteImport } from './routes/_app/fund-sources'
+import { Route as AppLedgersRouteImport } from './routes/_app/ledgers'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -27,27 +28,35 @@ const AppFundSourcesRoute = AppFundSourcesRouteImport.update({
   path: '/fund-sources',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppLedgersRoute = AppLedgersRouteImport.update({
+  id: '/ledgers',
+  path: '/ledgers',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/fund-sources': typeof AppFundSourcesRoute
+  '/ledgers': typeof AppLedgersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/fund-sources': typeof AppFundSourcesRoute
+  '/ledgers': typeof AppLedgersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteRouteWithChildren
   '/_app/fund-sources': typeof AppFundSourcesRoute
+  '/_app/ledgers': typeof AppLedgersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/fund-sources'
+  fullPaths: '/' | '/fund-sources' | '/ledgers'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/fund-sources'
-  id: '__root__' | '/' | '/_app' | '/_app/fund-sources'
+  to: '/' | '/fund-sources' | '/ledgers'
+  id: '__root__' | '/' | '/_app' | '/_app/fund-sources' | '/_app/ledgers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -78,15 +87,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFundSourcesRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/ledgers': {
+      id: '/_app/ledgers'
+      path: '/ledgers'
+      fullPath: '/ledgers'
+      preLoaderRoute: typeof AppLedgersRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
   }
 }
 
 interface AppRouteRouteChildren {
   AppFundSourcesRoute: typeof AppFundSourcesRoute
+  AppLedgersRoute: typeof AppLedgersRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppFundSourcesRoute: AppFundSourcesRoute,
+  AppLedgersRoute: AppLedgersRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
