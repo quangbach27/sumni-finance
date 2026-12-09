@@ -1,13 +1,12 @@
 import * as React from 'react';
 
+import { formatNumber } from '@/shared/lib/format-money';
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
   InputGroupText,
 } from '@/shared/ui/shadcn/input-group';
-
-const formatter = new Intl.NumberFormat('vi-VN'); // 1000000 -> "1.000.000"
 
 type MoneyInputProps = Omit<React.ComponentProps<'input'>, 'value' | 'onChange' | 'type'> & {
   value?: number;
@@ -33,7 +32,7 @@ export function MoneyInput({
         inputMode="numeric"
         autoComplete="off"
         className="text-right"
-        value={value === undefined ? '' : formatter.format(value)}
+        value={value === undefined ? '' : formatNumber(value)}
         onChange={handleChange}
       />
       <InputGroupAddon align="inline-end">

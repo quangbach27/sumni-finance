@@ -1,3 +1,5 @@
+import { type Ref, useImperativeHandle, useState } from 'react';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Sparkles } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -9,12 +11,15 @@ import { FormField } from '@/shared/ui/form-field';
 import { Button } from '@/shared/ui/shadcn/button';
 import { FieldGroup } from '@/shared/ui/shadcn/field';
 import { Input } from '@/shared/ui/shadcn/input';
+import { Separator } from '@/shared/ui/shadcn/separator';
 import { toast } from '@/shared/ui/shadcn/toast';
 
 import { useCreateFundSource } from '../api/use-create-fund-source';
 import { type CreateFundSourceSchema, createFundSourceSchema } from '../model/schema';
 
 import { BankCombobox } from './bank-combobox';
+import { ConfirmFundSourceDialog } from './confirm-fund-source-dialog';
+import { DiscardConfirmDialog } from './discard-confirm-dialog';
 import { FundSourceTypeToggle } from './fund-source-type-toggle';
 import { MoneyInput } from './money-input';
 
@@ -54,13 +59,25 @@ function buildSuggestedName(input: {
   return owner ? `${account} · ${owner}` : account;
 }
 
+export type CreateFundSourceFormHandle = {
+  /** Same as pressing Hủy: opens the discard confirm when dirty, otherwise calls `onCancel`. */
+  requestCancel: () => void;
+};
+
 type CreateFundSourceFormProps = {
+  ref?: Ref<CreateFundSourceFormHandle>;
   onSuccess?: () => void;
   onCancel?: () => void;
 };
 
-export function CreateFundSourceForm({ onSuccess, onCancel }: CreateFundSourceFormProps) {
-  const { control, reset, handleSubmit, setValue } = useForm<CreateFundSourceSchema>({
+export function CreateFundSourceForm({ ref, onSuccess, onCancel }: CreateFundSourceFormProps) {
+  const {
+    control,
+    reset,
+    handleSubmit,
+    setValue,
+    formState: { isDirty },
+  } = useForm<CreateFundSourceSchema>({
     resolver: zodResolver(createFundSourceSchema),
     defaultValues: getDefaultValues('bank'),
   });
@@ -73,7 +90,9 @@ export function CreateFundSourceForm({ onSuccess, onCancel }: CreateFundSourceFo
     name: 'ownerName',
   });
 
-  const { mutate } = useCreateFundSource();
+  const { mutate, isPending } = useCreateFundSource();
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [pendingValues, setPendingValues] = useState<CreateFundSourceSchema | null>(null);
 
   const suggestedName = buildSuggestedName({
     type: fsType,
@@ -82,7 +101,16 @@ export function CreateFundSourceForm({ onSuccess, onCancel }: CreateFundSourceFo
     accountNumber,
   });
 
-  const handleFormSubmit = handleSubmit((input) => {
+  const handleCancel = () => {
+    if (isDirty) setDiscardOpen(true);
+    else onCancel?.();
+  };
+
+  useImperativeHandle(ref, () => ({ requestCancel: handleCancel }));
+
+  const handleFormSubmit = handleSubmit((input) => setPendingValues(input));
+
+  const handleConfirm = (input: CreateFundSourceSchema) => {
     mutate(input, {
       onSuccess: () => {
         toast.add({
@@ -90,9 +118,11 @@ export function CreateFundSourceForm({ onSuccess, onCancel }: CreateFundSourceFo
           description: input.name,
           type: 'success',
         });
+        setPendingValues(null);
         onSuccess?.();
       },
       onError: (error) => {
+        setPendingValues(null);
         toast.add({
           title: 'Không thể thêm nguồn quỹ',
           description: <span className="whitespace-pre-line">{getErrorMessage(error)}</span>,
@@ -100,11 +130,11 @@ export function CreateFundSourceForm({ onSuccess, onCancel }: CreateFundSourceFo
         });
       },
     });
-  });
+  };
 
   return (
     <form onSubmit={handleFormSubmit} noValidate>
-      <FieldGroup>
+      <FieldGroup className="gap-2">
         <FormField
           control={control}
           name="type"
@@ -205,12 +235,35 @@ export function CreateFundSourceForm({ onSuccess, onCancel }: CreateFundSourceFo
         />
       </FieldGroup>
 
-      <div className="flex justify-end gap-2 pt-3">
-        <Button variant="outline" onClick={() => onCancel?.()}>
+      <Separator className="my-2" />
+
+      {/* pb-1: Button presses with translate-y-px; without room below, it overflows the scroll box and flashes a scrollbar */}
+      <div className="flex flex-col gap-2 pb-2 md:flex-row md:justify-end">
+        <Button type="submit" size="lg">
+          Thêm nguồn quỹ
+        </Button>
+        <Button type="button" size="lg" variant="destructive" onClick={handleCancel}>
           Hủy
         </Button>
-        <Button type="submit">Thêm nguồn quỹ</Button>
       </div>
+
+      <DiscardConfirmDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        onDiscard={() => {
+          setDiscardOpen(false);
+          onCancel?.();
+        }}
+      />
+
+      <ConfirmFundSourceDialog
+        values={pendingValues}
+        onOpenChange={(open) => {
+          if (!open) setPendingValues(null);
+        }}
+        onConfirm={handleConfirm}
+        isPending={isPending}
+      />
     </form>
   );
 }
