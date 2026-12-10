@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/shared/ui/shadcn/button';
 import { toast } from '@/shared/ui/shadcn/toast';
 
-import { CreateFundSourceLazyDialog } from './create-fund-source-dialog';
+import { CreateFundSourceLazyDialog } from './create-fund-source-lazy-dialog';
 
 export function CreateFundSourceButton() {
   return (

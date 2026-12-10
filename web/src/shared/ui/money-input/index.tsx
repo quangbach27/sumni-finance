@@ -1,5 +1,7 @@
 import * as React from 'react';
 
+import { cn } from 'cn';
+
 import { formatNumber } from '@/shared/lib/format-money';
 import {
   InputGroup,
@@ -18,6 +20,7 @@ export function MoneyInput({
   value,
   onChange,
   currency = 'đ',
+  className,
   ...props // id, name, ref, onBlur, aria-invalid, aria-describedby, disabled...
 }: MoneyInputProps) {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -31,7 +34,7 @@ export function MoneyInput({
         {...props}
         inputMode="numeric"
         autoComplete="off"
-        className="text-right"
+        className={cn('text-right', className)}
         value={value === undefined ? '' : formatNumber(value)}
         onChange={handleChange}
       />

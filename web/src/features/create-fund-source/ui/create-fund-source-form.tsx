@@ -8,6 +8,7 @@ import type { FundSourceType } from '@/entities/fund-sources';
 
 import { getErrorMessage } from '@/shared/model/error-message';
 import { FormField } from '@/shared/ui/form-field';
+import { MoneyInput } from '@/shared/ui/money-input';
 import { Button } from '@/shared/ui/shadcn/button';
 import { FieldGroup } from '@/shared/ui/shadcn/field';
 import { Input } from '@/shared/ui/shadcn/input';
@@ -21,7 +22,6 @@ import { BankCombobox } from './bank-combobox';
 import { ConfirmFundSourceDialog } from './confirm-fund-source-dialog';
 import { DiscardConfirmDialog } from './discard-confirm-dialog';
 import { FundSourceTypeToggle } from './fund-source-type-toggle';
-import { MoneyInput } from './money-input';
 
 const baseDefaults = {
   name: '',

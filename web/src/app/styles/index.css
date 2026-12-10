@@ -208,3 +208,8 @@
     cursor: pointer;
   }
 }
+
+/* Toasts must stay above dialog and drawer backdrops, which share shadcn's z-50. */
+[data-slot='toast-viewport'] {
+  z-index: 60;
+}

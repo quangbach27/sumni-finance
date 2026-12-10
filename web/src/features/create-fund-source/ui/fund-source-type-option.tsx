@@ -5,7 +5,7 @@ import type { FundSourceType } from '@/entities/fund-sources';
 
 import { toast } from '@/shared/ui/shadcn/toast';
 
-import { CreateFundSourceLazyDialog } from './create-fund-source-dialog';
+import { CreateFundSourceLazyDialog } from './create-fund-source-lazy-dialog';
 
 type OptionConfig = {
   icon: ComponentType<{ className?: string }>;

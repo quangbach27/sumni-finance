@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import type { FundSourceType } from '@/entities/fund-sources';
 
 import { useIsMobile } from '@/shared/lib/hooks/use-mobile';
-import { createLazyDialog, type DialogControlProps } from '@/shared/ui/lazy-dialog';
+import type { DialogControlProps } from '@/shared/ui/lazy-dialog';
 import {
   Dialog,
   DialogContent,
@@ -80,8 +80,3 @@ export function CreateFundSourceDialog({
     </Dialog>
   );
 }
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const CreateFundSourceLazyDialog = createLazyDialog(() =>
-  import('./create-fund-source-dialog').then((m) => m.CreateFundSourceDialog),
-);
