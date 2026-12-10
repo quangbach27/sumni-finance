@@ -1,8 +1,8 @@
 import createClient from 'openapi-fetch';
 import type { Middleware } from 'openapi-fetch/dist/index.js';
 
-import { env } from '../config';
-import { ApiError, type ApiErrorBody } from '../model';
+import { env } from '../config/env';
+import { ApiError, type ApiErrorBody } from '../model/api-error';
 
 import type { paths } from './generated';
 

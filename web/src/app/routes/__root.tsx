@@ -1,15 +1,18 @@
-import { createRootRoute, Outlet } from '@tanstack/react-router';
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
+import type { QueryClient } from '@tanstack/react-query';
+import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
 import { Toaster } from '@/shared/ui/shadcn/toast';
 
-export const Route = createRootRoute({ component: RootLayout });
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  component: RootLayout,
+});
 
 // eslint-disable-next-line react-refresh/only-export-components
 function RootLayout() {
-  <>
-    <Outlet />
-    <Toaster />
-    <TanStackRouterDevtools />
-  </>;
+  return (
+    <>
+      <Outlet />
+      <Toaster />
+    </>
+  );
 }

@@ -16,10 +16,7 @@ export class ApiError extends Error {
   readonly status: number;
   readonly details: readonly ApiErrorDetail[];
 
-  constructor(
-    message: string,
-    opts: { slug: string; status: number; details?: ApiErrorDetail[] },
-  ) {
+  constructor(message: string, opts: { slug: string; status: number; details?: ApiErrorDetail[] }) {
     super(message);
     this.name = 'ApiError';
     this.slug = opts.slug;
