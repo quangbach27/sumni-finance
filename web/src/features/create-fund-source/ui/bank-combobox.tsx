@@ -20,6 +20,7 @@ type BankComboboxProps = {
   value?: string; // bank code
   onChange: (bank: Bank) => void;
   invalid?: boolean;
+  required?: boolean;
   placeholder?: string;
   disabled?: boolean;
 };
@@ -57,6 +58,7 @@ export function BankCombobox({
   value,
   onChange,
   invalid,
+  required,
   placeholder = 'Chọn ngân hàng',
   disabled,
 }: BankComboboxProps) {
@@ -76,6 +78,7 @@ export function BankCombobox({
             variant="outline"
             role="combobox"
             aria-invalid={invalid}
+            aria-required={required}
             className="h-12 w-full justify-between"
           >
             {selectedBank ? (

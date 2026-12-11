@@ -1,27 +1,23 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { PlusIcon } from 'lucide-react';
 
 import { CreateFundSourceButton } from '@/features/create-fund-source';
+import {
+  OpenLedgerPeriodButton,
+  useOpenLedgerPeriodDefaultValues,
+} from '@/features/open-ledger-period';
 
-import { type FundSource, fundSourceQueries } from '@/entities/fund-sources';
-import { ledgerQueries } from '@/entities/ledgers';
+import {
+  type FundSource,
+  fundSourceQueries,
+  getFundSourceOwnerLine,
+} from '@/entities/fund-sources';
 
+import { formatDayMonth } from '@/shared/lib/format-date';
 import { formatNumber } from '@/shared/lib/format-money';
-import { maskExceptLast } from '@/shared/lib/mask-value';
 import { Badge } from '@/shared/ui/shadcn/badge';
-import { Button } from '@/shared/ui/shadcn/button';
 import { Card } from '@/shared/ui/shadcn/card';
 
-import { getNextPeriod } from '../lib/next-period';
-
 function FundSourceRow({ fundSource }: { fundSource: FundSource }) {
-  const { ownerName, accountNumber } = fundSource.details;
-  const maskedAccount = maskExceptLast(accountNumber, {
-    maskChar: '•',
-    maskLength: 2,
-    separator: '',
-  });
-
   return (
     <li className="flex items-center gap-3">
       <span
@@ -34,9 +30,7 @@ function FundSourceRow({ fundSource }: { fundSource: FundSource }) {
         <p className="line-clamp-2 font-semibold wrap-break-word @2xl:line-clamp-1">
           {fundSource.name}
         </p>
-        <p className="text-muted-foreground truncate">
-          {[ownerName, maskedAccount].filter(Boolean).join(' · ')}
-        </p>
+        <p className="text-muted-foreground truncate">{getFundSourceOwnerLine(fundSource)}</p>
       </div>
       <span className="shrink-0 text-base font-bold tabular-nums">
         {formatNumber(fundSource.balance)}
@@ -47,14 +41,10 @@ function FundSourceRow({ fundSource }: { fundSource: FundSource }) {
 
 export function NextPeriodCard() {
   const { data: fundSources } = useSuspenseQuery(fundSourceQueries.list());
-  const { data: reconciledPeriods } = useSuspenseQuery(
-    ledgerQueries.list({ status: 'reconciled', page_size: 1 }),
-  );
+  const { previousPeriod, defaultValues: nextPeriod } = useOpenLedgerPeriodDefaultValues();
 
   const hasFundSource = fundSources.length !== 0;
 
-  const previousPeriod = reconciledPeriods.items.at(0);
-  const nextPeriod = getNextPeriod(new Date(), previousPeriod?.closeDate);
   // The backend opens a period with the sum of its fund sources' balances.
   const openingBalance = fundSources.reduce((total, fundSource) => total + fundSource.balance, 0);
 
@@ -66,13 +56,11 @@ export function NextPeriodCard() {
           <Badge variant="outline" className="border-input h-6 border-dashed px-2.5 font-semibold">
             Chưa mở
           </Badge>
-          <p className="text-muted-foreground">{nextPeriod.dateRange}</p>
+          <p className="text-muted-foreground">
+            {formatDayMonth(nextPeriod.openDate)} – {formatDayMonth(nextPeriod.closeDate)}
+          </p>
         </div>
-        {/* TODO: open the period once that feature exists. */}
-        <Button size="lg" disabled={!hasFundSource}>
-          <PlusIcon data-icon="inline-start" />
-          Mở kỳ {nextPeriod.name}
-        </Button>
+        <OpenLedgerPeriodButton disabled={!hasFundSource} />
       </div>
 
       <div className="grid grid-cols-1 @2xl:grid-cols-2">
