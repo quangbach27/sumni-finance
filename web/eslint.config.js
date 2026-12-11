@@ -8,7 +8,7 @@ import importX from 'eslint-plugin-import-x';
 import simpleImportSort from 'eslint-plugin-simple-import-sort';
 
 export default defineConfig([
-  globalIgnores(['dist', '**/*.gen.ts']),
+  globalIgnores(['dist', 'storybook-static', '**/*.gen.ts']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

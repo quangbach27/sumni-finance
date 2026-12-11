@@ -1,10 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-export const Route = createFileRoute('/_app/ledgers')({
-  component: RouteComponent,
-});
+import { LedgerBooksPage } from '@/pages/ledger-books';
 
-// eslint-disable-next-line react-refresh/only-export-components
-function RouteComponent() {
-  return <div>Hello "/_app/ledgers"!</div>;
-}
+export const Route = createFileRoute('/_app/ledgers')({
+  staticData: { crumb: 'Sổ Cái' },
+  component: LedgerBooksPage,
+});
