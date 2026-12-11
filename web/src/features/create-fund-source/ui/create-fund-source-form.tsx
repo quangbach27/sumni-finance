@@ -96,7 +96,7 @@ export function CreateFundSourceForm({
     name: 'ownerName',
   });
 
-  const { mutate, isPending } = useCreateFundSource();
+  const { mutateAsync, isPending } = useCreateFundSource();
   const [discardOpen, setDiscardOpen] = useState(false);
   const [pendingValues, setPendingValues] = useState<CreateFundSourceSchema | null>(null);
 
@@ -116,26 +116,24 @@ export function CreateFundSourceForm({
 
   const handleFormSubmit = handleSubmit((input) => setPendingValues(input));
 
-  const handleConfirm = (input: CreateFundSourceSchema) => {
-    mutate(input, {
-      onSuccess: () => {
-        toast.add({
-          title: 'Đã thêm nguồn quỹ',
-          description: input.name,
-          type: 'success',
-        });
-        setPendingValues(null);
-        onSuccess?.();
-      },
-      onError: (error) => {
-        setPendingValues(null);
-        toast.add({
-          title: 'Không thể thêm nguồn quỹ',
-          description: <span className="whitespace-pre-line">{getErrorMessage(error)}</span>,
-          type: 'error',
-        });
-      },
-    });
+  // Not `mutate` callbacks: adding the first fund source can replace the view that
+  // holds this form, and those are skipped once the form is unmounted.
+  const handleConfirm = async (input: CreateFundSourceSchema) => {
+    try {
+      await mutateAsync(input);
+    } catch (error) {
+      setPendingValues(null);
+      toast.add({
+        title: 'Không thể thêm nguồn quỹ',
+        description: <span className="whitespace-pre-line">{getErrorMessage(error)}</span>,
+        type: 'error',
+      });
+      return;
+    }
+
+    toast.add({ title: 'Đã thêm nguồn quỹ', description: input.name, type: 'success' });
+    setPendingValues(null);
+    onSuccess?.();
   };
 
   return (
@@ -166,6 +164,7 @@ export function CreateFundSourceForm({
           <FormField
             control={control}
             label="Người giữ tiền"
+            required
             name="ownerName"
             description="Người chịu trách nhiệm giữ tiền mặt"
             render={(props) => <Input {...props} className="h-10" />}
@@ -177,6 +176,7 @@ export function CreateFundSourceForm({
             <FormField
               control={control}
               label="Ngân hàng"
+              required
               name="bank.code"
               render={(props) => (
                 <div>
@@ -189,6 +189,7 @@ export function CreateFundSourceForm({
                     }}
                     placeholder="Chọn ngân hàng"
                     invalid={props['aria-invalid']}
+                    required={props['aria-required']}
                   />
                 </div>
               )}
@@ -198,12 +199,14 @@ export function CreateFundSourceForm({
               <FormField
                 control={control}
                 label="Chủ tài khoản"
+                required
                 name="ownerName"
                 render={(props) => <Input {...props} />}
               />
               <FormField
                 control={control}
                 label="Số tài khoản"
+                required
                 name="accountNumber"
                 render={(props) => <Input {...props} />}
               />
@@ -214,6 +217,7 @@ export function CreateFundSourceForm({
         <FormField
           control={control}
           label="Số dư ban đầu"
+          required
           name="startBalance"
           render={(props) => <MoneyInput {...props} />}
         />
@@ -221,6 +225,7 @@ export function CreateFundSourceForm({
         <FormField
           control={control}
           label="Tên nguồn quỹ"
+          required
           labelAction={
             <Button
               type="button"

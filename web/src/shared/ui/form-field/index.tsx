@@ -15,6 +15,7 @@ export type FormFieldRenderProps<
   labelid: string;
   'aria-invalid': boolean | undefined;
   'aria-describedby': string | undefined;
+  'aria-required': boolean | undefined;
 };
 
 type FormFieldProps<T extends FieldValues, N extends Path<T>> = {
@@ -22,6 +23,8 @@ type FormFieldProps<T extends FieldValues, N extends Path<T>> = {
   name: N;
   /** Label content. Wrapped in `FieldLabel`. */
   label?: string;
+  /** Marks the label with `*` and the control with `aria-required`. */
+  required?: boolean;
   /** Right side of the label row (e.g. a "suggest" button). */
   labelAction?: React.ReactNode;
   description?: string;
@@ -35,6 +38,7 @@ export function FormField<T extends FieldValues, N extends Path<T>>({
   control,
   name,
   label,
+  required,
   labelAction,
   description,
   className,
@@ -67,8 +71,13 @@ export function FormField<T extends FieldValues, N extends Path<T>>({
                 )}
               >
                 {label && (
-                  <FieldLabel id={labelId} htmlFor={id}>
+                  <FieldLabel id={labelId} htmlFor={id} className="gap-1">
                     {label}
+                    {required && (
+                      <span className="text-destructive" aria-hidden="true">
+                        *
+                      </span>
+                    )}
                   </FieldLabel>
                 )}
                 {labelAction}
@@ -82,6 +91,7 @@ export function FormField<T extends FieldValues, N extends Path<T>>({
               labelid: labelId,
               'aria-invalid': invalid || undefined,
               'aria-describedby': describedBy,
+              'aria-required': required || undefined,
             })}
 
             {/* Descption */}

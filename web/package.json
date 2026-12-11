@@ -11,6 +11,8 @@
     "lint:fsd": "steiger ./src",
     "check": "npm run lint && npm run lint:fsd",
     "preview": "vite preview",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build",
     "gen:api": "openapi-typescript"
   },
   "overrides": {
@@ -29,9 +31,11 @@
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
+    "date-fns": "^4.4.0",
     "lucide-react": "^1.86.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
+    "react-day-picker": "^10.0.2",
     "react-dom": "^19.3.1",
     "react-error-boundary": "^6.1.7",
     "react-hook-form": "^7.92.0",
@@ -46,6 +50,8 @@
     "@eslint/js": "^10.0.1",
     "@feature-sliced/steiger-plugin": "^0.8.2",
     "@rolldown/plugin-babel": "^0.3.1",
+    "@storybook/addon-docs": "^11.0.4",
+    "@storybook/react-vite": "^11.0.4",
     "@tanstack/router-plugin": "^1.170.0",
     "@types/babel__core": "^7.20.5",
     "@types/node": "^26.6.6",
@@ -63,6 +69,7 @@
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "steiger": "^0.10.0",
+    "storybook": "^11.0.4",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.4.0"
