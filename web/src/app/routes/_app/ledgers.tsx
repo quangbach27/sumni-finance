@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { LedgerBooksPage } from '@/pages/ledger-books';
+import { LedgersPage } from '@/pages/ledgers';
 
 export const Route = createFileRoute('/_app/ledgers')({
   staticData: { crumb: 'Sổ Cái' },
-  component: LedgerBooksPage,
+  component: LedgersPage,
 });
