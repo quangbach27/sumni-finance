@@ -1,0 +1,58 @@
+.entries-grid {
+  --dsg-border-color: var(--border);
+  --dsg-selection-border-color: var(--primary);
+  --dsg-selection-background-color: color-mix(in oklab, var(--primary) 5%, transparent);
+  --dsg-selection-disabled-border-color: var(--muted-foreground);
+  --dsg-header-text-color: var(--foreground);
+  --dsg-header-active-text-color: var(--foreground);
+  --dsg-cell-background-color: var(--background);
+  --dsg-cell-disabled-background-color: var(--background);
+
+  font-size: var(--text-sm);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.entries-grid .dsg-container {
+  border-radius: var(--radius-lg);
+}
+
+.entries-grid .dsg-row-header .dsg-cell {
+  background: var(--muted);
+  font-weight: 600;
+}
+
+.entries-grid .dsg-cell-gutter {
+  color: var(--muted-foreground);
+}
+
+.entries-grid .dsg-row.entries-grid-latest .dsg-cell {
+  background: color-mix(in oklab, var(--primary) 6%, var(--background));
+}
+
+.entries-grid .dsg-row.entries-grid-latest .dsg-cell-gutter {
+  color: var(--foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.entries-grid .dsg-input {
+  padding: 0 10px;
+}
+
+/* Same colors as the balance summary: Nợ (inflow) is the positive color, Có (outflow) destructive. */
+.entries-grid .dsg-cell.entries-grid-inflow .dsg-input {
+  color: var(--primary);
+}
+
+.entries-grid .dsg-cell.entries-grid-outflow .dsg-input {
+  color: var(--destructive);
+}
+
+.entries-grid .dsg-cell.entries-grid-invalid {
+  background: color-mix(in oklab, var(--destructive) 10%, var(--background));
+}
+
+.entries-grid .dsg-row.entries-grid-row-invalid .dsg-cell-gutter {
+  color: var(--destructive);
+}

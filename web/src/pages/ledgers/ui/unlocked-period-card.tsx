@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { ArrowRightIcon } from 'lucide-react';
 
 import type { LedgerPeriodDetail } from '@/entities/ledgers';
@@ -20,9 +21,12 @@ export function UnlockedPeriodCard({ period }: { period: LedgerPeriodDetail }) {
       reconciledCount={period.statements.filter((statement) => statement.reconciledAt).length}
       fundSourceCount={period.statements.length}
       actions={
-        // TODO: open the period's entries once that page exists.
         period.status === 'opened' && (
-          <Button size="lg">
+          <Button
+            size="lg"
+            nativeButton={false}
+            render={<Link to="/ledgers/$uuid" params={{ uuid: period.uuid }} />}
+          >
             Vào sổ
             <ArrowRightIcon data-icon="inline-end" />
           </Button>
