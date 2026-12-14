@@ -4,6 +4,7 @@ import { ApiError } from './api-error';
 const SLUG_MESSAGES: Record<string, string> = {
   'fund-source-duplicate': 'Nguồn quỹ này đã tồn tại',
   'unlocked-period-exists': 'Đang có một kỳ chưa đóng',
+  'category-name-taken': 'Tên này đã tồn tại',
 };
 
 function getBaseMessage(error: ApiError): string {

@@ -1,10 +1,11 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { cn } from 'cn';
 import type { Control, ControllerRenderProps, FieldValues, Path } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 
 import { Field, FieldDescription, FieldError, FieldLabel } from '../shadcn/field';
+import { Popover, PopoverContent } from '../shadcn/popover';
 
 export type FormFieldRenderProps<
   T extends FieldValues = FieldValues,
@@ -30,6 +31,11 @@ type FormFieldProps<T extends FieldValues, N extends Path<T>> = {
   description?: string;
   /** Class for the outer `Field` wrapper. */
   className?: string;
+  /**
+   * Where the validation message shows. `popover` floats it under the control
+   * (for dense layouts like tables, where inline text would shift the row).
+   */
+  errorDisplay?: 'inline' | 'popover';
   /** Render the control. Spread (or pick from) the received props. */
   render: (props: FormFieldRenderProps<T, N>) => React.ReactNode;
 };
@@ -42,9 +48,11 @@ export function FormField<T extends FieldValues, N extends Path<T>>({
   labelAction,
   description,
   className,
+  errorDisplay = 'inline',
   render,
 }: FormFieldProps<T, N>) {
   const id = useId();
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
   const errorId = `${id}-error`;
@@ -85,20 +93,43 @@ export function FormField<T extends FieldValues, N extends Path<T>>({
             )}
 
             {/* Input field*/}
-            {render({
-              ...field,
-              id,
-              labelid: labelId,
-              'aria-invalid': invalid || undefined,
-              'aria-describedby': describedBy,
-              'aria-required': required || undefined,
-            })}
+            {(() => {
+              const control = render({
+                ...field,
+                id,
+                labelid: labelId,
+                'aria-invalid': invalid || undefined,
+                'aria-describedby': describedBy,
+                'aria-required': required || undefined,
+              });
+
+              if (errorDisplay !== 'popover') return control;
+
+              return (
+                <div ref={setAnchor}>
+                  {control}
+                  <Popover open={!!error}>
+                    <PopoverContent
+                      anchor={anchor}
+                      align="start"
+                      initialFocus={false}
+                      finalFocus={false}
+                      className="bg-destructive text-muted w-auto max-w-64 px-2.5 py-1.5 text-xs"
+                    >
+                      <span id={errorId} role="alert">
+                        {error?.message}
+                      </span>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              );
+            })()}
 
             {/* Descption */}
             {description && <FieldDescription id={descriptionId}>{description}</FieldDescription>}
 
             {/* Error Field */}
-            {error && <FieldError id={errorId} errors={[error]} />}
+            {error && errorDisplay === 'inline' && <FieldError id={errorId} errors={[error]} />}
           </Field>
         );
       }}
