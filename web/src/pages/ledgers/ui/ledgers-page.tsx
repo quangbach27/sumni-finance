@@ -11,7 +11,7 @@ import { NextPeriodCard } from './next-period-card';
 import { PreviousPeriods } from './previous-periods';
 import { UnlockedPeriodCard } from './unlocked-period-card';
 
-export function LedgerBooksPage() {
+export function LedgersPage() {
   const { data: period } = useSuspenseQuery(ledgerQueries.unlock());
 
   return (
