@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ListTree } from 'lucide-react';
 
-import { CreateCategoriesButton } from '@/features/create-categories';
+import { CreateCategoriesButton, SuggestedCategoriesButton } from '@/features/create-categories';
 
 import { categoryQueries } from '@/entities/ledgers';
 
@@ -42,7 +42,7 @@ export function LedgersCategoriesPage() {
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <CreateCategoriesButton />
+              <SuggestedCategoriesButton />
             </EmptyContent>
           </Empty>
         ) : (

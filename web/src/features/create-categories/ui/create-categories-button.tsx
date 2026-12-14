@@ -12,12 +12,16 @@ type CreateCategoriesButtonProps = {
   defaultValues?: CreateCategoriesSchema | null;
   variant?: React.ComponentProps<typeof Button>['variant'];
   className?: string;
+  icon?: React.ReactNode;
+  label?: string;
 };
 
 export function CreateCategoriesButton({
   defaultValues,
   variant = 'default',
   className,
+  icon = <Plus data-icon="inline-start" />,
+  label = 'Thêm danh mục',
 }: CreateCategoriesButtonProps) {
   return (
     <CreateCategoriesLazyDialog
@@ -25,8 +29,8 @@ export function CreateCategoriesButton({
       dialogProps={{ defaultValues }}
       renderTrigger={(props) => (
         <Button {...props} variant={variant} size="lg" className={className}>
-          <Plus data-icon="inline-start" />
-          Thêm danh mục
+          {icon}
+          {label}
         </Button>
       )}
     />
