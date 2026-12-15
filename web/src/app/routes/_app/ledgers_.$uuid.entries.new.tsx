@@ -10,5 +10,7 @@ export const Route = createFileRoute('/_app/ledgers_/$uuid/entries/new')({
       { label: 'Chi tiết kỳ', to: '/ledgers/$uuid' },
     ],
   },
+  // Remount per period so the page loads that period's draft and fund source.
+  remountDeps: ({ params }) => params.uuid,
   component: LedgersNewEntriesPage,
 });

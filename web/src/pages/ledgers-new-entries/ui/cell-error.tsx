@@ -1,5 +1,6 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, memo, useContext, useState } from 'react';
 
+import { cn } from 'cn';
 import type { CellComponent, CellProps, Column } from 'react-datasheet-grid';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/shadcn/tooltip';
@@ -23,21 +24,30 @@ function createCellWithError<T extends RowWithId, C>(
     const message = useContext(RowErrorsContext).get(props.rowData.id)?.[field];
     const [hovered, setHovered] = useState(false);
 
-    // Always render the same tree so the cell is not remounted when an error appears.
+    // `Cell` stays the first child so it is not remounted when an error appears, and the
+    // tooltip is only mounted for invalid cells (keeps scrolling cheap).
     return (
-      <Tooltip open={Boolean(message) && (hovered || props.active)} onOpenChange={setHovered}>
-        <TooltipTrigger render={<div />} className="relative flex size-full min-w-0 items-center">
-          <Cell {...props} />
-        </TooltipTrigger>
-        {message && (
-          <TooltipContent side="top" className="bg-destructive text-muted">
-            {message}
-          </TooltipContent>
+      <div
+        className={cn(
+          'relative flex size-full min-w-0 items-center',
+          message && 'bg-destructive/10',
         )}
-      </Tooltip>
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
+        <Cell {...props} />
+        {message && (
+          <Tooltip open={hovered || props.active}>
+            <TooltipTrigger render={<span className="pointer-events-none absolute inset-0" />} />
+            <TooltipContent side="top" className="bg-destructive text-muted">
+              {message}
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </div>
     );
   }
-  return CellWithError;
+  return memo(CellWithError);
 }
 
 function withCellError<T extends RowWithId, C>(
