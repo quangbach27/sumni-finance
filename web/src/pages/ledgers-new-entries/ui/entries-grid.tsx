@@ -328,27 +328,32 @@ export function EntriesGrid({
 
   return (
     <div ref={slotRef} onKeyDownCapture={handleKeyDownCapture} className="min-h-0 flex-1">
-      <RowErrorsContext.Provider value={rowErrors}>
-        <DynamicDataSheetGrid<GridRow>
-          className="entries-grid"
-          value={value}
-          onChange={handleChange}
-          columns={columns}
-          gutterColumn={gutterColumn}
-          rowKey="id"
-          lockRows
-          disableContextMenu
-          rowHeight={ROW_HEIGHT}
-          headerRowHeight={HEADER_ROW_HEIGHT}
-          height={Math.max(slotHeight, MIN_HEIGHT)}
-          rowClassName={({ rowData }) =>
-            cn(
-              rowData.isLatest && 'entries-grid-latest',
-              rowErrors.has(rowData.id) && 'entries-grid-row-invalid',
-            )
-          }
-        />
-      </RowErrorsContext.Provider>
+      {/* The grid schedules a debounced setState during render, which warns if that render
+          never commits (e.g. the navigation transition is restarted). Mounting it only once
+          the slot is measured keeps it out of the transition, so its first render commits. */}
+      {slotHeight > 0 && (
+        <RowErrorsContext.Provider value={rowErrors}>
+          <DynamicDataSheetGrid<GridRow>
+            className="entries-grid"
+            value={value}
+            onChange={handleChange}
+            columns={columns}
+            gutterColumn={gutterColumn}
+            rowKey="id"
+            lockRows
+            disableContextMenu
+            rowHeight={ROW_HEIGHT}
+            headerRowHeight={HEADER_ROW_HEIGHT}
+            height={Math.max(slotHeight, MIN_HEIGHT)}
+            rowClassName={({ rowData }) =>
+              cn(
+                rowData.isLatest && 'entries-grid-latest',
+                rowErrors.has(rowData.id) && 'entries-grid-row-invalid',
+              )
+            }
+          />
+        </RowErrorsContext.Provider>
+      )}
     </div>
   );
 }
