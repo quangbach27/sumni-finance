@@ -1,14 +1,15 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { FileSpreadsheetIcon, PlusIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 
-import { ledgerEntryQueries, ledgerQueries } from '@/entities/ledgers';
+import { LedgerEntriesList, LedgersEntriesTable } from '@/features/ledger-entries-list';
+
+import { ledgerQueries } from '@/entities/ledgers';
 
 import { formatDate } from '@/shared/lib/format-date';
 import { ContentLayout } from '@/shared/ui/layout/content-layout';
 import { PeriodStatusBadge } from '@/shared/ui/ledger-period-overview';
 import { Button } from '@/shared/ui/shadcn/button';
-import { Card } from '@/shared/ui/shadcn/card';
 
 import { EntriesEmptyState } from './entries-empty-state';
 
@@ -17,12 +18,10 @@ const route = getRouteApi('/_app/ledgers_/$uuid/entries/');
 export function LedgersEntriesPage() {
   const { uuid: periodUuid } = route.useParams();
   const { data: period } = useSuspenseQuery(ledgerQueries.detail(periodUuid));
-  const {
-    data: { items: entries = [] },
-  } = useSuspenseQuery(ledgerEntryQueries.list({ ledger_period_uuid: periodUuid }));
 
   return (
     <ContentLayout
+      className="shrink-0 pb-0 md:pb-0"
       title={
         <span className="flex flex-wrap items-center gap-3">
           Bút toán {period.name}
@@ -36,28 +35,27 @@ export function LedgersEntriesPage() {
         </p>
       }
       additionalContent={
-        <div className="flex shrink-0 items-center gap-2">
-          {/* No export endpoint yet. */}
-          <Button size="lg" variant="outline" disabled>
-            <FileSpreadsheetIcon data-icon="inline-start" />
-            Xuất Excel
+        // Entries can only be posted while the period is open.
+        period.status === 'opened' && (
+          <Button
+            size="lg"
+            nativeButton={false}
+            render={<Link to="/ledgers/$uuid/entries/new" params={{ uuid: periodUuid }} />}
+          >
+            <PlusIcon data-icon="inline-start" />
+            Ghi bút toán
           </Button>
-          {/* Entries can only be posted while the period is open. */}
-          {period.status === 'opened' && (
-            <Button
-              size="lg"
-              nativeButton={false}
-              render={<Link to="/ledgers/$uuid/entries/new" params={{ uuid: periodUuid }} />}
-            >
-              <PlusIcon data-icon="inline-start" />
-              Ghi bút toán
-            </Button>
-          )}
-        </div>
+        )
       }
     >
-      <div className="mt-6">
-        {entries.length === 0 ? <EntriesEmptyState periodUuid={periodUuid} /> : <Card>Hello</Card>}
+      {/* One viewport tall: the page scrolls until the filter bar reaches the top, then the rows scroll. */}
+      <div className="mt-2 flex h-[100cqh] flex-col py-4 md:py-6">
+        <LedgerEntriesList
+          scope={{ kind: 'period', periodUuid }}
+          emptyState={<EntriesEmptyState periodUuid={periodUuid} />}
+        >
+          <LedgersEntriesTable scope={{ kind: 'period', periodUuid }} />
+        </LedgerEntriesList>
       </div>
     </ContentLayout>
   );

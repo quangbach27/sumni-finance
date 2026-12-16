@@ -2,7 +2,7 @@ import { type ComponentType, lazy, type LazyExoticComponent, type ReactNode } fr
 
 import { ListChecks, type LucideIcon, QrCode, Trash2, Users } from 'lucide-react';
 
-import type { FundSource } from '@/entities/fund-sources';
+import { canCreateVietQr, type FundSource } from '@/entities/fund-sources';
 
 import type { DialogControlProps } from '@/shared/ui/lazy-dialog';
 
@@ -54,16 +54,12 @@ function lazyDialog<C extends ComponentType<any>>(
 
 const COMING_SOON = 'Sắp ra mắt';
 
-const canCreateVietQr = ({ type, details }: FundSource) =>
-  type === 'bank' && !!details.bankBin && !!details.accountNumber;
-
 const FUND_SOURCE_ACTIONS: FundSourceAction[] = [
   {
     kind: 'link',
     key: 'entries',
     label: 'Xem bút toán',
     icon: ListChecks,
-    disabledHint: COMING_SOON,
     href: (fundSource) => `/fund-sources/${fundSource.uuid}`,
   },
   {

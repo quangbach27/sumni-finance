@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { FilePlusIcon, PlusIcon } from 'lucide-react';
 
+import { getFundSourceColor } from '@/entities/fund-sources';
 import { ledgerQueries } from '@/entities/ledgers';
 
 import { Button } from '@/shared/ui/shadcn/button';
@@ -13,8 +14,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/shared/ui/shadcn/empty';
-
-import { getFundSourceColor } from '../lib/fund-source-color';
 
 import { FundSourceChip } from './fund-source-chip';
 

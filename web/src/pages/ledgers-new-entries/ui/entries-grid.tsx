@@ -21,8 +21,9 @@ import type { Category, LedgerEntry } from '@/entities/ledgers';
 
 import { formatNumber } from '@/shared/lib/format-money';
 import { useElementHeight } from '@/shared/lib/hooks/use-element-height';
+import { toIsoDate } from '@/shared/lib/iso-date';
 
-import { formatIsoDay, parseDayInPeriod, toIsoDate } from '../lib/parse-day';
+import { formatIsoDay, parseDayInPeriod } from '../lib/parse-day';
 import { type DraftRow, isRowEmpty } from '../model/draft-row';
 import { getRowErrors, type RowErrors } from '../model/schema';
 

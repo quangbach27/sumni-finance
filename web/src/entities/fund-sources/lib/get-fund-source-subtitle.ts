@@ -1,4 +1,4 @@
-import type { FundSource } from '@/entities/fund-sources';
+import type { FundSource } from '../models/fund-source';
 
 export const getFundSourceSubtitle = (fundSource: FundSource) =>
   fundSource.type === 'bank'

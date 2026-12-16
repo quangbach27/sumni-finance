@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
 import type { LedgersComponents } from '@/shared/api';
-
-import { fromIsoDate } from '../lib/parse-day';
+import { fromIsoDate } from '@/shared/lib/iso-date';
 
 import type { DraftRow } from './draft-row';
 

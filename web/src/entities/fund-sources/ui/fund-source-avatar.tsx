@@ -1,7 +1,7 @@
 import { cn } from 'cn';
 import { Banknote } from 'lucide-react';
 
-import type { FundSource } from '@/entities/fund-sources';
+import type { FundSource } from '../models/fund-source';
 
 type FundSourceAvatarProps = {
   fundSource: FundSource;

@@ -1,14 +1,11 @@
 import { Banknote, Landmark } from 'lucide-react';
 
-import type { FundSource } from '@/entities/fund-sources';
+import { type FundSource, FundSourceAvatar, getFundSourceSubtitle } from '@/entities/fund-sources';
 
 import { formatVnd } from '@/shared/lib/format-money';
 import { maskExceptLast } from '@/shared/lib/mask-value';
 import { Card, CardContent } from '@/shared/ui/shadcn/card';
 
-import { getFundSourceSubtitle } from '../lib/fund-source-display';
-
-import { FundSourceAvatar } from './fund-source-avatar';
 import { FundSourceCardMenu } from './fund-source-card-menu';
 
 export function FundSourceCard({ fundSource }: { fundSource: FundSource }) {

@@ -1,12 +1,4 @@
-const pad = (value: number) => String(value).padStart(2, '0');
-
-export const toIsoDate = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-
-export const fromIsoDate = (value: string) => {
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
-};
+import { fromIsoDate, toIsoDate } from '@/shared/lib/iso-date';
 
 /** "2026-12-06" -> "6/12" */
 export const formatIsoDay = (value: string | null) => {
