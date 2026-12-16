@@ -59,7 +59,10 @@ export function AppLayout({ children }: AppLayoutProps) {
       <AppSidebar />
       <SidebarInset className="h-svh overflow-hidden">
         <AppHeader />
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+        {/* A size container, so a page can size a section to the visible height (`h-[100cqh]`). */}
+        <div className="@container-size flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

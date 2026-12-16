@@ -5,6 +5,9 @@ const SLUG_MESSAGES: Record<string, string> = {
   'fund-source-duplicate': 'Nguồn quỹ này đã tồn tại',
   'unlocked-period-exists': 'Đang có một kỳ chưa đóng',
   'category-name-taken': 'Tên này đã tồn tại',
+  'period-not-open': 'Kỳ đã đóng, không thể thay đổi bút toán',
+  'ledger-entry-already-voided': 'Bút toán này đã được hủy',
+  'reversal-entry-cannot-be-voided': 'Không thể hủy bút toán đảo',
 };
 
 function getBaseMessage(error: ApiError): string {

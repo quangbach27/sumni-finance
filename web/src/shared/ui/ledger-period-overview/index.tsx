@@ -6,6 +6,8 @@ import { PeriodAlert } from './period-alert';
 import { PeriodBalances } from './period-balances';
 import { PeriodHeader } from './period-header';
 
+export { PeriodStatusBadge } from './period-status-badge';
+
 type LedgerPeriodStatus = 'opened' | 'closed' | 'reconciled';
 
 type Balances = {

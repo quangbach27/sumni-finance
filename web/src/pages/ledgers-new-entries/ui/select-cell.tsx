@@ -58,6 +58,29 @@ function SelectCellComponent<T>({
     return <span className="truncate px-2.5">{label}</span>;
   }
 
+  const content = (
+    <>
+      <span className="truncate">{label}</span>
+      {options.length > 0 && (
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            'text-muted-foreground pointer-events-none absolute right-2 size-4',
+            active && 'text-foreground',
+          )}
+        />
+      )}
+    </>
+  );
+  const cellClassName =
+    'relative flex size-full min-w-0 cursor-default items-center pr-7 pl-2.5 outline-none';
+
+  // `focus` means the grid is editing this cell (Enter / double click). Other cells skip the
+  // popover entirely, which keeps scrolling cheap.
+  if (!focus || options.length === 0) {
+    return <div className={cellClassName}>{content}</div>;
+  }
+
   const handleSelect = (next: string) => {
     setRowData(setValue(rowData, next));
     advanceRef.current = true;
@@ -65,31 +88,16 @@ function SelectCellComponent<T>({
   };
 
   return (
-    // `focus` means the grid is editing this cell (Enter / double click).
     <Popover
-      open={focus && options.length > 0}
+      open
       // The grid owns open/close: the click that follows the mousedown which started editing
       // would otherwise count as a trigger press and close the popover right after it opened.
       onOpenChange={(open, details) => {
         if (!open && details.reason !== 'trigger-press') stopEditing({ nextRow: false });
       }}
     >
-      <PopoverTrigger
-        render={<div />}
-        nativeButton={false}
-        tabIndex={-1}
-        className="relative flex size-full min-w-0 cursor-default items-center pr-7 pl-2.5 outline-none"
-      >
-        <span className="truncate">{label}</span>
-        {options.length > 0 && (
-          <ChevronDownIcon
-            aria-hidden
-            className={cn(
-              'text-muted-foreground pointer-events-none absolute right-2 size-4',
-              active && 'text-foreground',
-            )}
-          />
-        )}
+      <PopoverTrigger render={<div />} nativeButton={false} tabIndex={-1} className={cellClassName}>
+        {content}
       </PopoverTrigger>
       <PopoverContent
         align="start"

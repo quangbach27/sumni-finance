@@ -1,6 +1,12 @@
-import { type FormEvent, type KeyboardEvent, type ReactNode, useMemo } from 'react';
+import {
+  type InputEvent,
+  type KeyboardEvent,
+  memo,
+  type ReactNode,
+  useContext,
+  useMemo,
+} from 'react';
 
-import { cn } from 'cn';
 import { TriangleAlertIcon } from 'lucide-react';
 import {
   type CellComponent,
@@ -15,8 +21,9 @@ import type { Category, LedgerEntry } from '@/entities/ledgers';
 
 import { formatNumber } from '@/shared/lib/format-money';
 import { useElementHeight } from '@/shared/lib/hooks/use-element-height';
+import { toIsoDate } from '@/shared/lib/iso-date';
 
-import { formatIsoDay, parseDayInPeriod, toIsoDate } from '../lib/parse-day';
+import { formatIsoDay, parseDayInPeriod } from '../lib/parse-day';
 import { type DraftRow, isRowEmpty } from '../model/draft-row';
 import { getRowErrors, type RowErrors } from '../model/schema';
 
@@ -38,7 +45,6 @@ type EntriesGridProps = {
   latestEntry?: LedgerEntry;
   /** Rows the user tried to save; only these show their errors. */
   checkedRowIds: ReadonlySet<string>;
-  isMobile: boolean;
 };
 
 const ROW_HEIGHT = 36;
@@ -81,7 +87,7 @@ const baseAmountColumn = createTextColumn<number | null>({
 const BaseAmountCell = baseAmountColumn.component as CellComponent<number | null, unknown>;
 
 /** Re-groups the digits with dots as the user types (1000000 -> 1.000.000), keeping the caret. */
-const groupAmountWhileTyping = (event: FormEvent<HTMLDivElement>) => {
+const groupAmountWhileTyping = (event: InputEvent<HTMLDivElement>) => {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
 
@@ -101,13 +107,13 @@ const groupAmountWhileTyping = (event: FormEvent<HTMLDivElement>) => {
 };
 
 // The grid's text input is uncontrolled, so it is reformatted from the wrapper's input event.
-function AmountCell(props: CellProps<number | null, unknown>) {
+const AmountCell = memo(function AmountCell(props: CellProps<number | null, unknown>) {
   return (
     <div className="flex size-full min-w-0 items-center" onInput={groupAmountWhileTyping}>
       <BaseAmountCell {...props} />
     </div>
   );
-}
+});
 
 const amountColumn = { ...baseAmountColumn, component: AmountCell };
 
@@ -134,14 +140,18 @@ function AmountTitle({ title, hint }: { title: string; hint: string }) {
   );
 }
 
-type GutterData = { offset: number; rowErrors: ReadonlyMap<string, RowErrors> };
+type GutterData = { offset: number };
 
-function Gutter({ rowData, rowIndex, columnData }: CellProps<GridRow, GutterData>) {
+const Gutter = memo(function Gutter({
+  rowData,
+  rowIndex,
+  columnData,
+}: CellProps<GridRow, GutterData>) {
+  const hasErrors = useContext(RowErrorsContext).has(rowData.id);
   if (rowData.isLatest) return 'Gần nhất';
 
   const rowNumber = rowIndex - columnData.offset + 1;
-  const errors = columnData.rowErrors.get(rowData.id);
-  if (!errors) return rowNumber;
+  if (!hasErrors) return rowNumber;
 
   // Messages are shown on the invalid cells themselves.
   return (
@@ -153,7 +163,7 @@ function Gutter({ rowData, rowIndex, columnData }: CellProps<GridRow, GutterData
       {rowNumber}
     </span>
   );
-}
+});
 
 export function EntriesGrid({
   rows,
@@ -163,7 +173,6 @@ export function EntriesGrid({
   closeDate,
   latestEntry,
   checkedRowIds,
-  isMobile,
 }: EntriesGridProps) {
   const value = useMemo<GridRow[]>(
     () => (latestEntry ? [toLatestRow(latestEntry), ...rows] : rows),
@@ -224,18 +233,18 @@ export function EntriesGrid({
       id: field,
       title,
       disabled: ({ rowData }) => Boolean(rowData.isLatest),
-      cellClassName: ({ rowData }) =>
-        cn(
-          field === 'inflow' && 'entries-grid-inflow',
-          field === 'outflow' && 'entries-grid-outflow',
-          rowErrors.get(rowData.id)?.[field] && 'entries-grid-invalid',
-        ) || undefined,
+      cellClassName:
+        field === 'inflow'
+          ? 'entries-grid-inflow'
+          : field === 'outflow'
+            ? 'entries-grid-outflow'
+            : undefined,
     });
 
     const date = withCellState(
       dateColumn,
       'occurredAt',
-      { basis: 150, grow: 0, minWidth: isMobile ? 80 : 120 },
+      { basis: 150, grow: 0, minWidth: 80 },
       'Ngày',
     );
 
@@ -279,7 +288,7 @@ export function EntriesGrid({
       'Diễn giải',
     );
 
-    const amountSizing = { basis: 190, grow: 0, minWidth: isMobile ? 120 : 160 };
+    const amountSizing = { basis: 190, grow: 0, minWidth: 120 };
     const inflow = withCellState(
       inflowColumn,
       'inflow',
@@ -293,18 +302,17 @@ export function EntriesGrid({
       <AmountTitle title="Có" hint="Chi ra" />,
     );
 
-    // On narrow screens the amounts come first, next to the date.
     return [date, category, tag, description, inflow, outflow];
-  }, [categories, dateColumn, rowErrors, isMobile]);
+  }, [categories, dateColumn]);
 
   const gutterColumn = useMemo(
     () => ({
       title: '#',
       basis: 72,
       component: Gutter,
-      columnData: { offset: latestEntry ? 1 : 0, rowErrors } satisfies GutterData,
+      columnData: { offset: latestEntry ? 1 : 0 } satisfies GutterData,
     }),
-    [latestEntry, rowErrors],
+    [latestEntry],
   );
 
   // Drop the read-only "Gần nhất" row before handing rows back to the draft.
@@ -328,27 +336,27 @@ export function EntriesGrid({
 
   return (
     <div ref={slotRef} onKeyDownCapture={handleKeyDownCapture} className="min-h-0 flex-1">
-      <RowErrorsContext.Provider value={rowErrors}>
-        <DynamicDataSheetGrid<GridRow>
-          className="entries-grid"
-          value={value}
-          onChange={handleChange}
-          columns={columns}
-          gutterColumn={gutterColumn}
-          rowKey="id"
-          lockRows
-          disableContextMenu
-          rowHeight={ROW_HEIGHT}
-          headerRowHeight={HEADER_ROW_HEIGHT}
-          height={Math.max(slotHeight, MIN_HEIGHT)}
-          rowClassName={({ rowData }) =>
-            cn(
-              rowData.isLatest && 'entries-grid-latest',
-              rowErrors.has(rowData.id) && 'entries-grid-row-invalid',
-            )
-          }
-        />
-      </RowErrorsContext.Provider>
+      {/* The grid schedules a debounced setState during render, which warns if that render
+          never commits (e.g. the navigation transition is restarted). Mounting it only once
+          the slot is measured keeps it out of the transition, so its first render commits. */}
+      {slotHeight > 0 && (
+        <RowErrorsContext.Provider value={rowErrors}>
+          <DynamicDataSheetGrid<GridRow>
+            className="entries-grid"
+            value={value}
+            onChange={handleChange}
+            columns={columns}
+            gutterColumn={gutterColumn}
+            rowKey="id"
+            lockRows
+            disableContextMenu
+            rowHeight={ROW_HEIGHT}
+            headerRowHeight={HEADER_ROW_HEIGHT}
+            height={Math.max(slotHeight, MIN_HEIGHT)}
+            rowClassName={({ rowData }) => (rowData.isLatest ? 'entries-grid-latest' : undefined)}
+          />
+        </RowErrorsContext.Provider>
+      )}
     </div>
   );
 }

@@ -1,9 +1,40 @@
-const formatter = new Intl.DateTimeFormat('vi-VN', {
+/** Dates are shown in Vietnam time, whatever the browser's timezone. */
+export const APP_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+
+const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
+  timeZone: APP_TIME_ZONE,
 });
 
-export const formatDate = (date: Date) => formatter.format(date); // "31/12/2026"
+const dayMonthFormatter = new Intl.DateTimeFormat('vi-VN', {
+  day: 'numeric',
+  month: 'numeric',
+  timeZone: APP_TIME_ZONE,
+});
 
-export const formatDayMonth = (date: Date) => `${date.getDate()}/${date.getMonth() + 1}`; // "1/11"
+/** An instant as its day in Vietnam: "31/12/2026". */
+export const formatDate = (date: Date) => dateFormatter.format(date);
+
+/** An instant as its day in Vietnam: "1/11". */
+export const formatDayMonth = (date: Date) => dayMonthFormatter.format(date);
+
+const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+  timeZone: APP_TIME_ZONE,
+});
+
+/** An instant in Vietnam time: "31/12/2026 17:12". */
+export const formatDateTime = (date: Date) => {
+  const parts = Object.fromEntries(
+    dateTimeFormatter.formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+};

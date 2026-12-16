@@ -13,8 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AppFundSourcesRouteImport } from './routes/_app/fund-sources'
 import { Route as AppLedgersRouteImport } from './routes/_app/ledgers'
+import { Route as AppFundSourcesUuidRouteImport } from './routes/_app/fund-sources_.$uuid'
 import { Route as AppLedgersCategoriesRouteImport } from './routes/_app/ledgers_.categories'
 import { Route as AppLedgersUuidIndexRouteImport } from './routes/_app/ledgers_.$uuid.index'
+import { Route as AppLedgersUuidEntriesIndexRouteImport } from './routes/_app/ledgers_.$uuid.entries.index'
 import { Route as AppLedgersUuidEntriesNewRouteImport } from './routes/_app/ledgers_.$uuid.entries.new'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,6 +38,11 @@ const AppLedgersRoute = AppLedgersRouteImport.update({
   path: '/ledgers',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppFundSourcesUuidRoute = AppFundSourcesUuidRouteImport.update({
+  id: '/fund-sources_/$uuid',
+  path: '/fund-sources/$uuid',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppLedgersCategoriesRoute = AppLedgersCategoriesRouteImport.update({
   id: '/ledgers_/categories',
   path: '/ledgers/categories',
@@ -46,6 +53,12 @@ const AppLedgersUuidIndexRoute = AppLedgersUuidIndexRouteImport.update({
   path: '/ledgers/$uuid/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppLedgersUuidEntriesIndexRoute =
+  AppLedgersUuidEntriesIndexRouteImport.update({
+    id: '/ledgers_/$uuid/entries/',
+    path: '/ledgers/$uuid/entries/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 const AppLedgersUuidEntriesNewRoute =
   AppLedgersUuidEntriesNewRouteImport.update({
     id: '/ledgers_/$uuid/entries/new',
@@ -57,17 +70,21 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/fund-sources': typeof AppFundSourcesRoute
   '/ledgers': typeof AppLedgersRoute
+  '/fund-sources/$uuid': typeof AppFundSourcesUuidRoute
   '/ledgers/categories': typeof AppLedgersCategoriesRoute
   '/ledgers/$uuid/': typeof AppLedgersUuidIndexRoute
   '/ledgers/$uuid/entries/new': typeof AppLedgersUuidEntriesNewRoute
+  '/ledgers/$uuid/entries/': typeof AppLedgersUuidEntriesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/fund-sources': typeof AppFundSourcesRoute
   '/ledgers': typeof AppLedgersRoute
+  '/fund-sources/$uuid': typeof AppFundSourcesUuidRoute
   '/ledgers/categories': typeof AppLedgersCategoriesRoute
   '/ledgers/$uuid': typeof AppLedgersUuidIndexRoute
   '/ledgers/$uuid/entries/new': typeof AppLedgersUuidEntriesNewRoute
+  '/ledgers/$uuid/entries': typeof AppLedgersUuidEntriesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -75,9 +92,11 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/_app/fund-sources': typeof AppFundSourcesRoute
   '/_app/ledgers': typeof AppLedgersRoute
+  '/_app/fund-sources_/$uuid': typeof AppFundSourcesUuidRoute
   '/_app/ledgers_/categories': typeof AppLedgersCategoriesRoute
   '/_app/ledgers_/$uuid/': typeof AppLedgersUuidIndexRoute
   '/_app/ledgers_/$uuid/entries/new': typeof AppLedgersUuidEntriesNewRoute
+  '/_app/ledgers_/$uuid/entries/': typeof AppLedgersUuidEntriesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -85,26 +104,32 @@ export interface FileRouteTypes {
     | '/'
     | '/fund-sources'
     | '/ledgers'
+    | '/fund-sources/$uuid'
     | '/ledgers/categories'
     | '/ledgers/$uuid/'
     | '/ledgers/$uuid/entries/new'
+    | '/ledgers/$uuid/entries/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/fund-sources'
     | '/ledgers'
+    | '/fund-sources/$uuid'
     | '/ledgers/categories'
     | '/ledgers/$uuid'
     | '/ledgers/$uuid/entries/new'
+    | '/ledgers/$uuid/entries'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/_app/fund-sources'
     | '/_app/ledgers'
+    | '/_app/fund-sources_/$uuid'
     | '/_app/ledgers_/categories'
     | '/_app/ledgers_/$uuid/'
     | '/_app/ledgers_/$uuid/entries/new'
+    | '/_app/ledgers_/$uuid/entries/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -142,6 +167,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLedgersRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/fund-sources_/$uuid': {
+      id: '/_app/fund-sources_/$uuid'
+      path: '/fund-sources/$uuid'
+      fullPath: '/fund-sources/$uuid'
+      preLoaderRoute: typeof AppFundSourcesUuidRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/ledgers_/categories': {
       id: '/_app/ledgers_/categories'
       path: '/ledgers/categories'
@@ -154,6 +186,13 @@ declare module '@tanstack/react-router' {
       path: '/ledgers/$uuid'
       fullPath: '/ledgers/$uuid/'
       preLoaderRoute: typeof AppLedgersUuidIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/ledgers_/$uuid/entries/': {
+      id: '/_app/ledgers_/$uuid/entries/'
+      path: '/ledgers/$uuid/entries'
+      fullPath: '/ledgers/$uuid/entries/'
+      preLoaderRoute: typeof AppLedgersUuidEntriesIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/ledgers_/$uuid/entries/new': {
@@ -169,17 +208,21 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppFundSourcesRoute: typeof AppFundSourcesRoute
   AppLedgersRoute: typeof AppLedgersRoute
+  AppFundSourcesUuidRoute: typeof AppFundSourcesUuidRoute
   AppLedgersCategoriesRoute: typeof AppLedgersCategoriesRoute
   AppLedgersUuidIndexRoute: typeof AppLedgersUuidIndexRoute
   AppLedgersUuidEntriesNewRoute: typeof AppLedgersUuidEntriesNewRoute
+  AppLedgersUuidEntriesIndexRoute: typeof AppLedgersUuidEntriesIndexRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppFundSourcesRoute: AppFundSourcesRoute,
   AppLedgersRoute: AppLedgersRoute,
+  AppFundSourcesUuidRoute: AppFundSourcesUuidRoute,
   AppLedgersCategoriesRoute: AppLedgersCategoriesRoute,
   AppLedgersUuidIndexRoute: AppLedgersUuidIndexRoute,
   AppLedgersUuidEntriesNewRoute: AppLedgersUuidEntriesNewRoute,
+  AppLedgersUuidEntriesIndexRoute: AppLedgersUuidEntriesIndexRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

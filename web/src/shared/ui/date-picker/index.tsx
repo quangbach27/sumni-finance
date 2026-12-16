@@ -3,7 +3,7 @@ import { type Ref, useState } from 'react';
 import { CalendarIcon } from 'lucide-react';
 import { vi } from 'react-day-picker/locale';
 
-import { formatDate } from '@/shared/lib/format-date';
+import { formatPlainDate } from '@/shared/lib/iso-date';
 import { Button } from '@/shared/ui/shadcn/button';
 import { Calendar } from '@/shared/ui/shadcn/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/shadcn/popover';
@@ -52,7 +52,7 @@ export function DatePicker({
           />
         }
       >
-        {value ? formatDate(value) : <span className="text-muted-foreground">dd/mm/yyyy</span>}
+        {value ? formatPlainDate(value) : <span className="text-muted-foreground">dd/mm/yyyy</span>}
         <CalendarIcon className="text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-0">

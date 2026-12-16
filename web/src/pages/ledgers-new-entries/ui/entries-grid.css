@@ -48,11 +48,3 @@
 .entries-grid .dsg-cell.entries-grid-outflow .dsg-input {
   color: var(--destructive);
 }
-
-.entries-grid .dsg-cell.entries-grid-invalid {
-  background: color-mix(in oklab, var(--destructive) 10%, var(--background));
-}
-
-.entries-grid .dsg-row.entries-grid-row-invalid .dsg-cell-gutter {
-  color: var(--destructive);
-}
