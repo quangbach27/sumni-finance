@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { PlusIcon } from 'lucide-react';
+import { BookOpenIcon, ListTreeIcon, Pencil } from 'lucide-react';
 
 import { ledgerQueries } from '@/entities/ledgers';
 
@@ -25,17 +25,38 @@ export function LedgerDetailsPage() {
         </p>
       }
       additionalContent={
-        // Entries can only be posted while the period is open.
-        period.status === 'opened' && (
+        <div className="space-x-2">
+          <Button
+            render={
+              <Link to="/ledgers/categories">
+                <ListTreeIcon data-icon="inline-start" />
+                Danh mục
+              </Link>
+            }
+            nativeButton={false}
+            variant="outline"
+            size="lg"
+          />
           <Button
             size="lg"
+            variant="outline"
             nativeButton={false}
-            render={<Link to="/ledgers/$uuid/entries/new" params={{ uuid }} />}
+            render={<Link to="/ledgers/$uuid/entries" params={{ uuid }} />}
           >
-            <PlusIcon data-icon="inline-start" />
-            Ghi bút toán
+            <BookOpenIcon data-icon="inline-start" />
+            Tất cả bút toán
           </Button>
-        )
+          {period.status === 'opened' && (
+            <Button
+              size="lg"
+              nativeButton={false}
+              render={<Link to="/ledgers/$uuid/entries/new" params={{ uuid }} />}
+            >
+              <Pencil data-icon="inline-start" />
+              Ghi bút toán
+            </Button>
+          )}
+        </div>
       }
     >
       <div className="mt-6">
