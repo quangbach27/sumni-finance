@@ -5,7 +5,11 @@ const SLUG_MESSAGES: Record<string, string> = {
   'fund-source-duplicate': 'Nguồn quỹ này đã tồn tại',
   'unlocked-period-exists': 'Đang có một kỳ chưa đóng',
   'category-name-taken': 'Tên này đã tồn tại',
-  'period-not-open': 'Kỳ đã đóng, không thể thay đổi bút toán',
+  'period-not-open': 'Kỳ không ở trạng thái mở',
+  'period-not-closed': 'Kỳ không ở trạng thái đóng',
+  'period-locked': 'Kỳ đã đối soát xong, không thể thay đổi',
+  'invalid-statement-reconciliation': 'Không thể đối soát nguồn quỹ này',
+  'statements-not-reconciled': 'Vẫn còn nguồn quỹ chưa khớp',
   'ledger-entry-already-voided': 'Bút toán này đã được hủy',
   'reversal-entry-cannot-be-voided': 'Không thể hủy bút toán đảo',
 };

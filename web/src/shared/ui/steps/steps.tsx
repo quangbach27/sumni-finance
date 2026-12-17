@@ -11,6 +11,7 @@ import {
 
 import { cn } from 'cn';
 import { CheckIcon, ChevronDown } from 'lucide-react';
+
 import { Badge } from '../shadcn/badge';
 
 type Ctx = {
@@ -122,8 +123,8 @@ export function StepsTrigger({ step, title, description }: TriggerProps) {
           className={cn(
             'flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-medium',
             active && 'bg-primary text-primary-foreground ring-primary/20 ring-4',
-            completed && 'bg-primary/10 text-primary',
-            !active && !completed && 'bg-muted text-muted-foreground',
+            completed && 'border-primary/30 bg-primary/10 text-primary border',
+            !active && !completed && 'border-border bg-muted text-muted-foreground border',
           )}
         >
           {completed ? <CheckIcon className="size-4" /> : step}

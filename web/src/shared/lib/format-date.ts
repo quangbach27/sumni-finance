@@ -30,11 +30,19 @@ const dateTimeFormatter = new Intl.DateTimeFormat('vi-VN', {
   timeZone: APP_TIME_ZONE,
 });
 
+const getDateTimeParts = (date: Date) =>
+  Object.fromEntries(dateTimeFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
+
 /** An instant in Vietnam time: "31/12/2026 17:12". */
 export const formatDateTime = (date: Date) => {
-  const parts = Object.fromEntries(
-    dateTimeFormatter.formatToParts(date).map(({ type, value }) => [type, value]),
-  );
+  const parts = getDateTimeParts(date);
 
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+};
+
+/** An instant in Vietnam time, without the year: "31/12 · 17:12". */
+export const formatDayMonthTime = (date: Date) => {
+  const parts = getDateTimeParts(date);
+
+  return `${parts.day}/${parts.month} · ${parts.hour}:${parts.minute}`;
 };

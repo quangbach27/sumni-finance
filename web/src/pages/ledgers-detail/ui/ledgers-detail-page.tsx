@@ -6,8 +6,9 @@ import { ledgerQueries } from '@/entities/ledgers';
 
 import { formatDayMonth } from '@/shared/lib/format-date';
 import { ContentLayout } from '@/shared/ui/layout/content-layout';
-import { LedgerPeriodOverview } from '@/shared/ui/ledger-period-overview';
 import { Button } from '@/shared/ui/shadcn/button';
+
+import { PeriodSteps } from './period-steps';
 
 const route = getRouteApi('/_app/ledgers_/$uuid/');
 
@@ -38,14 +39,7 @@ export function LedgerDetailsPage() {
       }
     >
       <div className="mt-6">
-        <LedgerPeriodOverview
-          compact
-          status={period.status}
-          openingBalance={period.openingBalance}
-          currentBalance={period.openingBalance + period.totalInflow - period.totalOutflow}
-          totalInflow={period.totalInflow}
-          totalOutflow={period.totalOutflow}
-        />
+        <PeriodSteps periodUuid={uuid} />
       </div>
     </ContentLayout>
   );

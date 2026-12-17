@@ -93,22 +93,26 @@ func TestReopenLedgerPeriod(t *testing.T) {
 		assert.Equal(t, "reopen-reason-required", resp.JSON400.Slug)
 	})
 
-	t.Run("reconciled statement blocks reopen", func(t *testing.T) {
+	t.Run("clears reconciliation results", func(t *testing.T) {
 		utils.ResetLedgerPeriods(t)
 		clients, token := utils.NewTestClients(t), newUserToken()
-		_, fs := createFundSource(t, clients, token, domain.FundSourceTypeCash)
-		period := openPeriod(t, clients, token, fs)
-		require.Equal(t, 204, closeLedgerPeriod(t, clients, token, period).StatusCode())
-
-		_, err := utils.DB.Exec(context.Background(),
-			"UPDATE ledgers.fund_source_statements SET actual_balance = closing_balance, reconciled_by = 'tester', reconciled_at = now() WHERE ledger_period_uuid = $1",
-			period,
-		)
-		require.NoError(t, err)
+		period, st1, _ := closedPeriodWithTwoStatements(t, clients, token)
+		require.Equal(t, 204, reconcileStatements(t, clients, token, period, actual(st1, 1_000_000)).StatusCode())
 
 		resp := reopenLedgerPeriod(t, clients, token, period, "why")
-		require.Equal(t, 409, resp.StatusCode(), "body: %s", string(resp.Body))
-		assert.Equal(t, "fund-source-statement-reconciled", resp.JSON409.Slug)
+		require.Equal(t, 204, resp.StatusCode(), "body: %s", string(resp.Body))
+
+		for _, st := range listStatements(t, clients, token, period) {
+			assert.Nil(t, st.ClosingBalance)
+			assert.Nil(t, st.ActualBalance)
+			assert.Nil(t, st.ReconciledBy)
+			assert.Nil(t, st.ReconciledAt)
+		}
+
+		// The same statement can be reconciled again after the next close.
+		require.Equal(t, 204, closeLedgerPeriod(t, clients, token, period).StatusCode())
+		again := reconcileStatements(t, clients, token, period, actual(st1, 1_000_000))
+		require.Equal(t, 204, again.StatusCode(), "body: %s", string(again.Body))
 	})
 
 	t.Run("unknown period is not found", func(t *testing.T) {

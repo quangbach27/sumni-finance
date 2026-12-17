@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
 import { Card } from '@/shared/ui/shadcn/card';
@@ -20,10 +21,12 @@ type Balances = {
 type CompactProps = Balances & {
   compact: true;
   status?: LedgerPeriodStatus;
+  className?: string;
 };
 
 type FullProps = Balances & {
   compact?: false;
+  className?: string;
   status: LedgerPeriodStatus;
   name: string;
   openDate: Date;
@@ -60,7 +63,7 @@ export function LedgerPeriodOverview(props: LedgerPeriodOverviewProps) {
       : undefined;
 
   return (
-    <Card className="@container gap-0 py-0">
+    <Card className={cn('@container gap-0 py-0', props.className)}>
       {!props.compact && (
         <PeriodHeader
           name={props.name}

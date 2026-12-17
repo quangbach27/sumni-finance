@@ -30,10 +30,13 @@ const appZoneParts = new Intl.DateTimeFormat('en-US', {
   timeZone: APP_TIME_ZONE,
 });
 
-/** Today on the Vietnamese calendar, as a plain day. */
-export const todayInAppZone = () => {
+/** An instant -> its day on the Vietnamese calendar, as a plain day. */
+export const toDayInAppZone = (date: Date) => {
   const parts = Object.fromEntries(
-    appZoneParts.formatToParts(new Date()).map(({ type, value }) => [type, value]),
+    appZoneParts.formatToParts(date).map(({ type, value }) => [type, value]),
   );
   return new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
 };
+
+/** Today on the Vietnamese calendar, as a plain day. */
+export const todayInAppZone = () => toDayInAppZone(new Date());

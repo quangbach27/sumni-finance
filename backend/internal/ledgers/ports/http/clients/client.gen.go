@@ -747,7 +747,7 @@ type ClientInterface interface {
 
 	// ReopenLedgerPeriodWithBody Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -756,7 +756,7 @@ type ClientInterface interface {
 
 	// ReopenLedgerPeriod Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1165,7 +1165,7 @@ func (c *Client) ReconcileLedgerPeriod(ctx context.Context, ledgerPeriodUuid Led
 
 // ReopenLedgerPeriodWithBody Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1184,7 +1184,7 @@ func (c *Client) ReopenLedgerPeriodWithBody(ctx context.Context, ledgerPeriodUui
 
 // ReopenLedgerPeriod Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2387,7 +2387,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReopenLedgerPeriodWithBodyWithResponse Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2396,7 +2396,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReopenLedgerPeriodWithResponse Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4064,7 +4064,7 @@ func (c *ClientWithResponses) ReconcileLedgerPeriodWithResponse(ctx context.Cont
 
 // ReopenLedgerPeriodWithBodyWithResponse Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4079,7 +4079,7 @@ func (c *ClientWithResponses) ReopenLedgerPeriodWithBodyWithResponse(ctx context
 
 // ReopenLedgerPeriodWithResponse Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
