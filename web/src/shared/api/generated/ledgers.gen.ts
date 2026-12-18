@@ -238,7 +238,7 @@ export interface paths {
         put?: never;
         /**
          * Reopen a closed ledger period
-         * @description Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+         * @description Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
          */
         post: operations["reopenLedgerPeriod"];
         delete?: never;

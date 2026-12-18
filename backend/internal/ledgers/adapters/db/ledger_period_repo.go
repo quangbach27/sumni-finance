@@ -723,8 +723,8 @@ func validateStatementUUIDs(uuids []domain.FundSourceStatementUUID) error {
 	return nil
 }
 
-// ReopenLedgerPeriod reopens a closed period and clears the closing balance of
-// its statements. It fails with a conflict when any statement is reconciled.
+// ReopenLedgerPeriod reopens a closed period and clears the closing balance
+// and reconciliation result of its statements.
 func (r *LedgerPeriodRepo) ReopenLedgerPeriod(
 	ctx context.Context,
 	orgID string,
@@ -747,21 +747,7 @@ func (r *LedgerPeriodRepo) ReopenLedgerPeriod(
 			return err
 		}
 
-		rows, err := q.ListFundSourceStatementsByPeriod(ctx, ledgerPeriodUUID)
-		if err != nil {
-			return err
-		}
-
-		for _, row := range rows {
-			if fundSourceStatementToDomain(row).IsReconciled() {
-				return common.NewConflictError(
-					"fund-source-statement-reconciled",
-					"fund source statement %s is already reconciled", row.Uuid.String(),
-				)
-			}
-		}
-
-		if err := q.ClearFundSourceStatementClosingBalances(ctx, ledgerPeriodUUID); err != nil {
+		if err := q.ResetFundSourceStatements(ctx, ledgerPeriodUUID); err != nil {
 			return err
 		}
 

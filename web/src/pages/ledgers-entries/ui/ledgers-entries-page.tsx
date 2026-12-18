@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { PlusIcon } from 'lucide-react';
+import { ListTreeIcon, Pencil } from 'lucide-react';
 
 import { LedgerEntriesList, LedgersEntriesTable } from '@/features/ledger-entries-list';
 
@@ -35,17 +35,30 @@ export function LedgersEntriesPage() {
         </p>
       }
       additionalContent={
-        // Entries can only be posted while the period is open.
-        period.status === 'opened' && (
+        <div className="space-x-2">
           <Button
-            size="lg"
+            render={
+              <Link to="/ledgers/categories">
+                <ListTreeIcon data-icon="inline-start" />
+                Danh mục
+              </Link>
+            }
             nativeButton={false}
-            render={<Link to="/ledgers/$uuid/entries/new" params={{ uuid: periodUuid }} />}
-          >
-            <PlusIcon data-icon="inline-start" />
-            Ghi bút toán
-          </Button>
-        )
+            variant="outline"
+            size="lg"
+          />
+
+          {period.status === 'opened' && (
+            <Button
+              size="lg"
+              nativeButton={false}
+              render={<Link to="/ledgers/$uuid/entries/new" params={{ uuid: periodUuid }} />}
+            >
+              <Pencil data-icon="inline-start" />
+              Ghi bút toán
+            </Button>
+          )}
+        </div>
       }
     >
       {/* One viewport tall: the page scrolls until the filter bar reaches the top, then the rows scroll. */}

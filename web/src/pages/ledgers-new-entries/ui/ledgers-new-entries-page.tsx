@@ -41,7 +41,12 @@ export function LedgersNewEntriesPage() {
     () => period.statements[0]?.fundSource.uuid ?? '',
   );
   const { data: latestEntries } = useQuery({
-    ...ledgerEntryQueries.list({ fund_source_uuid: fundSourceUuid, page_size: 1 }),
+    ...ledgerEntryQueries.list({
+      fund_source_uuid: fundSourceUuid,
+      page_size: 1,
+      kind: 'normal',
+      status: 'posted',
+    }),
     enabled: Boolean(fundSourceUuid),
   });
   const { mutateAsync, isPending } = usePostLedgerEntries(periodUuid);

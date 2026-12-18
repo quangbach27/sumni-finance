@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { FilePlusIcon, PlusIcon } from 'lucide-react';
+import { FilePlusIcon, Pencil } from 'lucide-react';
 
 import { getFundSourceColor } from '@/entities/fund-sources';
 import { ledgerQueries } from '@/entities/ledgers';
@@ -48,7 +48,7 @@ export function EntriesEmptyState({ periodUuid }: EntriesEmptyStateProps) {
             nativeButton={false}
             render={<Link to="/ledgers/$uuid/entries/new" params={{ uuid: periodUuid }} />}
           >
-            <PlusIcon data-icon="inline-start" />
+            <Pencil data-icon="inline-start" />
             Ghi bút toán đầu tiên
           </Button>
         )}

@@ -40,6 +40,7 @@ export function FundSourceSelect({
     value: fundSource.uuid,
     label: getLabel(fundSource),
   }));
+  const selectedLabel = items.find((item) => item.value === value)?.label;
 
   return (
     <div className={cn('flex items-center gap-3', className)}>
@@ -49,18 +50,21 @@ export function FundSourceSelect({
       <Select items={items} value={value} onValueChange={(next) => next && onChange(next)}>
         <SelectTrigger
           id={id}
-          className="w-full min-w-0 text-base font-medium data-[size=default]:h-11 md:w-84"
+          title={selectedLabel}
+          className="w-full min-w-0 text-base data-[size=default]:h-11 md:w-84"
         >
-          <SelectValue />
+          <SelectValue className="min-w-0">
+            {() => <span className="min-w-0 truncate">{selectedLabel}</span>}
+          </SelectValue>
         </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false}>
+        <SelectContent
+          align="start"
+          alignItemWithTrigger={false}
+          className="w-auto max-w-(--available-width) min-w-(--anchor-width)"
+        >
           {items.map((item) => (
-            <SelectItem
-              key={item.value}
-              value={item.value}
-              className="focus:bg-primary focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground py-2 text-base"
-            >
-              {item.label}
+            <SelectItem key={item.value} value={item.value} className="py-2 text-base">
+              <span className="min-w-0 truncate">{item.label}</span>
             </SelectItem>
           ))}
         </SelectContent>

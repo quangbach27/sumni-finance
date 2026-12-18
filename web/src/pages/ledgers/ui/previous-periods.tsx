@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { cn } from 'cn';
 import { CheckIcon, ChevronRightIcon, FileTextIcon } from 'lucide-react';
 
@@ -40,7 +41,7 @@ const formatClosingBalance = ({ closingBalance }: LedgerPeriod) =>
 const formatReconciledAt = ({ reconciledAt }: LedgerPeriod) =>
   reconciledAt ? formatDate(reconciledAt) : '–';
 
-// TODO: link to the period's entries and report once those pages exist.
+// TODO: link to the period's report once that page exists.
 function PeriodTable({ periods }: { periods: LedgerPeriod[] }) {
   return (
     <Card className="hidden py-0 @3xl:block">
@@ -77,13 +78,19 @@ function PeriodTable({ periods }: { periods: LedgerPeriod[] }) {
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-2">
-                  <Button variant="ghost" size="lg" className="text-primary">
-                    Bút toán
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    className="text-primary"
+                    nativeButton={false}
+                    render={<Link to="/ledgers/$uuid/entries" params={{ uuid: period.uuid }} />}
+                  >
+                    Xem bút toán
                   </Button>
-                  <Button variant="outline" size="lg">
-                    <FileTextIcon data-icon="inline-start" />
-                    Báo cáo
-                  </Button>
+                  {/* <Button variant="outline" size="lg" dis> */}
+                  {/*   <FileTextIcon data-icon="inline-start" /> */}
+                  {/*   Báo cáo */}
+                  {/* </Button> */}
                 </div>
               </TableCell>
             </TableRow>
@@ -117,8 +124,13 @@ function PeriodCardList({ periods }: { periods: LedgerPeriod[] }) {
             </div>
             <Separator />
             <div className="flex justify-between">
-              <Button variant="link" className="px-0">
-                Bút toán
+              <Button
+                variant="link"
+                className="px-0"
+                nativeButton={false}
+                render={<Link to="/ledgers/$uuid/entries" params={{ uuid: period.uuid }} />}
+              >
+                Xem bút toán
                 <ChevronRightIcon data-icon="inline-end" />
               </Button>
               <Button variant="link" className="px-0">
