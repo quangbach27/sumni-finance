@@ -25,14 +25,13 @@ type DBConfig struct {
 	SSLMode  string
 }
 
-type ClerkConfig struct {
-	// ClerkSecretKey verifies session tokens and calls Clerk's Backend API. Empty means Clerk is
-	// disabled (dev mock tokens only).
-	ClerkSecretKey string
-	// AuthorizedParties are the web origins allowed in the token's azp claim. Empty skips the check.
-	AuthorizedParties []string
-	// WebhookSigningSecret (whsec_...) verifies the Svix signature of Clerk webhooks.
-	WebhookSigningSecret string
+type AuthConfig struct {
+	// ClientID is the identity provider client id; it selects the keys used to verify access
+	// tokens. Required.
+	ClientID string
+	// Issuer is the expected iss claim. Empty means the provider's default issuer for ClientID;
+	// set it only when a custom auth domain is used.
+	Issuer string
 }
 
 func (db *DBConfig) Dsn() string {
@@ -47,9 +46,9 @@ func (db *DBConfig) Dsn() string {
 }
 
 type Config struct {
-	App   *AppConfig
-	DB    *DBConfig
-	Clerk *ClerkConfig
+	App  *AppConfig
+	DB   *DBConfig
+	Auth *AuthConfig
 }
 
 func NewConfig() *Config {
@@ -69,10 +68,9 @@ func NewConfig() *Config {
 			Port:     getEnv("DB_PORT", "5432"),
 			SSLMode:  getEnv("DB_SSLMODE", "disable"),
 		},
-		Clerk: &ClerkConfig{
-			ClerkSecretKey:       getEnv("CLERK_SECRET_KEY", ""),
-			AuthorizedParties:    parseOrigins(getEnv("CLERK_AUTHORIZED_PARTIES", "http://localhost:3000")),
-			WebhookSigningSecret: getEnv("CLERK_WEBHOOK_SIGNING_SECRET", ""),
+		Auth: &AuthConfig{
+			ClientID: getEnv("AUTH_CLIENT_ID", ""),
+			Issuer:   getEnv("AUTH_ISSUER", ""),
 		},
 	}
 }
