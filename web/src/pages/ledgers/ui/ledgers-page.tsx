@@ -22,7 +22,7 @@ export function LedgersPage() {
           Mỗi kỳ ghi bút toán và cập nhật số dư nguồn quỹ. Chỉ một kỳ được mở tại một thời điểm.
         </p>
       }
-      additionalContent={
+      additionalActions={
         <Button
           render={
             <Link to="/ledgers/categories">

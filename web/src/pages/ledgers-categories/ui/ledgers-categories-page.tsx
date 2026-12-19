@@ -24,7 +24,7 @@ export function LedgersCategoriesPage() {
     <ContentLayout
       title="Danh mục và thẻ"
       description="Danh mục và thẻ dùng cho mọi kỳ sổ. Đổi tên cập nhật ở các bút toán đã ghi, không làm đổi số tiền hay số dư"
-      additionalContent={<CreateCategoriesButton />}
+      additionalActions={<CreateCategoriesButton />}
     >
       <div className="mt-6">
         {categories.length === 0 ? (

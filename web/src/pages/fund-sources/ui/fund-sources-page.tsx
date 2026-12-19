@@ -28,7 +28,7 @@ export function FundSourcesPage() {
           />
         </p>
       }
-      additionalContent={<CreateFundSourceButton />}
+      additionalActions={<CreateFundSourceButton />}
     >
       {fundSources.length === 0 ? <FundSourceEmptyState /> : <FundSourceList />}
     </ContentLayout>

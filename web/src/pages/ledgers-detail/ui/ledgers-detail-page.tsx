@@ -24,8 +24,8 @@ export function LedgerDetailsPage() {
           {formatDayMonth(period.openDate)} – {formatDayMonth(period.closeDate)}
         </p>
       }
-      additionalContent={
-        <div className="space-x-2">
+      additionalActions={
+        <>
           <Button
             render={
               <Link to="/ledgers/categories">
@@ -56,7 +56,7 @@ export function LedgerDetailsPage() {
               Ghi bút toán
             </Button>
           )}
-        </div>
+        </>
       }
     >
       <div className="mt-6">

@@ -34,8 +34,8 @@ export function LedgersEntriesPage() {
           {period.statements.length} nguồn quỹ
         </p>
       }
-      additionalContent={
-        <div className="space-x-2">
+      additionalActions={
+        <>
           <Button
             render={
               <Link to="/ledgers/categories">
@@ -58,7 +58,7 @@ export function LedgersEntriesPage() {
               Ghi bút toán
             </Button>
           )}
-        </div>
+        </>
       }
     >
       {/* One viewport tall: the page scrolls until the filter bar reaches the top, then the rows scroll. */}
