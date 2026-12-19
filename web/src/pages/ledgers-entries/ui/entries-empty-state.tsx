@@ -27,7 +27,7 @@ export function EntriesEmptyState({ periodUuid }: EntriesEmptyStateProps) {
   const fundSourceCount = period.statements.length;
 
   return (
-    <Empty className="bg-card rounded-xl border py-16">
+    <Empty className="bg-card flex-none rounded-xl border py-10 md:py-16">
       <EmptyHeader className="max-w-md">
         <EmptyMedia
           variant="icon"

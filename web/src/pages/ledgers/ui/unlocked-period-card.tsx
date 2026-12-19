@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowRightIcon } from 'lucide-react';
+import { ArrowRightIcon, GitCompareArrows } from 'lucide-react';
 
 import type { LedgerPeriodDetail } from '@/entities/ledgers';
 
@@ -21,16 +21,23 @@ export function UnlockedPeriodCard({ period }: { period: LedgerPeriodDetail }) {
       reconciledCount={period.statements.filter((statement) => statement.reconciledAt).length}
       fundSourceCount={period.statements.length}
       actions={
-        period.status === 'opened' && (
-          <Button
-            size="lg"
-            nativeButton={false}
-            render={<Link to="/ledgers/$uuid" params={{ uuid: period.uuid }} />}
-          >
-            Vào sổ
-            <ArrowRightIcon data-icon="inline-end" />
-          </Button>
-        )
+        <Button
+          size="lg"
+          nativeButton={false}
+          className="flex-1"
+          render={<Link to="/ledgers/$uuid" params={{ uuid: period.uuid }} />}
+        >
+          {period.status === 'closed' ? (
+            <>
+              Đối soát <GitCompareArrows data-icon="inline-end" />
+            </>
+          ) : (
+            <>
+              Vào sổ
+              <ArrowRightIcon data-icon="inline-end" />
+            </>
+          )}
+        </Button>
       }
     />
   );

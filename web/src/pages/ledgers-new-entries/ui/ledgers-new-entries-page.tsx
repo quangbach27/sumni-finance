@@ -89,7 +89,7 @@ export function LedgersNewEntriesPage() {
   const totalOutflow = filledRows.reduce((sum, row) => sum + (row.outflow ?? 0), 0);
   const balances = { currentBalance: fundSource?.balance ?? 0, totalInflow, totalOutflow };
 
-  const goBack = () => navigate({ to: '/ledgers/$uuid', params: { uuid: periodUuid } });
+  const goBack = () => navigate({ to: '/ledgers/$uuid/entries', params: { uuid: periodUuid } });
 
   const handleCancel = () => {
     if (filledRows.length > 0) setDiscardOpen(true);

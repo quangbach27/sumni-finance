@@ -38,7 +38,7 @@ export function LedgersEntriesTable({ scope }: LedgersEntriesTableProps) {
     <Table className="text-sm">
       <TableHeader className="bg-muted sticky top-0 z-10">
         <TableRow className="border-b-0 shadow-[inset_0_-1px_0_var(--color-border)] hover:bg-transparent">
-          <TableHead className="text-muted-foreground h-11 pl-4 font-medium">Ngày</TableHead>
+          <TableHead className="text-muted-foreground h-10 pl-4 font-medium">Ngày</TableHead>
           <TableHead className="text-muted-foreground font-medium">Nội dung</TableHead>
           <TableHead className="text-muted-foreground font-medium">Danh mục</TableHead>
           {isPeriod && (
@@ -65,11 +65,11 @@ export function LedgersEntriesTable({ scope }: LedgersEntriesTableProps) {
               key={entry.uuid}
               className={cn(isVoided && 'text-muted-foreground line-through')}
             >
-              <TableCell className="text-muted-foreground h-16 pl-4 tabular-nums">
+              <TableCell className="text-muted-foreground h-12 pl-4 tabular-nums">
                 {formatDate(entry.occurredAt)}
               </TableCell>
               <TableCell className="min-w-56 font-medium whitespace-normal">
-                <span className="flex flex-col gap-2">
+                <span className="flex flex-col gap-1">
                   <span>{entry.description}</span>
                   {isVoided && (
                     <div className="space-x-2">

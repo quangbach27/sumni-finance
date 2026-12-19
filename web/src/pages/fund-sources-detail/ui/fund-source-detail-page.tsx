@@ -38,11 +38,11 @@ export function FundSourceDetailPage() {
       className="shrink-0 pb-0 md:pb-0"
       title={<span className="flex items-center gap-4">{fundSource.name}</span>}
       description={getDescription(fundSource)}
-      additionalContent={canCreateVietQr(fundSource) && <VietQrButton fundSource={fundSource} />}
+      additionalActions={canCreateVietQr(fundSource) && <VietQrButton fundSource={fundSource} />}
     >
       <FundSourceBalanceCard fundSource={fundSource} className="mt-6" />
       {/* One viewport tall: the page scrolls until the filter bar reaches the top, then the rows scroll. */}
-      <div className="flex h-[100cqh] flex-col py-4 md:py-6">
+      <div className="flex h-[100cqh] flex-col py-4">
         <LedgerEntriesList scope={scope} emptyState={<FundSourceEntriesEmptyState />}>
           <LedgersEntriesTable scope={scope} />
         </LedgerEntriesList>
