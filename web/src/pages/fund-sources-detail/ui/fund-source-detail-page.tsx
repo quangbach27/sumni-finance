@@ -42,7 +42,7 @@ export function FundSourceDetailPage() {
     >
       <FundSourceBalanceCard fundSource={fundSource} className="mt-6" />
       {/* One viewport tall: the page scrolls until the filter bar reaches the top, then the rows scroll. */}
-      <div className="flex h-[100cqh] flex-col py-4 md:py-6">
+      <div className="flex h-[100cqh] flex-col py-4">
         <LedgerEntriesList scope={scope} emptyState={<FundSourceEntriesEmptyState />}>
           <LedgersEntriesTable scope={scope} />
         </LedgerEntriesList>
