@@ -1,20 +1,18 @@
-import { useMemo, useState } from 'react';
-
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronsUpDown } from 'lucide-react';
 
 import { type Bank, banksQueries } from '@/entities/banks';
 
+import { normalizeText } from '@/shared/lib/normalize-text';
 import { Button } from '@/shared/ui/shadcn/button';
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/shared/ui/shadcn/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/shadcn/popover';
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+} from '@/shared/ui/shadcn/combobox';
 
 type BankComboboxProps = {
   value?: string; // bank code
@@ -46,13 +44,9 @@ function BankOption({ bank }: { bank: Bank }) {
   );
 }
 
-// "Á Châu" -> "a chau", so searching without diacritics works
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd');
+// Search by code, short name or full name, with or without diacritics ("a chau" finds "Á Châu").
+const matchesBank = (bank: Bank, query: string) =>
+  normalizeText(`${bank.code} ${bank.shortName} ${bank.name}`).includes(normalizeText(query));
 
 export function BankCombobox({
   value,
@@ -62,58 +56,49 @@ export function BankCombobox({
   placeholder = 'Chọn ngân hàng',
   disabled,
 }: BankComboboxProps) {
-  const [open, setOpen] = useState(false);
   const { data: banks = [], isPending } = useQuery(banksQueries.list());
 
-  const sortedBanks = useMemo(() => banks.sort((a, b) => a.code.localeCompare(b.code)), [banks]);
-
-  const selectedBank = sortedBanks.find((bank) => bank.code === value);
+  const sortedBanks = [...banks].sort((a, b) => a.code.localeCompare(b.code));
+  const selectedBank = sortedBanks.find((bank) => bank.code === value) ?? null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
+    <Combobox
+      items={sortedBanks}
+      value={selectedBank}
+      onValueChange={(bank) => bank && onChange(bank)}
+      itemToStringLabel={(bank) => bank.code}
+      isItemEqualToValue={(a, b) => a.code === b.code}
+      filter={matchesBank}
+      disabled={isPending || disabled}
+      autoHighlight
+    >
+      <ComboboxTrigger
         render={
           <Button
-            disabled={isPending || disabled}
             variant="outline"
-            role="combobox"
             aria-invalid={invalid}
             aria-required={required}
             className="h-12 w-full justify-between"
-          >
-            {selectedBank ? (
-              <BankOption bank={selectedBank} />
-            ) : (
-              <span className="text-muted-foreground">{placeholder}</span>
-            )}
-            <ChevronsUpDown className="opacity-50" />
-          </Button>
+          />
         }
-      />
-      <PopoverContent align="start" className="w-(--anchor-width) p-0">
-        <Command filter={(value, search) => (normalize(value).includes(search) ? 1 : 0)}>
-          <CommandInput placeholder="Tìm ngân hàng..." />
-          <CommandList className="mt-2">
-            <CommandEmpty>Không tìm thấy ngân hàng.</CommandEmpty>
-            <CommandGroup>
-              {sortedBanks.map((bank) => (
-                <CommandItem
-                  key={bank.code}
-                  value={`${bank.code} ${bank.shortName} ${bank.name}`}
-                  onSelect={() => {
-                    onChange(bank);
-                    setOpen(false);
-                  }}
-                  className="data-selected:bg-primary/10 justify-between"
-                >
-                  <BankOption bank={bank} />
-                  {bank.code === value && <Check className="text-primary size-5 font-bold" />}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+      >
+        {selectedBank ? (
+          <BankOption bank={selectedBank} />
+        ) : (
+          <span className="text-muted-foreground">{placeholder}</span>
+        )}
+      </ComboboxTrigger>
+      <ComboboxContent>
+        <ComboboxInput showTrigger={false} placeholder="Tìm ngân hàng..." />
+        <ComboboxEmpty>Không tìm thấy ngân hàng.</ComboboxEmpty>
+        <ComboboxList className="mt-1">
+          {(bank: Bank) => (
+            <ComboboxItem key={bank.code} value={bank}>
+              <BankOption bank={bank} />
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }
