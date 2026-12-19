@@ -4,6 +4,7 @@ import type { Middleware } from 'openapi-fetch/dist/index.js';
 import { env } from '../config/env';
 import { ApiError, type ApiErrorBody } from '../model/api-error';
 
+import { getAccessToken, notifyUnauthorized } from './auth';
 import type { paths } from './generated';
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -32,16 +33,16 @@ function isTimeoutError(error: unknown) {
   return error instanceof DOMException && error.name === 'TimeoutError';
 }
 
-const getAccessToken = () => 'token-123'; // TODO: read from your auth store
-
 const middleware: Middleware = {
   onRequest: async function ({ request }) {
-    request.headers.set('Authorization', `Bearer ${getAccessToken()}`);
+    const token = await getAccessToken();
+    if (token) request.headers.set('Authorization', `Bearer ${token}`);
     return request;
   },
 
   onResponse: async function ({ response }) {
     if (response.ok) return;
+    if (response.status === 401) notifyUnauthorized();
     // Got a response, but the body may not match our error shape
     // (e.g. a proxy 502 with an HTML body).
     const body: Partial<ApiErrorBody> = await response
@@ -52,14 +53,11 @@ const middleware: Middleware = {
       )
       .catch(() => ({}));
 
-    throw new ApiError(
-      body.message || response.statusText || 'Request failed',
-      {
-        slug: body.slug ?? 'unknown-error',
-        status: response.status,
-        details: body.details,
-      },
-    );
+    throw new ApiError(body.message || response.statusText || 'Request failed', {
+      slug: body.slug ?? 'unknown-error',
+      status: response.status,
+      details: body.details,
+    });
   },
 
   onError: function ({ error }) {

@@ -1,11 +1,7 @@
 import { useEffect } from 'react';
 
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
-import {
-  type ErrorComponentProps,
-  Link,
-  useRouter,
-} from '@tanstack/react-router';
+import { type ErrorComponentProps, Link, useRouter } from '@tanstack/react-router';
 
 import { ApiError } from '@/shared/model/api-error';
 import { Button } from '@/shared/ui/shadcn/button';
@@ -16,6 +12,15 @@ function describeError(error: unknown) {
       return {
         title: 'Không thể kết nối',
         description: 'Kiểm tra kết nối mạng và thử lại.',
+      };
+    }
+    // An expired session redirects to sign-in on its own (shared/api onUnauthorized),
+    // so this mostly shows when the token is valid but rejected, e.g. no organization.
+    if (error.status === 401) {
+      return {
+        title: 'Phiên đăng nhập không hợp lệ',
+        description:
+          'Tài khoản chưa thuộc tổ chức nào hoặc phiên đã hết hạn. Hãy đăng xuất rồi đăng nhập lại.',
       };
     }
     if (error.status === 403) {
@@ -54,10 +59,6 @@ export function RouteErrorFallback({ error, reset }: ErrorComponentProps) {
     queryErrorResetBoundary.reset();
   }, [queryErrorResetBoundary]);
 
-  // 401 is handled globally (onUnauthorized redirects to login),
-  // so don't flash an error screen before the redirect.
-  if (error instanceof ApiError && error.status === 401) return null;
-
   const { title, description } = describeError(error);
 
   return (
@@ -74,11 +75,7 @@ export function RouteErrorFallback({ error, reset }: ErrorComponentProps) {
         >
           Thử lại
         </Button>
-        <Button
-          variant="outline"
-          nativeButton={false}
-          render={<Link to="/">Về trang chủ</Link>}
-        />
+        <Button variant="outline" nativeButton={false} render={<Link to="/">Về trang chủ</Link>} />
       </div>
 
       {import.meta.env.DEV && error instanceof Error && (
