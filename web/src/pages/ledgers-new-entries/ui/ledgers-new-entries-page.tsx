@@ -40,6 +40,7 @@ export function LedgersNewEntriesPage() {
   const [fundSourceUuid, setFundSourceUuid] = useState(
     () => period.statements[0]?.fundSource.uuid ?? '',
   );
+
   const { data: latestEntries } = useQuery({
     ...ledgerEntryQueries.list({
       fund_source_uuid: fundSourceUuid,

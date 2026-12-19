@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 
 ## Purpose
 
-The identity provider (Clerk) gives each request an `auth.Session`: user id (`Subject`), org id (`Extra["organization"]`) and one role. This module decides what that principal may do, and returns the verified user id and org id so other modules scope their data by org instead of trusting the request. The module name and Postgres schema are `authz` (`authorization` is a reserved word in Postgres).
+The identity provider (WorkOS) gives each request an `auth.Session`: user id (`Subject`), org id (`Extra["organization"]`) and one role. This module decides what that principal may do, and returns the verified user id and org id so other modules scope their data by org instead of trusting the request. The module name and Postgres schema are `authz` (`authorization` is a reserved word in Postgres).
 
 ## Layout
 

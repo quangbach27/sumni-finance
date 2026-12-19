@@ -6,7 +6,7 @@ Web frontend of sumni-finance (React 19, Vite, TanStack Router/Query, Tailwind 4
 
 ## Commands (run from `web/`)
 
-- `npm run dev` — Vite on :3000 (`strictPort`); the root `make web` does the same. Needs `.env` (see `.env.example`: `VITE_API_BASE_URL`, `VITE_AUTH_PUBLISHABLE_KEY`).
+- `npm run dev` — Vite on :3000 (`strictPort`); the root `make web` does the same. Needs `.env` (see `.env.example`: `VITE_API_BASE_URL`, `VITE_AUTH_CLIENT_ID` = the backend's WorkOS `AUTH_CLIENT_ID`, optional `VITE_AUTH_API_HOSTNAME` = custom auth domain, required in production).
 - `npm run check` — `eslint` + `steiger` (FSD layer/public-API lint). Run this before finishing; `npm run lint:fix` autofixes (including import sorting).
 - `npm run build` — `tsc -b && vite build`. This is the type check; there is no test runner configured.
 - `npm run gen:api` — regenerates `src/shared/api/generated/*.gen.ts` from `../api/openapi/*.yml` (mapping in `redocly.yaml`). Rerun after the OpenAPI specs change.
@@ -21,7 +21,7 @@ Source is under `src/` with the `@/*` alias (not `#/*`). Layers, top → bottom;
 
 `app` → `pages` → `features` → `entities` → `shared` (no `widgets` layer; ESLint import-sort groups mirror this order).
 
-- **`app/`** — entry (`main.tsx`), layouts, styles, and the TanStack file-based **routes** (`app/routes/_app/...`). Route files are thin: they bind a URL (and search params / loaders) to a page component from `pages/`. Flat-file dotted names with `_` suffix (e.g. `ledgers_.$uuid.entries.index.tsx`) are used to escape layout nesting.
+- **`app/`** — entry (`main.tsx`), `providers/` (WorkOS AuthKit + router with `auth` in its context), layouts, styles, and the TanStack file-based **routes** (`app/routes/_app/...`). Route files are thin: they bind a URL (and search params / loaders) to a page component from `pages/`. Routes under `_app` require a session (`beforeLoad` in `_app/route.tsx` starts sign-in); `/` and `/callback` are public. Only `app/` imports `@workos-inc/authkit-react`. Flat-file dotted names with `_` suffix (e.g. `ledgers_.$uuid.entries.index.tsx`) are used to escape layout nesting.
 - **`pages/<name>/`** — one slice per screen, segments `ui/` and `model/` (e.g. `model/search-schema.ts` is the zod schema for the route's search params). Compose features and entities.
 - **`features/<name>/`** — user actions (create fund source, open ledger period, entries list, ...). Segments: `api/` (mutations, e.g. `use-create-fund-source.ts`), `model/` (zod schemas), `ui/` (forms, dialogs, lazy dialog wrappers).
 - **`entities/<name>/`** — domain data: `api/` (fetchers + `*.queries.ts`), `models/` (frontend types), `mapper/` (API shape → model). Slices: `banks`, `fund-sources`, `ledgers`.
@@ -31,7 +31,7 @@ Each slice exposes a **public API through its `index.ts`**; import from `@/entit
 
 ### Data flow
 
-1. `shared/api/client.ts` — a single `openapi-fetch` client typed by the generated `paths`. Middleware adds the bearer token (currently a hardcoded placeholder), enforces a 10s timeout, and **throws `ApiError`** (`slug`, `status`, `details`) on every non-2xx or network failure. Use `unwrap()` in query functions; `data` is therefore always defined.
+1. `shared/api/client.ts` — a single `openapi-fetch` client typed by the generated `paths`. Middleware adds the WorkOS access token as a bearer token (through `shared/api/auth.ts`, whose handlers `app/providers/app-router.tsx` registers; a 401 sends the user to sign-in once per page load), enforces a 10s timeout, and **throws `ApiError`** (`slug`, `status`, `details`) on every non-2xx or network failure. Use `unwrap()` in query functions; `data` is therefore always defined.
 2. `entities/*/api/get-*.ts` call the client and run results through `mapper/` into frontend models (API snake_case is converted to camelCase here; hand-written code is camelCase — see the `js-naming` skill).
 3. `entities/*/api/*.queries.ts` export a key-factory object (`all/lists/list/details/detail`) returning `queryOptions`. Entities re-export these as `ledgerQueries`, `categoryQueries`, etc. Invalidate via the factory keys.
 4. Features own mutations; pages read via the query factories.

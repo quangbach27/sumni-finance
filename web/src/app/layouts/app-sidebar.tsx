@@ -15,6 +15,8 @@ import {
   useSidebar,
 } from '@/shared/ui/shadcn/sidebar';
 
+import { NavUser } from './nav-user';
+
 const NAV_GROUPS = [
   {
     label: 'Tài chính',
@@ -78,7 +80,9 @@ export function AppSidebar() {
           </SidebarGroup>
         ))}
       </SidebarContent>
-      <SidebarFooter>Footer</SidebarFooter>
+      <SidebarFooter>
+        <NavUser />
+      </SidebarFooter>
     </Sidebar>
   );
 }
