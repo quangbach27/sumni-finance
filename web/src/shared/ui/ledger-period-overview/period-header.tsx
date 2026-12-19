@@ -26,7 +26,7 @@ export function PeriodHeader({
   actions,
 }: PeriodHeaderProps) {
   return (
-    <div className="flex items-center justify-between gap-4 px-5 pt-4 @2xl:border-b @2xl:px-6 @2xl:py-4">
+    <div className="flex flex-col justify-between gap-2 border-b p-4 md:flex-row md:items-center md:p-5 @2xl:border-b">
       <div className="flex flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1 @2xl:justify-start">
         <h2 className="text-lg font-semibold">{name}</h2>
         <PeriodStatusBadge status={status} />
@@ -36,7 +36,7 @@ export function PeriodHeader({
           {status !== 'opened' && ` · ${reconciledCount}/${fundSourceCount} nguồn quỹ đã đối soát`}
         </p>
       </div>
-      {actions && <div className="hidden shrink-0 items-center gap-2 @2xl:flex">{actions}</div>}
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
   );
 }
