@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "analyze": "vite build --mode analyze",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "lint:fsd": "steiger ./src",
@@ -33,7 +34,6 @@
     "@tanstack/react-router": "^1.170.46",
     "@workos-inc/authkit-react": "^0.16.3",
     "class-variance-authority": "^0.7.1",
-    "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.86.0",
     "openapi-fetch": "^0.17.0",
@@ -72,6 +72,7 @@
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "rollup-plugin-visualizer": "^7.3.0",
     "steiger": "^0.10.0",
     "storybook": "^11.0.4",
     "typescript": "~6.0.3",
