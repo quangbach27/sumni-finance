@@ -1,0 +1,11 @@
+{
+  "ignores": [
+    "tailwindcss",
+    "tw-animate-css",
+    "shadcn",
+    "@fontsource-variable/geist",
+    "@storybook/addon-docs",
+    "prettier-plugin-tailwindcss",
+    "@types/babel__core"
+  ]
+}

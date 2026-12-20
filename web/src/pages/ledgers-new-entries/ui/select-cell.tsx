@@ -6,14 +6,16 @@ import type { CellProps } from 'react-datasheet-grid';
 
 import { normalizeText } from '@/shared/lib/normalize-text';
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/shared/ui/shadcn/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/shadcn/popover';
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+} from '@/shared/ui/shadcn/combobox';
+
+import { areCellPropsEqual } from './cell-props-equal';
 
 export type SelectOption = { value: string; label: string };
 
@@ -37,7 +39,8 @@ function SelectCellComponent<T>({
 }: SelectCellProps<T>) {
   const options = getOptions(rowData);
   const value = getValue(rowData);
-  const label = options.find((option) => option.value === value)?.label ?? '';
+  const selected = options.find((option) => option.value === value) ?? null;
+  const label = selected?.label ?? '';
 
   // The grid has no API to move the active cell and ignores Tab while a `disableKeys`
   // cell is being edited, so after a pick we press Tab once editing has really ended.
@@ -88,53 +91,57 @@ function SelectCellComponent<T>({
   };
 
   return (
-    <Popover
+    <Combobox
       open
+      items={options}
+      value={selected}
+      onValueChange={(option) => option && handleSelect(option.value)}
+      itemToStringLabel={(option) => option.label}
+      isItemEqualToValue={(a, b) => a.value === b.value}
+      filter={(option, query) => normalizeText(option.label).includes(normalizeText(query))}
+      autoHighlight
       // The grid owns open/close: the click that follows the mousedown which started editing
-      // would otherwise count as a trigger press and close the popover right after it opened.
+      // would otherwise count as a trigger press and close the popup right after it opened.
+      // A pick ends editing itself in `handleSelect`.
       onOpenChange={(open, details) => {
-        if (!open && details.reason !== 'trigger-press') stopEditing({ nextRow: false });
+        if (open || details.reason === 'trigger-press' || details.reason === 'item-press') return;
+        stopEditing({ nextRow: false });
       }}
     >
-      <PopoverTrigger render={<div />} nativeButton={false} tabIndex={-1} className={cellClassName}>
+      <ComboboxTrigger
+        render={<div />}
+        nativeButton={false}
+        tabIndex={-1}
+        // `content` already draws the chevron; hide the one the trigger appends.
+        className={cn(cellClassName, '[&>svg:last-child]:hidden')}
+      >
         {content}
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-(--anchor-width) min-w-60 p-0"
-        // The grid deselects its cell on clicks outside its DOM; keep picks inside the popover.
+      </ComboboxTrigger>
+      <ComboboxContent
+        className="min-w-60"
+        // The grid deselects its cell on clicks outside its DOM; keep picks inside the popup.
         onMouseDown={(event) => event.stopPropagation()}
         // Same for Enter: once a pick ends editing, the grid would see this very keydown
-        // and start editing the cell again (reopening the popover).
+        // and start editing the cell again (reopening the popup).
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.stopPropagation();
         }}
       >
-        <Command
-          filter={(itemValue, search) =>
-            normalizeText(itemValue).includes(normalizeText(search)) ? 1 : 0
-          }
-        >
-          <CommandInput placeholder={searchPlaceholder} />
-          <CommandList className="mt-1">
-            <CommandEmpty>Không tìm thấy.</CommandEmpty>
-            <CommandGroup>
-              {options.map((option) => (
-                <CommandItem
-                  key={option.value}
-                  value={option.label}
-                  data-checked={option.value === value}
-                  onSelect={() => handleSelect(option.value)}
-                >
-                  {option.label}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+        <ComboboxInput showTrigger={false} placeholder={searchPlaceholder} />
+        <ComboboxEmpty>Không tìm thấy.</ComboboxEmpty>
+        <ComboboxList className="mt-1">
+          {(option: SelectOption) => (
+            <ComboboxItem key={option.value} value={option}>
+              {option.label}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }
 
-export const SelectCell = memo(SelectCellComponent) as typeof SelectCellComponent;
+export const SelectCell = memo(
+  SelectCellComponent,
+  areCellPropsEqual,
+) as typeof SelectCellComponent;

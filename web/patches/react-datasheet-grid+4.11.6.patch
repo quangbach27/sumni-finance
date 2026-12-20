@@ -1,0 +1,40 @@
+diff --git a/node_modules/react-datasheet-grid/dist/components/Cell.js b/node_modules/react-datasheet-grid/dist/components/Cell.js
+index 269dc59..7287e61 100644
+--- a/node_modules/react-datasheet-grid/dist/components/Cell.js
++++ b/node_modules/react-datasheet-grid/dist/components/Cell.js
+@@ -12,5 +12,32 @@ const Cell = ({ children, gutter, stickyRight, active, disabled, className, widt
+             left: stickyRight ? undefined : left,
+         } }, children));
+ };
+-exports.Cell = Cell;
+-//# sourceMappingURL=Cell.js.map
+\ No newline at end of file
++// Patched: Grid re-creates every cell's child element on each render (any click or edit), so
++// compare the child's type and props instead of its identity. `stopEditing` changes with the
++// active row but is only called by the active cell, so it is ignored on inactive cells.
++const areChildPropsEqual = (prev, next) => {
++    const prevKeys = Object.keys(prev);
++    if (prevKeys.length !== Object.keys(next).length)
++        return false;
++    const skipStopEditing = !prev.active && !next.active;
++    return prevKeys.every((key) => (key === 'stopEditing' && skipStopEditing) || Object.is(prev[key], next[key]));
++};
++const areCellPropsEqual = (prev, next) => {
++    for (const key in next) {
++        if (key === 'children')
++            continue;
++        if (!Object.is(prev[key], next[key]))
++            return false;
++    }
++    const a = prev.children;
++    const b = next.children;
++    if (Object.is(a, b))
++        return true;
++    return (react_1.default.isValidElement(a) &&
++        react_1.default.isValidElement(b) &&
++        a.type === b.type &&
++        a.key === b.key &&
++        areChildPropsEqual(a.props, b.props));
++};
++exports.Cell = react_1.default.memo(Cell, areCellPropsEqual);
++//# sourceMappingURL=Cell.js.map
