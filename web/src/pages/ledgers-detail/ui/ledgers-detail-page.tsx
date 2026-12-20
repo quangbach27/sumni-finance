@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { BookOpenIcon, ListTreeIcon, Pencil } from 'lucide-react';
@@ -9,6 +11,12 @@ import { ContentLayout } from '@/shared/ui/layout/content-layout';
 import { Button } from '@/shared/ui/shadcn/button';
 
 import { PeriodSteps } from './period-steps';
+
+const PeriodFundSourcesTable = lazy(() =>
+  import('./period-fund-sources-table').then((m) => ({
+    default: m.PeriodFundSourcesTable,
+  })),
+);
 
 const route = getRouteApi('/_app/ledgers_/$uuid/');
 
@@ -62,6 +70,13 @@ export function LedgerDetailsPage() {
       <div className="mt-6">
         <PeriodSteps periodUuid={uuid} />
       </div>
+      {period.status === 'opened' && (
+        <div className="mt-8">
+          <Suspense fallback={null}>
+            <PeriodFundSourcesTable periodUuid={uuid} />
+          </Suspense>
+        </div>
+      )}
     </ContentLayout>
   );
 }
