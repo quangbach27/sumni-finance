@@ -15,6 +15,8 @@ import {
   ComboboxTrigger,
 } from '@/shared/ui/shadcn/combobox';
 
+import { areCellPropsEqual } from './cell-props-equal';
+
 export type SelectOption = { value: string; label: string };
 
 export type SelectColumnOptions<T> = {
@@ -139,4 +141,7 @@ function SelectCellComponent<T>({
   );
 }
 
-export const SelectCell = memo(SelectCellComponent) as typeof SelectCellComponent;
+export const SelectCell = memo(
+  SelectCellComponent,
+  areCellPropsEqual,
+) as typeof SelectCellComponent;

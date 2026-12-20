@@ -17,7 +17,8 @@
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "gen:api": "openapi-typescript"
+    "gen:api": "openapi-typescript",
+    "postinstall": "patch-package"
   },
   "overrides": {
     "openapi-typescript": {
@@ -73,6 +74,7 @@
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "globals": "^17.14.0",
     "openapi-typescript": "^7.13.0",
+    "patch-package": "^8.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "rollup-plugin-visualizer": "^7.3.0",

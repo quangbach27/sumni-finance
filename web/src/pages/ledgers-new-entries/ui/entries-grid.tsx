@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useContext,
   useMemo,
+  useState,
 } from 'react';
 
 import { TriangleAlertIcon } from 'lucide-react';
@@ -27,7 +28,8 @@ import { formatIsoDay, parseDayInPeriod } from '../lib/parse-day';
 import { type DraftRow, isRowEmpty } from '../model/draft-row';
 import { getRowErrors, type RowErrors } from '../model/schema';
 
-import { RowErrorsContext, withErrorTooltip } from './cell-error';
+import { areRowErrorsEqual, RowErrorsContext, withErrorTooltip } from './cell-error';
+import { areCellPropsEqual } from './cell-props-equal';
 import { createSelectColumn, type SelectOption } from './select-column';
 
 import 'react-datasheet-grid/dist/style.css';
@@ -61,12 +63,6 @@ const toLatestRow = (entry: LedgerEntry): GridRow => ({
   inflow: entry.direction === 'inflow' ? entry.amount : null,
   outflow: entry.direction === 'outflow' ? entry.amount : null,
 });
-
-const toDraftRow = (row: GridRow): DraftRow => {
-  const draft = { ...row };
-  delete draft.isLatest;
-  return draft;
-};
 
 const parseAmount = (value: string) => {
   const digits = value.replace(/\D/g, '');
@@ -163,7 +159,7 @@ const Gutter = memo(function Gutter({
       {rowNumber}
     </span>
   );
-});
+}, areCellPropsEqual);
 
 export function EntriesGrid({
   rows,
@@ -189,6 +185,13 @@ export function EntriesGrid({
     }
     return result;
   }, [rows, checkedRowIds]);
+
+  // Every edit builds a new map; keep the previous one while the errors are the same, so the
+  // context does not re-render every cell on each keystroke.
+  const [stableRowErrors, setStableRowErrors] = useState(rowErrors);
+  if (stableRowErrors !== rowErrors && !areRowErrorsEqual(stableRowErrors, rowErrors)) {
+    setStableRowErrors(rowErrors);
+  }
 
   const dateColumn = useMemo(
     () =>
@@ -315,9 +318,10 @@ export function EntriesGrid({
     [latestEntry],
   );
 
-  // Drop the read-only "Gần nhất" row before handing rows back to the draft.
-  const handleChange = (next: GridRow[]) =>
-    onChange(next.filter((row) => !row.isLatest).map(toDraftRow));
+  // Drop the read-only "Gần nhất" row before handing rows back to the draft. Draft rows never
+  // carry `isLatest`, so they are passed as they are: untouched rows keep their identity and
+  // their memoized cells skip re-rendering.
+  const handleChange = (next: GridRow[]) => onChange(next.filter((row) => !row.isLatest));
 
   // The grid takes all the free height of its slot and scrolls inside it.
   const [slotRef, slotHeight] = useElementHeight<HTMLDivElement>();
@@ -340,7 +344,7 @@ export function EntriesGrid({
           never commits (e.g. the navigation transition is restarted). Mounting it only once
           the slot is measured keeps it out of the transition, so its first render commits. */}
       {slotHeight > 0 && (
-        <RowErrorsContext.Provider value={rowErrors}>
+        <RowErrorsContext.Provider value={stableRowErrors}>
           <DynamicDataSheetGrid<GridRow>
             className="entries-grid"
             value={value}

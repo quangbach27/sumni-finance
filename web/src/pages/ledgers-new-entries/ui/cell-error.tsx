@@ -8,9 +8,27 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/shadcn/tool
 import type { DraftRow } from '../model/draft-row';
 import type { RowErrors } from '../model/schema';
 
+import { areCellPropsEqual } from './cell-props-equal';
+
 type RowWithId = { id: string };
 
 export const RowErrorsContext = createContext<ReadonlyMap<string, RowErrors>>(new Map());
+
+/** Whether both maps hold the same message for every row and field. */
+export function areRowErrorsEqual(
+  a: ReadonlyMap<string, RowErrors>,
+  b: ReadonlyMap<string, RowErrors>,
+) {
+  if (a.size !== b.size) return false;
+  for (const [id, errorsA] of a) {
+    const errorsB = b.get(id);
+    if (!errorsB) return false;
+    const fields = Object.keys(errorsA) as (keyof RowErrors)[];
+    if (fields.length !== Object.keys(errorsB).length) return false;
+    if (fields.some((field) => errorsA[field] !== errorsB[field])) return false;
+  }
+  return true;
+}
 
 // Wrapped components must keep a stable identity, or the grid would remount
 // (and unfocus) cells whenever the errors change.
@@ -47,7 +65,7 @@ function createCellWithError<T extends RowWithId, C>(
       </div>
     );
   }
-  return memo(CellWithError);
+  return memo(CellWithError, areCellPropsEqual);
 }
 
 function withCellError<T extends RowWithId, C>(
