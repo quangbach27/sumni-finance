@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { cn } from 'cn';
-import { CheckIcon, ChevronsUpDownIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
 
 import { OrganizationAvatar, organizationQueries, useAuth } from '@/entities/identities';
 
@@ -13,7 +13,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui/shadcn/dropdown-menu';
 import {
@@ -145,7 +144,7 @@ export function NavOrganization() {
                 );
               })}
             </DropdownMenuGroup>
-            <DropdownMenuSeparator className="my-2" />
+            {/*<DropdownMenuSeparator className="my-2" />
             <DropdownMenuItem disabled className="gap-3 rounded-lg p-2 data-disabled:opacity-100">
               <span className="flex size-9 items-center justify-center rounded-lg border">
                 <SlidersHorizontalIcon />
@@ -160,7 +159,7 @@ export function NavOrganization() {
                 <PlusIcon />
               </span>
               Thêm văn phòng
-            </DropdownMenuItem>
+            </DropdownMenuItem>*/}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
