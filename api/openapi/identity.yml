@@ -1,0 +1,99 @@
+openapi: 3.0.3
+info:
+  title: Identity API
+  version: 1.0.0
+
+tags:
+  - name: organizations
+
+paths:
+  /api/v1/organizations:
+    get:
+      tags: [organizations]
+      operationId: listOrganizations
+      summary: List organizations the caller belongs to
+      description: >
+        The organizations in which the caller has an active membership. The caller is
+        taken from the session.
+      responses:
+        "200":
+          description: Organizations of the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrganizationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  schemas:
+    Organization:
+      type: object
+      required: [id, name, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          description: Identity provider organization id.
+        name:
+          type: string
+        external_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ListOrganizationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Organization"
+
+    ErrorDetail:
+      type: object
+      required: [error_slug, message]
+      properties:
+        entity_id:
+          type: string
+        entity_type:
+          type: string
+        error_slug:
+          type: string
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [slug, message]
+      properties:
+        slug:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    InternalServerError:
+      description: Server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

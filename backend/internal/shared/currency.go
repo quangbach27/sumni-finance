@@ -12,6 +12,4 @@ func (v CurrencyValues) Values() []string {
 	return []string{"VND"}
 }
 
-var (
-	CurrencyVND = common.MustEnum[Currency]("VND")
-)
+var CurrencyVND = common.MustEnum[Currency]("VND")

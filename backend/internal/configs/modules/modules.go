@@ -27,6 +27,7 @@ const (
 	// AuthorizationModuleName is also the Postgres schema name. It is not
 	// "authorization" because that is a reserved word in Postgres.
 	AuthorizationModuleName Name = "authz"
+	IdentityModuleName      Name = "identity"
 )
 
 type Module interface {

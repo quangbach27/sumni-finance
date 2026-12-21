@@ -15,6 +15,7 @@ import (
 	"backend/internal"
 	"backend/internal/configs"
 	configsAuth "backend/internal/configs/auth"
+	"backend/internal/identity/adapters/workos"
 	"backend/internal/ledgers/adapters/bankverifier"
 )
 
@@ -41,13 +42,19 @@ func main() {
 		fatal("failed to create workos verifier", err)
 	}
 
+	organizationsReadModel, err := workos.NewOrganizationsReadModel(config.Auth.SecretKey)
+	if err != nil {
+		fatal("failed to create workos organizations read model", err)
+	}
+
 	svc, err := internal.New(
 		startCtx,
 		config,
 		pgxDb,
 		internal.ExternalServices{
-			TokenVerifier:       tokenVerifier,
-			BankAccountVerifier: bankverifier.NewBankAccountVerifierStub(),
+			TokenVerifier:          tokenVerifier,
+			BankAccountVerifier:    bankverifier.NewBankAccountVerifierStub(),
+			OrganizationsReadModel: organizationsReadModel,
 		},
 	)
 	if err != nil {

@@ -15,12 +15,15 @@ import (
 
 	"backend/internal"
 	"backend/internal/configs"
+	"backend/internal/identity/adapters/workos"
 	"backend/internal/ledgers/adapters/bankverifier"
 )
 
 var (
 	// BankVerifier lets component tests push valid bank accounts (empty list = bypass).
 	BankVerifier = bankverifier.NewBankAccountVerifierStub()
+	// OrganizationsReadModel lets component tests set the organizations of a user.
+	OrganizationsReadModel = workos.NewOrganizationsReadModelStub()
 
 	BaseURL  string
 	verifier = auth.NewStubTokenVerifier()
@@ -66,8 +69,9 @@ func StartServer(ctx context.Context) {
 		config,
 		db,
 		internal.ExternalServices{
-			TokenVerifier:       verifier,
-			BankAccountVerifier: BankVerifier,
+			TokenVerifier:          verifier,
+			BankAccountVerifier:    BankVerifier,
+			OrganizationsReadModel: OrganizationsReadModel,
 		},
 	)
 	if err != nil {
