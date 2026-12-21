@@ -142,6 +142,9 @@ type Unauthorized = ErrorResponse
 type ListAccessGrantsParams struct {
 	UserId   *string   `form:"user_id,omitempty" json:"user_id,omitempty"`
 	Resource *Resource `form:"resource,omitempty" json:"resource,omitempty"`
+
+	// Scope Only grants scoped exactly to this resource instance.
+	Scope *ResourceScope `form:"scope,omitempty" json:"scope,omitempty"`
 }
 
 // GrantAccessJSONRequestBody defines body for GrantAccess for application/json ContentType.
@@ -436,6 +439,18 @@ func NewListAccessGrantsRequest(server string, params *ListAccessGrantsParams) (
 		if params.Resource != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "resource", *params.Resource, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Scope != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "scope", *params.Scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

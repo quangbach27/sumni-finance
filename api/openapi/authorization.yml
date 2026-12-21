@@ -25,6 +25,13 @@ paths:
           explode: false
           schema:
             $ref: "#/components/schemas/Resource"
+        - name: scope
+          in: query
+          required: false
+          explode: false
+          description: Only grants scoped exactly to this resource instance.
+          schema:
+            $ref: "#/components/schemas/ResourceScope"
       responses:
         "200":
           description: List of access grants

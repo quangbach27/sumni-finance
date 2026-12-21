@@ -25,16 +25,36 @@ func (h *Handlers) VoidLedgerEntry(ctx context.Context, cmd VoidLedgerEntry) err
 		return common.NewInvalidInputError("ledger-entry-required", "ledger entry is required")
 	}
 
+	// The org is only known once the session is verified, and the fund source only
+	// once the entry is loaded, so authorize in two steps: read (every role) for the
+	// identity, then update scoped to the entry's fund source inside the void, so an
+	// accountant granted that fund source can void its entries.
 	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
 		Session:  cmd.Session,
 		Resource: shared.ResourceLedgerEntry,
-		Action:   shared.ActionUpdate,
+		Action:   shared.ActionRead,
 	})
 	if err != nil {
 		return err
 	}
 
-	if err := h.periodRepo.VoidJournalEntry(ctx, principal.OrgID, cmd.LedgerEntryUUID, cmd.Reason, principal.UserID); err != nil {
+	authorizeFn := func(ctx context.Context, fundSourceUUID domain.FundSourceUUID) error {
+		scope, err := shared.NewResourceScope(shared.ResourceFundSource, fundSourceUUID.String())
+		if err != nil {
+			return err
+		}
+
+		_, err = h.modules.Authorize(ctx, client.AuthorizeRequest{
+			Session:  cmd.Session,
+			Resource: shared.ResourceLedgerEntry,
+			Action:   shared.ActionUpdate,
+			Scope:    &scope,
+		})
+
+		return err
+	}
+
+	if err := h.periodRepo.VoidJournalEntry(ctx, principal.OrgID, cmd.LedgerEntryUUID, cmd.Reason, principal.UserID, authorizeFn); err != nil {
 		return err
 	}
 

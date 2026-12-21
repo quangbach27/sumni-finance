@@ -10,7 +10,7 @@ tidy:
 	go mod tidy
 
 fmt:
-	go tool gofumpt -l -w .
+	go tool gofumpt -l -w cmd internal tests
 
 go-mod-update:
 	go get -u ./...

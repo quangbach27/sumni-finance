@@ -16,13 +16,18 @@ import (
 	"backend/internal/configs"
 	"backend/internal/configs/modules"
 	"backend/internal/configs/modules/contracts"
+	"backend/internal/identity"
+	identityApps "backend/internal/identity/apps"
+	identityHttp "backend/internal/identity/ports/http"
 	"backend/internal/ledgers"
 	"backend/internal/ledgers/domain"
 )
 
 type ExternalServices struct {
-	TokenVerifier       commonAuth.TokenVerifier
-	BankAccountVerifier domain.BankAccountVerifier
+	TokenVerifier          commonAuth.TokenVerifier
+	BankAccountVerifier    domain.BankAccountVerifier
+	OrganizationsReadModel identityHttp.OrganizationsReadModel
+	InvitationProvider     identityApps.InvitationProvider
 }
 
 type Svc struct {
@@ -42,6 +47,7 @@ func New(
 	modules := []modules.Module{
 		authorization.NewModule(pgxDB),
 		ledgers.NewModule(pgxDB, externalServices.BankAccountVerifier, moduleContracts),
+		identity.NewModule(externalServices.OrganizationsReadModel, externalServices.InvitationProvider, moduleContracts),
 	}
 
 	if err := initModules(ctx, modules, moduleContracts); err != nil {

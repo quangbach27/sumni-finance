@@ -16,7 +16,7 @@ import (
 const (
 	// envSecretDBArn points to the RDS-managed secret: {"username": "...", "password": "..."}.
 	envSecretDBArn = "AWS_SECRET_DB_ARN"
-	// envSecretAppArn points to the app secret: {"CLERK_SECRET_KEY": "...", "CLERK_WEBHOOK_SIGNING_SECRET": "..."}.
+	// envSecretAppArn points to the app's own secret: {"AUTH_SECRET_KEY": "..."}.
 	envSecretAppArn = "AWS_SECRET_APP_ARN"
 )
 
@@ -65,18 +65,15 @@ func loadSecrets(ctx context.Context, cfg *Config, client SecretsGetter, dbArn, 
 
 	if appArn != "" {
 		var app struct {
-			ClerkSecretKey       string `json:"CLERK_SECRET_KEY"`
-			WebhookSigningSecret string `json:"CLERK_WEBHOOK_SIGNING_SECRET"`
+			AuthSecretKey string `json:"AUTH_SECRET_KEY"`
 		}
 		if err := getSecretJSON(ctx, client, appArn, &app); err != nil {
 			return err
 		}
-		// An empty Clerk key would silently enable dev mock tokens, so refuse it.
-		if app.ClerkSecretKey == "" {
-			return errors.New("app secret is missing CLERK_SECRET_KEY")
+		if app.AuthSecretKey == "" {
+			return errors.New("app secret is missing AUTH_SECRET_KEY")
 		}
-		cfg.Clerk.ClerkSecretKey = app.ClerkSecretKey
-		cfg.Clerk.WebhookSigningSecret = app.WebhookSigningSecret
+		cfg.Auth.SecretKey = app.AuthSecretKey
 	}
 
 	return nil

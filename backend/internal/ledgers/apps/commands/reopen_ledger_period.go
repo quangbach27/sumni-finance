@@ -18,7 +18,7 @@ type ReopenLedgerPeriod struct {
 }
 
 // ReopenLedgerPeriod reopens a closed period. The repository clears the closing
-// balance of its fund source statements.
+// balance and reconciliation result of its fund source statements.
 func (h *Handlers) ReopenLedgerPeriod(ctx context.Context, cmd ReopenLedgerPeriod) error {
 	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
 		Session:  cmd.Session,

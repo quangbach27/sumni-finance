@@ -65,7 +65,8 @@ type LedgerPeriodRepository interface {
 	) error
 	// VoidJournalEntry voids one entry in a serializable transaction (no row
 	// locks; a concurrent change fails the transaction and it is retried). It
-	// loads the entry, its period and its fund source, fails with 409
+	// loads the entry, calls authorizeFn with the entry's fund source (its error
+	// aborts the void), loads its period and its fund source, fails with 409
 	// `period-not-open` unless the period is open, voids the entry, applies the
 	// reversal to the fund source (recording the snapshot), then stores the
 	// reversal, the voided entry and the fund source balance, all or nothing.
@@ -74,5 +75,6 @@ type LedgerPeriodRepository interface {
 		orgID string,
 		ledgerEntryUUID LedgerEntryUUID,
 		reason, voidedBy string,
+		authorizeFn func(ctx context.Context, fundSourceUUID FundSourceUUID) error,
 	) error
 }

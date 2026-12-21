@@ -1,8 +1,8 @@
-import '../src/styles.css';
-
 import { useEffect } from 'react';
 
 import type { Preview } from '@storybook/react-vite';
+
+import '../src/app/styles/index.css';
 
 const preview: Preview = {
   tags: ['autodocs'],

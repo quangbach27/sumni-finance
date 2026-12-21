@@ -5,15 +5,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## File architecture
 
 ```
-cmd/main.go                          entrypoint (config, pgx pool, token verifier -> internal.New)
+cmd/main.go                          entrypoint (config, pgx pool, WorkOS token verifier -> internal.New)
 internal/
   svc.go                             composition root: builds modules, contracts, Echo server
   configs/
     configs.go                       env config
+    auth/workos_verifier.go          verifies WorkOS access tokens (cached JWKS) -> auth.Session
     modules/modules.go               `Module` interface + module Name constants + EchoRouter
     modules/contracts/contracts.go   `Contracts` struct: one embedded client interface per module; Verify()
   shared/                            cross-module value types (Currency, Role, Resource, Action, ResourceScope)
-  <module>/                          one folder per bounded context (currently: ledgers, authorization)
+  <module>/                          one folder per bounded context (currently: ledgers, authorization, identity)
     module.go                        implements modules.Module; wires adapters -> apps -> ports in Init()
     domain/                          aggregates, factories, repository + external-service interfaces
     apps/commands/                   write use cases; handlers.go holds deps + constructor
@@ -48,7 +49,9 @@ Module overview for authorization: `internal/authorization/CLAUDE.md`.
 
 The `authorization` module (module name and DB schema `authz`) exports `ports/module/client.Authorization` through `contracts.Contracts`. The contract has one method, `Authorize` (requests carry the caller's `*auth.Session`; the module parses it into a principal and returns the verified `client.AuthorizeResponse{UserID, OrgID}`); grants are managed only through the HTTP API. The decision lives in `apps/policy_catalog.go` (`Authorize`, built by `NewDefaultPolicyCatalog` with the default role policies from `apps/default_policies.go`); it has no app-layer queries, grant reads go through the `adapters/db` read model (`grant_rm.go`).
 
-Every ledgers command and query authorizes first: its struct carries `Session *auth.Session` (set by the HTTP port), the method calls `h.modules.Authorize(ctx, client.AuthorizeRequest{Session, Resource, Action})` on its `ModulesContract` interface (declared in `apps/commands` and `apps/queries`, satisfied by `*contracts.Contracts`) , and uses the returned `AuthorizeResponse.OrgID` (and `UserID`) instead of any org id from the request. `svc.go` initializes modules in order and registers each contract right after its `Init`, so authorization must be listed before ledgers. Any future non-HTTP caller (webhook, queue consumer) must build an `auth.Session` from a verified Clerk machine token (service role + org from the message) and go through the same commands; there is no bypass.
+Every ledgers command and query authorizes first: its struct carries `Session *auth.Session` (set by the HTTP port), the method calls `h.modules.Authorize(ctx, client.AuthorizeRequest{Session, Resource, Action})` on its `ModulesContract` interface (declared in `apps/commands` and `apps/queries`, satisfied by `*contracts.Contracts`) , and uses the returned `AuthorizeResponse.OrgID` (and `UserID`) instead of any org id from the request. `svc.go` initializes modules in order and registers each contract right after its `Init`, so authorization must be listed before ledgers. The `identity` module (no DB) reads WorkOS through `adapters/workos.OrganizationsReadModel`: the caller's organizations (`GET /api/v1/organizations`, no permission check) and the members of the caller's org, optionally filtered by role (`GET /api/v1/organization-members`, admin-only through `Authorize`, so it is listed after authorization in `svc.go`). It also manages the org's WorkOS invitations (`GET/POST /api/v1/invitations`, `POST /api/v1/invitations/{id}/resend|revoke`, admin-only): these go through `apps.Services` (`apps/services.go` holds the struct, the `InvitationProvider` port and DTOs; each resource's methods live in their own file, e.g. `apps/invitations.go`), which authorizes, scopes to the caller's org (another org's invitation is 404) and only resends/revokes pending ones (409 otherwise). `adapters/workos.InvitationProvider` implements the port. Component tests use `OrganizationsReadModelStub` (`SetOrganizations`, `SetMembers`) and `InvitationProviderStub` (`SetState`).
+
+Any future non-HTTP caller (webhook, queue consumer) must build an `auth.Session` from a verified WorkOS machine-to-machine token (service role + org from the message) and go through the same commands; there is no bypass.
 
 ## Working on the backend
 - Changing the API: edit `../api/openapi/ledgers.yml`, then `make gen`; implement the new method on `ports/http.Handlers` (the compiler flags the missing `StrictServerInterface` method).

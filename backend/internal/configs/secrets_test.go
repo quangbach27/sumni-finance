@@ -25,14 +25,17 @@ func (f fakeSecrets) GetSecretValue(
 }
 
 func newTestConfig() *Config {
-	return &Config{DB: &DBConfig{Username: "user", Password: "password"}, Clerk: &ClerkConfig{}}
+	return &Config{
+		DB:   &DBConfig{Username: "user", Password: "password"},
+		Auth: &AuthConfig{SecretKey: "local"},
+	}
 }
 
 func TestLoadSecrets_overridesFromSecretsManager(t *testing.T) {
 	cfg := newTestConfig()
 	client := fakeSecrets{values: map[string]string{
 		"db":  `{"username":"sumni","password":"p@ss:/w?rd"}`,
-		"app": `{"CLERK_SECRET_KEY":"sk_test_123","CLERK_WEBHOOK_SIGNING_SECRET":"whsec_abc"}`,
+		"app": `{"AUTH_SECRET_KEY":"sk_test_123"}`,
 	}}
 
 	if err := loadSecrets(context.Background(), cfg, client, "db", "app"); err != nil {
@@ -42,20 +45,8 @@ func TestLoadSecrets_overridesFromSecretsManager(t *testing.T) {
 	if cfg.DB.Username != "sumni" || cfg.DB.Password != "p@ss:/w?rd" {
 		t.Errorf("db creds not loaded: %+v", cfg.DB)
 	}
-	if cfg.Clerk.ClerkSecretKey != "sk_test_123" || cfg.Clerk.WebhookSigningSecret != "whsec_abc" {
-		t.Errorf("clerk secrets not loaded: %+v", cfg.Clerk)
-	}
-}
-
-func TestLoadSecrets_webhookSecretIsOptional(t *testing.T) {
-	cfg := newTestConfig()
-	client := fakeSecrets{values: map[string]string{"app": `{"CLERK_SECRET_KEY":"sk_test_123"}`}}
-
-	if err := loadSecrets(context.Background(), cfg, client, "", "app"); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if cfg.Clerk.ClerkSecretKey != "sk_test_123" || cfg.Clerk.WebhookSigningSecret != "" {
-		t.Errorf("unexpected clerk config: %+v", cfg.Clerk)
+	if cfg.Auth.SecretKey != "sk_test_123" {
+		t.Errorf("auth secret key not loaded: %q", cfg.Auth.SecretKey)
 	}
 }
 
@@ -68,20 +59,26 @@ func TestLoadSecrets_skipsUnsetArns(t *testing.T) {
 	if cfg.DB.Username != "user" || cfg.DB.Password != "password" {
 		t.Errorf("config should be unchanged: %+v", cfg.DB)
 	}
+	if cfg.Auth.SecretKey != "local" {
+		t.Errorf("auth secret key should be unchanged: %q", cfg.Auth.SecretKey)
+	}
 }
 
 func TestLoadSecrets_errors(t *testing.T) {
 	tests := map[string]struct {
-		values map[string]string
 		dbArn  string
 		appArn string
+		values map[string]string
 	}{
-		"missing db secret":            {values: map[string]string{}, dbArn: "db"},
-		"invalid db json":              {values: map[string]string{"db": "not-json"}, dbArn: "db"},
-		"db without password":          {values: map[string]string{"db": `{"username":"sumni"}`}, dbArn: "db"},
-		"missing app secret":           {values: map[string]string{}, appArn: "app"},
-		"invalid app json":             {values: map[string]string{"app": "sk_plain"}, appArn: "app"},
-		"app without clerk secret key": {values: map[string]string{"app": `{"CLERK_WEBHOOK_SIGNING_SECRET":"whsec_abc"}`}, appArn: "app"},
+		"missing db secret":       {dbArn: "db", values: map[string]string{}},
+		"invalid db json":         {dbArn: "db", values: map[string]string{"db": "not-json"}},
+		"db without password":     {dbArn: "db", values: map[string]string{"db": `{"username":"sumni"}`}},
+		"db without username":     {dbArn: "db", values: map[string]string{"db": `{"password":"p"}`}},
+		"empty db secret":         {dbArn: "db", values: map[string]string{"db": ""}},
+		"missing app secret":      {appArn: "app", values: map[string]string{}},
+		"invalid app json":        {appArn: "app", values: map[string]string{"app": "not-json"}},
+		"app without auth key":    {appArn: "app", values: map[string]string{"app": `{}`}},
+		"app with empty auth key": {appArn: "app", values: map[string]string{"app": `{"AUTH_SECRET_KEY":""}`}},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

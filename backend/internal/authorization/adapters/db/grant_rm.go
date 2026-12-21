@@ -66,9 +66,10 @@ FROM authz.access_grants
 WHERE org_id = $1
   AND ($2::text = '' OR user_id = $2)
   AND ($3::text = '' OR resource = $3)
+  AND ($4::text = '' OR scope = $4)
 ORDER BY created_at, uuid`
 
-	rows, err := g.db.Query(ctx, query, q.OrgID, q.UserID, q.Resource)
+	rows, err := g.db.Query(ctx, query, q.OrgID, q.UserID, q.Resource, q.Scope)
 	if err != nil {
 		return nil, fmt.Errorf("list access grants: %w", err)
 	}

@@ -208,4 +208,20 @@ func TestGrantReadModel_HasGrant(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, views, 2)
 	})
+
+	t.Run("list filters by exact scope", func(t *testing.T) {
+		views, err := rm.ListGrants(ctx, models.ListGrantsQuery{
+			OrgID: org, Resource: "ledger_entry", Scope: fs125.String(),
+		})
+		require.NoError(t, err)
+		require.Len(t, views, 1)
+		assert.Equal(t, "user_2", views[0].UserID)
+
+		// Unscoped grants are not listed under a scope.
+		views, err = rm.ListGrants(ctx, models.ListGrantsQuery{
+			OrgID: org, Resource: "fund_source", Scope: fs125.String(),
+		})
+		require.NoError(t, err)
+		assert.Empty(t, views)
+	})
 }
