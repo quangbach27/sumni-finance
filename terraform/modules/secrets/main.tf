@@ -1,10 +1,10 @@
 # One secret for the app's own secrets (the DB credentials stay in the RDS-managed secret).
 # Container only: set the value out-of-band so it never lands in Terraform state:
 #   aws secretsmanager put-secret-value --secret-id <arn> \
-#     --secret-string '{"CLERK_SECRET_KEY":"sk_...","CLERK_WEBHOOK_SIGNING_SECRET":"whsec_..."}'
+#     --secret-string '{"AUTH_SECRET_KEY":"sk_..."}'
 resource "aws_secretsmanager_secret" "backend" {
   name                    = "${var.name}/backend"
-  description             = "Backend app secrets: CLERK_SECRET_KEY, CLERK_WEBHOOK_SIGNING_SECRET"
+  description             = "Backend app secrets: AUTH_SECRET_KEY"
   recovery_window_in_days = var.recovery_window_in_days
 }
 

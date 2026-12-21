@@ -16,6 +16,8 @@ import (
 const (
 	// envSecretDBArn points to the RDS-managed secret: {"username": "...", "password": "..."}.
 	envSecretDBArn = "AWS_SECRET_DB_ARN"
+	// envSecretAppArn points to the app's own secret: {"AUTH_SECRET_KEY": "..."}.
+	envSecretAppArn = "AWS_SECRET_APP_ARN"
 )
 
 // SecretsGetter is the subset of the Secrets Manager client used here.
@@ -31,8 +33,9 @@ type SecretsGetter interface {
 // ARN env var that is set. It is meant to run at startup, so a restart picks up rotated values.
 func LoadSecrets(ctx context.Context, cfg *Config) error {
 	dbArn := os.Getenv(envSecretDBArn)
+	appArn := os.Getenv(envSecretAppArn)
 
-	if dbArn == "" {
+	if dbArn == "" && appArn == "" {
 		return nil
 	}
 
@@ -41,10 +44,10 @@ func LoadSecrets(ctx context.Context, cfg *Config) error {
 		return fmt.Errorf("load aws config: %w", err)
 	}
 
-	return loadSecrets(ctx, cfg, secretsmanager.NewFromConfig(awsCfg), dbArn)
+	return loadSecrets(ctx, cfg, secretsmanager.NewFromConfig(awsCfg), dbArn, appArn)
 }
 
-func loadSecrets(ctx context.Context, cfg *Config, client SecretsGetter, dbArn string) error {
+func loadSecrets(ctx context.Context, cfg *Config, client SecretsGetter, dbArn, appArn string) error {
 	if dbArn != "" {
 		var creds struct {
 			Username string `json:"username"`
@@ -58,6 +61,19 @@ func loadSecrets(ctx context.Context, cfg *Config, client SecretsGetter, dbArn s
 		}
 		cfg.DB.Username = creds.Username
 		cfg.DB.Password = creds.Password
+	}
+
+	if appArn != "" {
+		var app struct {
+			AuthSecretKey string `json:"AUTH_SECRET_KEY"`
+		}
+		if err := getSecretJSON(ctx, client, appArn, &app); err != nil {
+			return err
+		}
+		if app.AuthSecretKey == "" {
+			return errors.New("app secret is missing AUTH_SECRET_KEY")
+		}
+		cfg.Auth.SecretKey = app.AuthSecretKey
 	}
 
 	return nil

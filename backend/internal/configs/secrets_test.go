@@ -25,48 +25,64 @@ func (f fakeSecrets) GetSecretValue(
 }
 
 func newTestConfig() *Config {
-	return &Config{DB: &DBConfig{Username: "user", Password: "password"}}
+	return &Config{
+		DB:   &DBConfig{Username: "user", Password: "password"},
+		Auth: &AuthConfig{SecretKey: "local"},
+	}
 }
 
 func TestLoadSecrets_overridesFromSecretsManager(t *testing.T) {
 	cfg := newTestConfig()
 	client := fakeSecrets{values: map[string]string{
-		"db": `{"username":"sumni","password":"p@ss:/w?rd"}`,
+		"db":  `{"username":"sumni","password":"p@ss:/w?rd"}`,
+		"app": `{"AUTH_SECRET_KEY":"sk_test_123"}`,
 	}}
 
-	if err := loadSecrets(context.Background(), cfg, client, "db"); err != nil {
+	if err := loadSecrets(context.Background(), cfg, client, "db", "app"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	if cfg.DB.Username != "sumni" || cfg.DB.Password != "p@ss:/w?rd" {
 		t.Errorf("db creds not loaded: %+v", cfg.DB)
 	}
+	if cfg.Auth.SecretKey != "sk_test_123" {
+		t.Errorf("auth secret key not loaded: %q", cfg.Auth.SecretKey)
+	}
 }
 
 func TestLoadSecrets_skipsUnsetArns(t *testing.T) {
 	cfg := newTestConfig()
 
-	if err := loadSecrets(context.Background(), cfg, fakeSecrets{}, ""); err != nil {
+	if err := loadSecrets(context.Background(), cfg, fakeSecrets{}, "", ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if cfg.DB.Username != "user" || cfg.DB.Password != "password" {
 		t.Errorf("config should be unchanged: %+v", cfg.DB)
 	}
+	if cfg.Auth.SecretKey != "local" {
+		t.Errorf("auth secret key should be unchanged: %q", cfg.Auth.SecretKey)
+	}
 }
 
 func TestLoadSecrets_errors(t *testing.T) {
 	tests := map[string]struct {
+		dbArn  string
+		appArn string
 		values map[string]string
 	}{
-		"missing db secret":   {values: map[string]string{}},
-		"invalid db json":     {values: map[string]string{"db": "not-json"}},
-		"db without password": {values: map[string]string{"db": `{"username":"sumni"}`}},
-		"db without username": {values: map[string]string{"db": `{"password":"p"}`}},
-		"empty db secret":     {values: map[string]string{"db": ""}},
+		"missing db secret":       {dbArn: "db", values: map[string]string{}},
+		"invalid db json":         {dbArn: "db", values: map[string]string{"db": "not-json"}},
+		"db without password":     {dbArn: "db", values: map[string]string{"db": `{"username":"sumni"}`}},
+		"db without username":     {dbArn: "db", values: map[string]string{"db": `{"password":"p"}`}},
+		"empty db secret":         {dbArn: "db", values: map[string]string{"db": ""}},
+		"missing app secret":      {appArn: "app", values: map[string]string{}},
+		"invalid app json":        {appArn: "app", values: map[string]string{"app": "not-json"}},
+		"app without auth key":    {appArn: "app", values: map[string]string{"app": `{}`}},
+		"app with empty auth key": {appArn: "app", values: map[string]string{"app": `{"AUTH_SECRET_KEY":""}`}},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			err := loadSecrets(context.Background(), newTestConfig(), fakeSecrets{values: tc.values}, "db")
+			err := loadSecrets(context.Background(), newTestConfig(), fakeSecrets{values: tc.values}, tc.dbArn, tc.appArn)
 			if err == nil {
 				t.Fatal("expected error")
 			}
