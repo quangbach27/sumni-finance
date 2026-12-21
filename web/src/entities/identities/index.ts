@@ -9,5 +9,6 @@ export type { Organization } from './models/organization';
 export type { MemberRole, OrganizationMember } from './models/organization-member';
 export { InvitationStatus } from './ui/invitation-status';
 export { MemberAvatar } from './ui/member-avatar';
+export { MemberName } from './ui/member-name';
 export { MemberRoleBadge } from './ui/member-role-badge';
 export { OrganizationAvatar } from './ui/organization-avatar';

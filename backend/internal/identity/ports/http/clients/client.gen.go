@@ -271,6 +271,13 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/organization-members (the `ListOrganizationMembers` operationId).
 	ListOrganizationMembers(ctx context.Context, params *ListOrganizationMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetOrganizationMember Get one active member of the caller's organization
+	//
+	// Any member of the organization may call it (it is used to show who recorded or voided an entry). A user who is not an active member of the organization taken from the session is 404 `member-not-found`.
+	//
+	// Corresponds with GET /api/v1/organization-members/{user_id} (the `GetOrganizationMember` operationId).
+	GetOrganizationMember(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrganizations List organizations the caller belongs to
 	//
 	// The organizations in which the caller has an active membership. The caller is taken from the session.
@@ -375,6 +382,23 @@ func (c *Client) RevokeInvitation(ctx context.Context, invitationId InvitationId
 // Corresponds with GET /api/v1/organization-members (the `ListOrganizationMembers` operationId).
 func (c *Client) ListOrganizationMembers(ctx context.Context, params *ListOrganizationMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListOrganizationMembersRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOrganizationMember Get one active member of the caller's organization
+//
+// Any member of the organization may call it (it is used to show who recorded or voided an entry). A user who is not an active member of the organization taken from the session is 404 `member-not-found`.
+//
+// Corresponds with GET /api/v1/organization-members/{user_id} (the `GetOrganizationMember` operationId).
+func (c *Client) GetOrganizationMember(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrganizationMemberRequest(c.Server, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -591,6 +615,40 @@ func NewListOrganizationMembersRequest(server string, params *ListOrganizationMe
 	return req, nil
 }
 
+// NewGetOrganizationMemberRequest constructs an http.Request for the GetOrganizationMember method
+func NewGetOrganizationMemberRequest(server string, userId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user_id", userId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/organization-members/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListOrganizationsRequest constructs an http.Request for the ListOrganizations method
 func NewListOrganizationsRequest(server string) (*http.Request, error) {
 	var err error
@@ -715,6 +773,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/organization-members (the `ListOrganizationMembers` operationId).
 	ListOrganizationMembersWithResponse(ctx context.Context, params *ListOrganizationMembersParams, reqEditors ...RequestEditorFn) (*ListOrganizationMembersClientResponse, error)
+
+	// GetOrganizationMemberWithResponse Get one active member of the caller's organization
+	//
+	// Any member of the organization may call it (it is used to show who recorded or voided an entry). A user who is not an active member of the organization taken from the session is 404 `member-not-found`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/organization-members/{user_id} (the `GetOrganizationMember` operationId).
+	GetOrganizationMemberWithResponse(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*GetOrganizationMemberClientResponse, error)
 
 	// ListOrganizationsWithResponse List organizations the caller belongs to
 	//
@@ -1064,6 +1131,75 @@ func (r ListOrganizationMembersClientResponse) ContentType() string {
 	return ""
 }
 
+type GetOrganizationMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrganizationMember
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetOrganizationMemberClientResponse) GetJSON200() *OrganizationMember {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetOrganizationMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetOrganizationMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetOrganizationMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetOrganizationMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOrganizationMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrganizationMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrganizationMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrganizationMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrganizationsClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -1207,6 +1343,21 @@ func (c *ClientWithResponses) ListOrganizationMembersWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseListOrganizationMembersClientResponse(rsp)
+}
+
+// GetOrganizationMemberWithResponse Get one active member of the caller's organization
+//
+// Any member of the organization may call it (it is used to show who recorded or voided an entry). A user who is not an active member of the organization taken from the session is 404 `member-not-found`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/organization-members/{user_id} (the `GetOrganizationMember` operationId).
+func (c *ClientWithResponses) GetOrganizationMemberWithResponse(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*GetOrganizationMemberClientResponse, error) {
+	rsp, err := c.GetOrganizationMember(ctx, userId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrganizationMemberClientResponse(rsp)
 }
 
 // ListOrganizationsWithResponse List organizations the caller belongs to
@@ -1477,6 +1628,60 @@ func ParseListOrganizationMembersClientResponse(rsp *http.Response) (*ListOrgani
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetOrganizationMemberClientResponse parses an HTTP response from a GetOrganizationMemberWithResponse call
+func ParseGetOrganizationMemberClientResponse(rsp *http.Response) (*GetOrganizationMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrganizationMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrganizationMember
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError

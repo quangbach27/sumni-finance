@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	common "github.com/quangbach27/golang-common"
 	"github.com/workos/workos-go/v11"
 	"golang.org/x/sync/errgroup"
 
@@ -196,6 +197,47 @@ func (rm *OrganizationsReadModel) ListMembers(
 	}
 
 	return portHttp.ListOrganizationMembersResponse{Items: items}, nil
+}
+
+// GetMember finds the user's active membership in the organization, so a user of
+// another organization is not found.
+func (rm *OrganizationsReadModel) GetMember(
+	ctx context.Context,
+	orgID, userID string,
+) (portHttp.OrganizationMember, error) {
+	limit := 1
+	it := rm.client.OrganizationMembership().List(ctx, &workos.OrganizationMembershipListParams{
+		PaginationParams: workos.PaginationParams{Limit: &limit},
+		OrganizationID:   &orgID,
+		UserID:           &userID,
+		Statuses: []workos.UserManagementOrganizationMembershipStatuses{
+			workos.OrganizationMembershipCreatedDataStatusActive,
+		},
+	})
+
+	var membership *workos.UserOrganizationMembership
+	if it.Next() {
+		membership = it.Current()
+	}
+	if err := it.Err(); err != nil {
+		return portHttp.OrganizationMember{}, fmt.Errorf("workos list organization memberships: %w", err)
+	}
+	if membership == nil {
+		return portHttp.OrganizationMember{}, common.NewNotFoundError("member-not-found", "member %s was not found", userID)
+	}
+
+	role, _ := membershipRole(membership, nil)
+
+	user := membership.User
+	if user == nil {
+		u, err := rm.client.UserManagement().Get(ctx, userID)
+		if err != nil {
+			return portHttp.OrganizationMember{}, fmt.Errorf("workos get user %s: %w", userID, err)
+		}
+		user = u
+	}
+
+	return toOrganizationMember(user, role), nil
 }
 
 // membershipRole returns the role slug to report for the membership and whether it

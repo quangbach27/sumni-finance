@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 
+import { MemberName } from '@/entities/identities';
 import type { LedgerEntry } from '@/entities/ledgers';
 
 import { formatDate, formatDateTime } from '@/shared/lib/format-date';
@@ -28,9 +29,6 @@ type VoidedEntryDetailsProps = {
 /** The detail dialog's content for a voided entry. Read-only. */
 export function VoidedEntryDetails({ entry, fundSourceLabel }: VoidedEntryDetailsProps) {
   const subtitle = [formatDate(entry.occurredAt), entry.category?.name, entry.tag?.name]
-    .filter(Boolean)
-    .join(' · ');
-  const voidedLine = [entry.voidedBy, entry.voidedAt && formatDateTime(entry.voidedAt)]
     .filter(Boolean)
     .join(' · ');
 
@@ -71,7 +69,13 @@ export function VoidedEntryDetails({ entry, fundSourceLabel }: VoidedEntryDetail
       <section className="border-destructive/30 bg-destructive/5 flex flex-col gap-2 rounded-xl border p-5">
         <h3 className="text-destructive text-sm font-semibold uppercase">Lý do hủy</h3>
         <p className="text-lg font-medium wrap-break-word">{entry.voidedReason ?? '—'}</p>
-        {voidedLine && <p className="text-muted-foreground">{voidedLine}</p>}
+        {(entry.voidedBy || entry.voidedAt) && (
+          <p className="text-muted-foreground">
+            {entry.voidedBy && <MemberName userId={entry.voidedBy} />}
+            {entry.voidedBy && entry.voidedAt && ' · '}
+            {entry.voidedAt && formatDateTime(entry.voidedAt)}
+          </p>
+        )}
       </section>
 
       <section className="flex flex-col gap-4">

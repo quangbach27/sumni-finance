@@ -220,3 +220,57 @@ func TestLedgerEntry_RecordFundSourceSnapshot(t *testing.T) {
 		assert.True(t, e.FundSourceBalanceAfter().Equal(decimal.NewFromInt(70)))
 	})
 }
+
+func TestLedgerEntry_Edit(t *testing.T) {
+	t.Parallel()
+
+	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+		e := newEntry(t)
+		amount, direction, occurredAt := e.Amount(), e.Direction(), e.OccurredAt()
+		cat := newID()
+
+		require.NoError(t, e.Edit("  dinner  ", cat))
+
+		assert.Equal(t, "dinner", e.Description())
+		assert.Equal(t, cat, e.CategoryUUID())
+		assert.True(t, amount.Equal(e.Amount()))
+		assert.True(t, direction.Equal(e.Direction().Enum))
+		assert.Equal(t, occurredAt, e.OccurredAt())
+	})
+
+	t.Run("invalid inputs leave entry unchanged", func(t *testing.T) {
+		t.Parallel()
+		e := newEntry(t)
+		cat := e.CategoryUUID()
+
+		err := e.Edit("  ", domain.CategoryUUID{})
+		require.Error(t, err)
+		assert.ElementsMatch(t, []string{"description-required", "category-required"}, slugs(t, err))
+		assert.Equal(t, "lunch", e.Description())
+		assert.Equal(t, cat, e.CategoryUUID())
+	})
+
+	t.Run("voided entry cannot be edited", func(t *testing.T) {
+		t.Parallel()
+		e := newEntry(t)
+		_, err := e.Void("r", "u")
+		require.NoError(t, err)
+
+		err = e.Edit("dinner", newID())
+		require.Error(t, err)
+		assert.Equal(t, "lunch", e.Description())
+	})
+
+	t.Run("reversal cannot be edited", func(t *testing.T) {
+		t.Parallel()
+		e := newEntry(t)
+		rev, err := e.Void("r", "u")
+		require.NoError(t, err)
+
+		desc := rev.Description()
+		err = rev.Edit("dinner", newID())
+		require.Error(t, err)
+		assert.Equal(t, desc, rev.Description())
+	})
+}

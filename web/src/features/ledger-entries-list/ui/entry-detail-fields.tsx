@@ -1,6 +1,7 @@
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
+import { MemberName } from '@/entities/identities';
 import type { LedgerEntry } from '@/entities/ledgers';
 
 import { formatDate, formatDateTime } from '@/shared/lib/format-date';
@@ -28,8 +29,9 @@ export function EntryDetailFields({ entry, fundSourceLabel, description }: Entry
         {entry.tag ? <TagChip name={entry.tag.name} className="text-sm leading-6" /> : '—'}
       </DetailItem>
       <DetailItem label="Ngày phát sinh">{formatDate(entry.occurredAt)}</DetailItem>
-      {/* The API only returns the user id for now. */}
-      <DetailItem label="Người ghi">{entry.createdBy}</DetailItem>
+      <DetailItem label="Người ghi">
+        <MemberName userId={entry.createdBy} />
+      </DetailItem>
       <DetailItem label="Ghi lúc">{formatDateTime(entry.createdAt)}</DetailItem>
     </dl>
   );

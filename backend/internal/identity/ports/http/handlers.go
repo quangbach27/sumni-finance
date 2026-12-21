@@ -20,6 +20,9 @@ type OrganizationsReadModel interface {
 	// ListMembers lists the active members of an organization; with a role, only
 	// the members that have it.
 	ListMembers(ctx context.Context, orgID string, role *shared.Role) (ListOrganizationMembersResponse, error)
+	// GetMember returns one active member of an organization; 404
+	// `member-not-found` when the user is not one.
+	GetMember(ctx context.Context, orgID, userID string) (OrganizationMember, error)
 }
 
 // ModulesContract is the part of the module contracts the identity HTTP port uses.
@@ -105,6 +108,32 @@ func (h *Handlers) ListOrganizationMembers(
 	}
 
 	return ListOrganizationMembers200JSONResponse(resp), nil
+}
+
+// GetOrganizationMember returns one member of the caller's organization. Every role
+// may call it (it is used to show who recorded an entry); access grant read is
+// in every role's baseline policy.
+func (h *Handlers) GetOrganizationMember(
+	ctx context.Context,
+	request GetOrganizationMemberRequestObject,
+) (GetOrganizationMemberResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
+		Session:  session,
+		Resource: shared.ResourceAccessGrant,
+		Action:   shared.ActionRead,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	member, err := h.organizations.GetMember(ctx, principal.OrgID, request.UserId)
+	if err != nil {
+		return nil, err
+	}
+
+	return GetOrganizationMember200JSONResponse(member), nil
 }
 
 func (h *Handlers) ListInvitations(ctx context.Context, _ ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {

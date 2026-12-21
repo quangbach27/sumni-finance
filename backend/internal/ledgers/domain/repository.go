@@ -77,4 +77,15 @@ type LedgerPeriodRepository interface {
 		reason, voidedBy string,
 		authorizeFn func(ctx context.Context, fundSourceUUID FundSourceUUID) error,
 	) error
+	// UpdateJournalEntry loads an entry and its period in a serializable
+	// transaction and passes them to updateFn, which checks the rules and changes
+	// the entry. The repository then checks the entry's category exists and
+	// stores its description and category. updateFn can run more than once
+	// (transaction retry).
+	UpdateJournalEntry(
+		ctx context.Context,
+		orgID string,
+		ledgerEntryUUID LedgerEntryUUID,
+		updateFn func(ctx context.Context, entry *LedgerEntry, period *LedgerPeriod) error,
+	) error
 }

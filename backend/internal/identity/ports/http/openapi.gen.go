@@ -166,6 +166,9 @@ type ServerInterface interface {
 	// ListOrganizationMembers List active members of the caller's organization
 	// (GET /api/v1/organization-members)
 	ListOrganizationMembers(ctx *echo.Context, params ListOrganizationMembersParams) error
+	// GetOrganizationMember Get one active member of the caller's organization
+	// (GET /api/v1/organization-members/{user_id})
+	GetOrganizationMember(ctx *echo.Context, userId string) error
 	// ListOrganizations List organizations the caller belongs to
 	// (GET /api/v1/organizations)
 	ListOrganizations(ctx *echo.Context) error
@@ -244,6 +247,22 @@ func (w *ServerInterfaceWrapper) ListOrganizationMembers(ctx *echo.Context) erro
 	return err
 }
 
+// GetOrganizationMember converts echo context to params.
+func (w *ServerInterfaceWrapper) GetOrganizationMember(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "user_id" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", ctx.Param("user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter user_id: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetOrganizationMember(ctx, userId)
+	return err
+}
+
 // ListOrganizations converts echo context to params.
 func (w *ServerInterfaceWrapper) ListOrganizations(ctx *echo.Context) error {
 	var err error
@@ -302,6 +321,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 
 	router.GET(options.BaseURL+"/api/v1/organizations", wrapper.ListOrganizations, options.OperationMiddlewares["listOrganizations"]...)
 	router.GET(options.BaseURL+"/api/v1/organization-members", wrapper.ListOrganizationMembers, options.OperationMiddlewares["listOrganizationMembers"]...)
+	router.GET(options.BaseURL+"/api/v1/organization-members/:user_id", wrapper.GetOrganizationMember, options.OperationMiddlewares["getOrganizationMember"]...)
 	router.GET(options.BaseURL+"/api/v1/invitations", wrapper.ListInvitations, options.OperationMiddlewares["listInvitations"]...)
 	router.POST(options.BaseURL+"/api/v1/invitations", wrapper.SendInvitation, options.OperationMiddlewares["sendInvitation"]...)
 	router.POST(options.BaseURL+"/api/v1/invitations/:invitation_id/resend", wrapper.ResendInvitation, options.OperationMiddlewares["resendInvitation"]...)
@@ -714,6 +734,86 @@ func (response ListOrganizationMembers500JSONResponse) VisitListOrganizationMemb
 	return err
 }
 
+type GetOrganizationMemberRequestObject struct {
+	UserId string `json:"user_id"`
+}
+
+type GetOrganizationMemberResponseObject interface {
+	VisitGetOrganizationMemberResponse(w http.ResponseWriter) error
+}
+
+type GetOrganizationMember200JSONResponse OrganizationMember
+
+func (response GetOrganizationMember200JSONResponse) VisitGetOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetOrganizationMember401JSONResponse) VisitGetOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetOrganizationMember403JSONResponse) VisitGetOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetOrganizationMember404JSONResponse) VisitGetOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrganizationMember500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response GetOrganizationMember500JSONResponse) VisitGetOrganizationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListOrganizationsRequestObject struct {
 }
 
@@ -782,6 +882,9 @@ type StrictServerInterface interface {
 	// ListOrganizationMembers List active members of the caller's organization
 	// (GET /api/v1/organization-members)
 	ListOrganizationMembers(ctx context.Context, request ListOrganizationMembersRequestObject) (ListOrganizationMembersResponseObject, error)
+	// GetOrganizationMember Get one active member of the caller's organization
+	// (GET /api/v1/organization-members/{user_id})
+	GetOrganizationMember(ctx context.Context, request GetOrganizationMemberRequestObject) (GetOrganizationMemberResponseObject, error)
 	// ListOrganizations List organizations the caller belongs to
 	// (GET /api/v1/organizations)
 	ListOrganizations(ctx context.Context, request ListOrganizationsRequestObject) (ListOrganizationsResponseObject, error)
@@ -937,6 +1040,31 @@ func (sh *strictHandler) ListOrganizationMembers(ctx *echo.Context, params ListO
 		return err
 	} else if validResponse, ok := response.(ListOrganizationMembersResponseObject); ok {
 		return validResponse.VisitListOrganizationMembersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetOrganizationMember operation middleware
+func (sh *strictHandler) GetOrganizationMember(ctx *echo.Context, userId string) error {
+	var request GetOrganizationMemberRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetOrganizationMember(ctx.Request().Context(), request.(GetOrganizationMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOrganizationMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetOrganizationMemberResponseObject); ok {
+		return validResponse.VisitGetOrganizationMemberResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

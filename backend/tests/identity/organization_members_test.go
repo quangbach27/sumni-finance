@@ -91,3 +91,55 @@ func TestListOrganizationMembers(t *testing.T) {
 		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode(), "body: %s", string(resp.Body))
 	})
 }
+
+func getMember(t *testing.T, clients *utils.TestClients, token, userID string) *identityClients.GetOrganizationMemberClientResponse {
+	t.Helper()
+
+	resp, err := clients.Identity.GetOrganizationMemberWithResponse(context.Background(), userID, utils.AuthEditorFn(token))
+	require.NoError(t, err)
+
+	return resp
+}
+
+func TestGetOrganizationMember(t *testing.T) {
+	clients := utils.NewTestClients(t)
+	org := "org-" + common.NewUUIDv7().String()
+
+	utils.OrganizationsReadModel.SetMembers(org,
+		member("admin-1", shared.RoleOfficeAdmin),
+		member("accountant-1", shared.RoleOfficeAccountant),
+		member("viewer-1", shared.RoleOfficeViewer),
+	)
+
+	t.Run("every role gets a member of its org", func(t *testing.T) {
+		for _, role := range []shared.Role{shared.RoleOfficeAdmin, shared.RoleOfficeAccountant, shared.RoleOfficeViewer} {
+			token := utils.NewOrgSession("user-"+common.NewUUIDv7().String(), org, role.String())
+
+			resp := getMember(t, clients, token, "accountant-1")
+			require.Equal(t, http.StatusOK, resp.StatusCode(), "role %s, body: %s", role, string(resp.Body))
+			assert.Equal(t, "accountant-1", resp.JSON200.UserId)
+			assert.Equal(t, "accountant-1@example.com", resp.JSON200.Email)
+		}
+	})
+
+	t.Run("an unknown user is not found", func(t *testing.T) {
+		token := utils.NewOrgSession("viewer-1", org, shared.RoleOfficeViewer.String())
+
+		resp := getMember(t, clients, token, "nobody")
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode(), "body: %s", string(resp.Body))
+	})
+
+	t.Run("a member of another org is not found", func(t *testing.T) {
+		other := utils.NewOrgSession("admin-2", "org-"+common.NewUUIDv7().String(), shared.RoleOfficeAdmin.String())
+
+		resp := getMember(t, clients, other, "accountant-1")
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode(), "body: %s", string(resp.Body))
+	})
+
+	t.Run("a session without org is rejected", func(t *testing.T) {
+		noOrg := utils.NewSession("user-"+common.NewUUIDv7().String(), shared.RoleOfficeAdmin.String())
+
+		resp := getMember(t, clients, noOrg, "accountant-1")
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode(), "body: %s", string(resp.Body))
+	})
+}

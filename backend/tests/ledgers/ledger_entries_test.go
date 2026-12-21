@@ -326,6 +326,135 @@ func TestVoidLedgerEntry(t *testing.T) {
 	})
 }
 
+func updateLedgerEntry(
+	t *testing.T,
+	clients *utils.TestClients,
+	token string,
+	entry openapi_types.UUID,
+	description string,
+	category domain.CategoryUUID,
+) *ledgersClients.UpdateLedgerEntryClientResponse {
+	t.Helper()
+
+	resp, err := clients.Ledgers.UpdateLedgerEntryWithResponse(context.Background(), entry,
+		ledgersClients.UpdateLedgerEntryJSONRequestBody{Description: description, CategoryUuid: category},
+		utils.AuthEditorFn(token))
+	require.NoError(t, err)
+
+	return resp
+}
+
+// foodLunchCategory returns the "Food" category and its "Lunch" tag, creating them when missing.
+func foodLunchCategory(t *testing.T, clients *utils.TestClients, token string) (domain.CategoryUUID, domain.CategoryUUID) {
+	t.Helper()
+
+	find := func() (domain.CategoryUUID, domain.CategoryUUID, bool) {
+		for _, c := range listCategories(t, clients, token) {
+			if c.Name != "Food" {
+				continue
+			}
+			for _, sub := range c.SubCategories {
+				if sub.Name == "Lunch" {
+					return c.Uuid, sub.Uuid, true
+				}
+			}
+		}
+
+		return domain.CategoryUUID{}, domain.CategoryUUID{}, false
+	}
+
+	if category, tag, ok := find(); ok {
+		return category, tag
+	}
+
+	resp := upsertCategories(t, clients, token, ledgersClients.CategoryInput{
+		Name:          "Food",
+		SubCategories: &[]ledgersClients.SubCategoryInput{{Name: "Lunch"}},
+	})
+	require.Equal(t, 200, resp.StatusCode(), "body: %s", string(resp.Body))
+
+	category, tag, ok := find()
+	require.True(t, ok, "food/lunch category was not created")
+
+	return category, tag
+}
+
+func TestUpdateLedgerEntry(t *testing.T) {
+	setup := func(t *testing.T) (*utils.TestClients, string, domain.LedgerPeriodUUID, domain.FundSourceUUID, openapi_types.UUID) {
+		t.Helper()
+
+		utils.ResetLedgerPeriods(t)
+		clients, token := utils.NewTestClients(t), newUserToken()
+		_, fs := createFundSource(t, clients, token, domain.FundSourceTypeCash)
+		period := openPeriod(t, clients, token, fs)
+
+		resp := postLedgerEntries(t, clients, token, period, fs, entryInput(shared.DirectionOutflow, 300_000))
+		require.Equal(t, 201, resp.StatusCode(), "body: %s", string(resp.Body))
+
+		return clients, token, period, fs, openapi_types.UUID(resp.JSON201.LedgerEntryUuids[0].UUID)
+	}
+
+	t.Run("changes the description and category, not the balance", func(t *testing.T) {
+		clients, token, _, fs, entry := setup(t)
+		category, tag := foodLunchCategory(t, clients, token)
+
+		resp := updateLedgerEntry(t, clients, token, entry, "  lunch with team  ", tag)
+		require.Equal(t, 204, resp.StatusCode(), "body: %s", string(resp.Body))
+
+		got, err := clients.Ledgers.GetLedgerEntryWithResponse(context.Background(), entry, utils.AuthEditorFn(token))
+		require.NoError(t, err)
+		require.NotNil(t, got.JSON200)
+		assert.Equal(t, "lunch with team", got.JSON200.Entry.Description)
+		require.NotNil(t, got.JSON200.Entry.Category)
+		require.NotNil(t, got.JSON200.Entry.Tag)
+		assert.Equal(t, category.String(), got.JSON200.Entry.Category.Uuid.String())
+		assert.Equal(t, tag.String(), got.JSON200.Entry.Tag.Uuid.String())
+		assert.True(t, decimal.NewFromInt(300_000).Equal(got.JSON200.Entry.Amount))
+		assert.True(t, fundSourceBalance(t, clients, token, fs).Equal(decimal.NewFromInt(700_000)))
+	})
+
+	t.Run("a blank description is rejected", func(t *testing.T) {
+		clients, token, _, _, entry := setup(t)
+
+		resp := updateLedgerEntry(t, clients, token, entry, "  ", defaultCategory(t, clients, token))
+		require.Equal(t, 400, resp.StatusCode(), "body: %s", string(resp.Body))
+		assert.Equal(t, "invalid-ledger-entry-edit", resp.JSON400.Slug)
+	})
+
+	t.Run("an unknown category is rejected", func(t *testing.T) {
+		clients, token, _, _, entry := setup(t)
+
+		resp := updateLedgerEntry(t, clients, token, entry, "x", domain.CategoryUUID{UUID: common.NewUUIDv7()})
+		require.Equal(t, 400, resp.StatusCode(), "body: %s", string(resp.Body))
+		assert.Equal(t, "category-not-found", resp.JSON400.Slug)
+	})
+
+	t.Run("a voided entry is rejected", func(t *testing.T) {
+		clients, token, _, _, entry := setup(t)
+		require.Equal(t, 204, voidLedgerEntry(t, clients, token, entry, "wrong").StatusCode())
+
+		resp := updateLedgerEntry(t, clients, token, entry, "x", defaultCategory(t, clients, token))
+		require.Equal(t, 400, resp.StatusCode(), "body: %s", string(resp.Body))
+		assert.Equal(t, "ledger-entry-already-voided", resp.JSON400.Slug)
+	})
+
+	t.Run("a closed period rejects the edit", func(t *testing.T) {
+		clients, token, period, _, entry := setup(t)
+		require.Equal(t, 204, closeLedgerPeriod(t, clients, token, period).StatusCode())
+
+		resp := updateLedgerEntry(t, clients, token, entry, "late", defaultCategory(t, clients, token))
+		require.Equal(t, 409, resp.StatusCode(), "body: %s", string(resp.Body))
+		assert.Equal(t, "period-not-open", resp.JSON409.Slug)
+	})
+
+	t.Run("an unknown entry is not found", func(t *testing.T) {
+		clients, token, _, _, _ := setup(t)
+
+		resp := updateLedgerEntry(t, clients, token, openapi_types.UUID(common.NewUUIDv7()), "x", defaultCategory(t, clients, token))
+		require.Equal(t, 404, resp.StatusCode(), "body: %s", string(resp.Body))
+	})
+}
+
 func TestListLedgerEntriesOrder(t *testing.T) {
 	t.Run("same occurred_at lists the last posted entry first", func(t *testing.T) {
 		utils.ResetLedgerPeriods(t)
