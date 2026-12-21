@@ -136,6 +136,40 @@ func (h *Handlers) GetOrganizationMember(
 	return GetOrganizationMember200JSONResponse(member), nil
 }
 
+// ChangeOrganizationMemberRole changes a member's role (admin only, checked by the
+// service) and returns the member as the identity provider now reports it.
+func (h *Handlers) ChangeOrganizationMemberRole(
+	ctx context.Context,
+	request ChangeOrganizationMemberRoleRequestObject,
+) (ChangeOrganizationMemberRoleResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	if err := h.services.ChangeMemberRole(ctx, session, request.UserId, request.Body.Role); err != nil {
+		return nil, err
+	}
+
+	// The service has already authorized the caller as an admin of this org.
+	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
+		Session:  session,
+		Resource: shared.ResourceAccessGrant,
+		Action:   shared.ActionRead,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	member, err := h.organizations.GetMember(ctx, principal.OrgID, request.UserId)
+	if err != nil {
+		return nil, err
+	}
+
+	return ChangeOrganizationMemberRole200JSONResponse(member), nil
+}
+
 func (h *Handlers) ListInvitations(ctx context.Context, _ ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {
 	session, _ := auth.SessionFromContext(ctx)
 

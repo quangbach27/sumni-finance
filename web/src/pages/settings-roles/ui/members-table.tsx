@@ -2,9 +2,17 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Info } from 'lucide-react';
 
+import { MemberRoleSelect } from '@/features/change-member-role';
+
 import { accessGrantQueries, fundSourceUuidFromScope } from '@/entities/access-grants';
 import { type FundSource, fundSourceQueries } from '@/entities/fund-sources';
-import { MemberAvatar, MemberRoleBadge, organizationQueries, useAuth } from '@/entities/identities';
+import {
+  isMemberRole,
+  MemberAvatar,
+  MemberRoleBadge,
+  organizationQueries,
+  useAuth,
+} from '@/entities/identities';
 
 import { Badge } from '@/shared/ui/shadcn/badge';
 import {
@@ -19,7 +27,8 @@ import {
 import { MemberFundSourcesCell } from './member-fund-sources-cell';
 
 export function MembersTable() {
-  const { user } = useAuth();
+  const { user, role: currentRole } = useAuth();
+  const canChangeRoles = currentRole === 'office_admin';
   const { data: members } = useSuspenseQuery(organizationQueries.memberList());
   const { data: grants } = useSuspenseQuery(accessGrantQueries.list({ resource: 'ledger_entry' }));
   const { data: fundSources } = useSuspenseQuery(fundSourceQueries.list());
@@ -70,7 +79,11 @@ export function MembersTable() {
                 </div>
               </TableCell>
               <TableCell className="px-5">
-                <MemberRoleBadge role={member.role} />
+                {canChangeRoles && isMemberRole(member.role) && member.role !== 'office_admin' ? (
+                  <MemberRoleSelect member={member} role={member.role} />
+                ) : (
+                  <MemberRoleBadge role={member.role} />
+                )}
               </TableCell>
               <TableCell className="px-5">
                 <MemberFundSourcesCell

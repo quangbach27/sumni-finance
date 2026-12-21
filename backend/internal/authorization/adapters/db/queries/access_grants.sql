@@ -36,3 +36,8 @@ WHERE org_id = @org_id
 DELETE FROM authz.access_grants
 WHERE org_id = @org_id
   AND uuid = @uuid;
+
+-- name: DeleteUserAccessGrants :execrows
+DELETE FROM authz.access_grants
+WHERE org_id = @org_id
+  AND user_id = @user_id;

@@ -59,6 +59,11 @@ func main() {
 		fatal("failed to create workos invitation provider", err)
 	}
 
+	memberProvider, err := workos.NewMemberProvider(workosClient)
+	if err != nil {
+		fatal("failed to create workos member provider", err)
+	}
+
 	svc, err := internal.New(
 		startCtx,
 		config,
@@ -68,6 +73,7 @@ func main() {
 			BankAccountVerifier:    bankverifier.NewBankAccountVerifierStub(),
 			OrganizationsReadModel: organizationsReadModel,
 			InvitationProvider:     invitationProvider,
+			MemberProvider:         memberProvider,
 		},
 	)
 	if err != nil {

@@ -41,6 +41,11 @@ func (e InvitationState) Valid() bool {
 	}
 }
 
+// ChangeMemberRoleRequest defines model for ChangeMemberRoleRequest.
+type ChangeMemberRoleRequest struct {
+	Role Role `json:"role"`
+}
+
 // ErrorDetail defines model for ErrorDetail.
 type ErrorDetail struct {
 	EntityId   *string `json:"entity_id,omitempty"`
@@ -149,6 +154,9 @@ type ListOrganizationMembersParams struct {
 // SendInvitationJSONRequestBody defines body for SendInvitation for application/json ContentType.
 type SendInvitationJSONRequestBody = SendInvitationRequest
 
+// ChangeOrganizationMemberRoleJSONRequestBody defines body for ChangeOrganizationMemberRole for application/json ContentType.
+type ChangeOrganizationMemberRoleJSONRequestBody = ChangeMemberRoleRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListInvitations List invitations of the caller's organization
@@ -169,6 +177,9 @@ type ServerInterface interface {
 	// GetOrganizationMember Get one active member of the caller's organization
 	// (GET /api/v1/organization-members/{user_id})
 	GetOrganizationMember(ctx *echo.Context, userId string) error
+	// ChangeOrganizationMemberRole Change the role of a member of the caller's organization
+	// (PUT /api/v1/organization-members/{user_id}/role)
+	ChangeOrganizationMemberRole(ctx *echo.Context, userId string) error
 	// ListOrganizations List organizations the caller belongs to
 	// (GET /api/v1/organizations)
 	ListOrganizations(ctx *echo.Context) error
@@ -263,6 +274,22 @@ func (w *ServerInterfaceWrapper) GetOrganizationMember(ctx *echo.Context) error 
 	return err
 }
 
+// ChangeOrganizationMemberRole converts echo context to params.
+func (w *ServerInterfaceWrapper) ChangeOrganizationMemberRole(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "user_id" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", ctx.Param("user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter user_id: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ChangeOrganizationMemberRole(ctx, userId)
+	return err
+}
+
 // ListOrganizations converts echo context to params.
 func (w *ServerInterfaceWrapper) ListOrganizations(ctx *echo.Context) error {
 	var err error
@@ -322,6 +349,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/api/v1/organizations", wrapper.ListOrganizations, options.OperationMiddlewares["listOrganizations"]...)
 	router.GET(options.BaseURL+"/api/v1/organization-members", wrapper.ListOrganizationMembers, options.OperationMiddlewares["listOrganizationMembers"]...)
 	router.GET(options.BaseURL+"/api/v1/organization-members/:user_id", wrapper.GetOrganizationMember, options.OperationMiddlewares["getOrganizationMember"]...)
+	router.PUT(options.BaseURL+"/api/v1/organization-members/:user_id/role", wrapper.ChangeOrganizationMemberRole, options.OperationMiddlewares["changeOrganizationMemberRole"]...)
 	router.GET(options.BaseURL+"/api/v1/invitations", wrapper.ListInvitations, options.OperationMiddlewares["listInvitations"]...)
 	router.POST(options.BaseURL+"/api/v1/invitations", wrapper.SendInvitation, options.OperationMiddlewares["sendInvitation"]...)
 	router.POST(options.BaseURL+"/api/v1/invitations/:invitation_id/resend", wrapper.ResendInvitation, options.OperationMiddlewares["resendInvitation"]...)
@@ -814,6 +842,115 @@ func (response GetOrganizationMember500JSONResponse) VisitGetOrganizationMemberR
 	return err
 }
 
+type ChangeOrganizationMemberRoleRequestObject struct {
+	UserId string `json:"user_id"`
+	Body   *ChangeOrganizationMemberRoleJSONRequestBody
+}
+
+type ChangeOrganizationMemberRoleResponseObject interface {
+	VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error
+}
+
+type ChangeOrganizationMemberRole200JSONResponse OrganizationMember
+
+func (response ChangeOrganizationMemberRole200JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOrganizationMemberRole400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ChangeOrganizationMemberRole400JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOrganizationMemberRole401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ChangeOrganizationMemberRole401JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOrganizationMemberRole403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ChangeOrganizationMemberRole403JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOrganizationMemberRole404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ChangeOrganizationMemberRole404JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOrganizationMemberRole409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ChangeOrganizationMemberRole409JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOrganizationMemberRole500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ChangeOrganizationMemberRole500JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListOrganizationsRequestObject struct {
 }
 
@@ -885,6 +1022,9 @@ type StrictServerInterface interface {
 	// GetOrganizationMember Get one active member of the caller's organization
 	// (GET /api/v1/organization-members/{user_id})
 	GetOrganizationMember(ctx context.Context, request GetOrganizationMemberRequestObject) (GetOrganizationMemberResponseObject, error)
+	// ChangeOrganizationMemberRole Change the role of a member of the caller's organization
+	// (PUT /api/v1/organization-members/{user_id}/role)
+	ChangeOrganizationMemberRole(ctx context.Context, request ChangeOrganizationMemberRoleRequestObject) (ChangeOrganizationMemberRoleResponseObject, error)
 	// ListOrganizations List organizations the caller belongs to
 	// (GET /api/v1/organizations)
 	ListOrganizations(ctx context.Context, request ListOrganizationsRequestObject) (ListOrganizationsResponseObject, error)
@@ -1065,6 +1205,54 @@ func (sh *strictHandler) GetOrganizationMember(ctx *echo.Context, userId string)
 		return err
 	} else if validResponse, ok := response.(GetOrganizationMemberResponseObject); ok {
 		return validResponse.VisitGetOrganizationMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ChangeOrganizationMemberRole operation middleware
+func (sh *strictHandler) ChangeOrganizationMemberRole(ctx *echo.Context, userId string) error {
+	var request ChangeOrganizationMemberRoleRequestObject
+
+	request.UserId = userId
+
+	var body ChangeOrganizationMemberRoleJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeOrganizationMemberRole(ctx.Request().Context(), request.(ChangeOrganizationMemberRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeOrganizationMemberRole")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ChangeOrganizationMemberRoleResponseObject); ok {
+		return validResponse.VisitChangeOrganizationMemberRoleResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

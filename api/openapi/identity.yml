@@ -89,6 +89,50 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /api/v1/organization-members/{user_id}/role:
+    put:
+      tags: [organization-members]
+      operationId: changeOrganizationMemberRole
+      summary: Change the role of a member of the caller's organization
+      description: >
+        Switches a member between `office_accountant` and `office_viewer`. Admin only.
+        An organization has one admin: `office_admin` cannot be assigned (400
+        `role-not-assignable`) and the admin's role cannot be changed (409
+        `member-is-admin`). Demoting to `office_viewer` revokes every access grant of
+        the member first, so they lose write access at once. A user who is not an
+        active member is 404 `member-not-found`.
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeMemberRoleRequest"
+      responses:
+        "200":
+          description: The member with the new role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationMember"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/v1/invitations:
     get:
       tags: [invitations]
@@ -238,6 +282,13 @@ components:
           type: string
         role:
           $ref: "#/components/schemas/Role"
+    ChangeMemberRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+
     Role:
       type: string
       enum: [office_admin, office_accountant, office_viewer]

@@ -26,6 +26,8 @@ var (
 	OrganizationsReadModel = workos.NewOrganizationsReadModelStub()
 	// InvitationProvider lets component tests inspect and change invitations.
 	InvitationProvider = workos.NewInvitationProviderStub()
+	// MemberProvider changes member roles in OrganizationsReadModel.
+	MemberProvider = workos.NewMemberProviderStub(OrganizationsReadModel)
 
 	BaseURL  string
 	verifier = auth.NewStubTokenVerifier()
@@ -75,6 +77,7 @@ func StartServer(ctx context.Context) {
 			BankAccountVerifier:    BankVerifier,
 			OrganizationsReadModel: OrganizationsReadModel,
 			InvitationProvider:     InvitationProvider,
+			MemberProvider:         MemberProvider,
 		},
 	)
 	if err != nil {

@@ -17,6 +17,9 @@ const SLUG_MESSAGES: Record<string, string> = {
   'invitation-rejected': 'Không thể mời email này (có thể đã là thành viên hoặc đã được mời)',
   'invitation-not-found': 'Không tìm thấy lời mời',
   'invitation-not-pending': 'Lời mời không còn ở trạng thái chờ',
+  'member-not-found': 'Không tìm thấy thành viên',
+  'member-is-admin': 'Không thể đổi vai trò của Quản trị',
+  'role-not-assignable': 'Mỗi tổ chức chỉ có một Quản trị',
 };
 
 function getBaseMessage(error: ApiError): string {

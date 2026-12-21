@@ -48,15 +48,17 @@ Anything beyond the baseline is an access grant given by an admin. `access_grant
 
 ```go
 Authorize(ctx, AuthorizeRequest{Session, Resource, Action, Scope}) (AuthorizeResponse{UserID, OrgID}, error)
+RevokeUserAccessGrants(ctx, RevokeUserAccessGrantsRequest{Session, UserID}) error
 ```
 
 - Registered in `contracts.Contracts.Authorization`. `internal/svc.go` must initialize authorization before any module that calls it.
 - `PrincipalFromSession` (`ports/module/module.go`) is the only place a session becomes a `Principal`: nil session -> 401 `session-required`; empty or unknown role -> 403 `unknown-role`; missing user or org -> 401. Other modules never build principals.
 - Callers must use the returned `OrgID` / `UserID` and ignore any org id sent in the request. Errors are `common.Error` (401/403) and can be returned as is.
 - `Scope` is optional (`resource/id`, e.g. `fund_source/123`); nil means the request is not scoped.
-- Grant, update and revoke are not in the contract. They exist only in the HTTP API.
-- Keep the contract at one method unless another module truly needs more.
-- Callers so far: ledgers (every command and query) and identity (`GET /api/v1/organization-members` requires `access_grant`/`create`, so it is admin-only; admins use it to choose accountants to grant).
+- Grant, update and revoke of a single grant are not in the contract. They exist only in the HTTP API.
+- `RevokeUserAccessGrants` removes every grant of a user in the caller's org (command `RevokeUserAccess`, needs `access_grant`/delete, so admin only). Identity calls it before demoting a member to `office_viewer`, because grants apply whatever the role.
+- Keep the contract this small unless another module truly needs more.
+- Callers so far: ledgers (every command and query) and identity (`GET /api/v1/organization-members` requires `access_grant`/`create`, so it is admin-only; admins use it to choose accountants to grant; `PUT /api/v1/organization-members/{user_id}/role` revokes the member's grants on demotion to viewer).
 - `GET /api/v1/access-grants` filters by `user_id`, `resource` and exact `scope`. An unscoped grant is not listed under a scope.
 
 ## Extending

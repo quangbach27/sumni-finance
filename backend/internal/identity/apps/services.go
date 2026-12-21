@@ -56,16 +56,20 @@ type ModulesContract interface {
 }
 
 // Services holds the identity use cases. Each resource's methods live in their own
-// file (invitations.go).
+// file (invitations.go, members.go).
 type Services struct {
 	invitations InvitationProvider
+	members     MemberProvider
 	modules     ModulesContract
 }
 
-func NewServices(invitations InvitationProvider, modules ModulesContract) (*Services, error) {
+func NewServices(invitations InvitationProvider, members MemberProvider, modules ModulesContract) (*Services, error) {
 	var errs []error
 	if invitations == nil {
 		errs = append(errs, errors.New("invitation provider can't be nil"))
+	}
+	if members == nil {
+		errs = append(errs, errors.New("member provider can't be nil"))
 	}
 	if modules == nil {
 		errs = append(errs, errors.New("modules contract can't be nil"))
@@ -74,5 +78,5 @@ func NewServices(invitations InvitationProvider, modules ModulesContract) (*Serv
 		return nil, errors.Join(errs...)
 	}
 
-	return &Services{invitations: invitations, modules: modules}, nil
+	return &Services{invitations: invitations, members: members, modules: modules}, nil
 }

@@ -8,7 +8,7 @@ import type { MemberRole } from '../models/organization-member';
 const ROLE_CLASS: Record<MemberRole, string> = {
   office_admin: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   office_accountant: 'bg-primary/10 text-primary',
-  office_viewer: 'bg-secondary text-secondary-foreground',
+  office_viewer: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
 };
 
 type MemberRoleBadgeProps = {

@@ -101,7 +101,7 @@ func (m *Module) RegisterHttp(_ context.Context, router modules.EchoRouter) erro
 }
 
 func (m *Module) RegisterContracts(_ context.Context, contracts *contracts.Contracts) error {
-	authorization, err := module.NewAuthorization(m.catalog)
+	authorization, err := module.NewAuthorization(m.catalog, m.commandHandlers)
 	if err != nil {
 		return fmt.Errorf("failed to register authorization module contract: %w", err)
 	}
