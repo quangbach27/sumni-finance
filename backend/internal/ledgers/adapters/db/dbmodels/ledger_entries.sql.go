@@ -394,3 +394,29 @@ func (q *Queries) MarkLedgerEntryVoided(ctx context.Context, arg MarkLedgerEntry
 	)
 	return err
 }
+
+const updateLedgerEntryDetails = `-- name: UpdateLedgerEntryDetails :exec
+UPDATE ledgers.ledger_entries
+SET description = $1,
+    category_uuid = $2
+WHERE org_id = $3
+  AND uuid = $4
+`
+
+type UpdateLedgerEntryDetailsParams struct {
+	Description  string
+	CategoryUuid domain.CategoryUUID
+	OrgID        string
+	Uuid         domain.LedgerEntryUUID
+}
+
+// Only the fields an edit may change; amount, direction and balances never change.
+func (q *Queries) UpdateLedgerEntryDetails(ctx context.Context, arg UpdateLedgerEntryDetailsParams) error {
+	_, err := q.db.Exec(ctx, updateLedgerEntryDetails,
+		arg.Description,
+		arg.CategoryUuid,
+		arg.OrgID,
+		arg.Uuid,
+	)
+	return err
+}

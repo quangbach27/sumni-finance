@@ -189,6 +189,47 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+    patch:
+      tags: [ledger-entries]
+      operationId: updateLedgerEntry
+      summary: Edit a ledger entry
+      description: >
+        Changes the description and the category of a posted, normal entry.
+        Amount, direction, fund source and date never change, so balances are
+        not affected. Only allowed while the entry's period is opened (409
+        `period-not-open`). Fails with 400 `ledger-entry-already-voided`,
+        `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit`
+        (`description-required`, `category-required`) or `category-not-found`.
+        Needs `ledger_entry` update on the entry's fund source.
+      parameters:
+        - name: ledger_entry_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLedgerEntryRequest"
+      responses:
+        "204":
+          description: Ledger entry updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/v1/ledger-entries/{ledger_entry_uuid}/void:
     post:
       tags: [ledger-entries]
@@ -1054,6 +1095,16 @@ components:
       properties:
         reason:
           type: string
+
+    UpdateLedgerEntryRequest:
+      type: object
+      required: [description, category_uuid]
+      properties:
+        description:
+          type: string
+        category_uuid:
+          description: The most specific category of the entry, i.e. the sub-category (tag) when one is chosen.
+          $ref: "#/components/schemas/CategoryUUID"
 
     VoidLedgerEntryRequest:
       type: object

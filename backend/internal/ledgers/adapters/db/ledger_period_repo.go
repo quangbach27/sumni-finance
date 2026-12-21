@@ -981,3 +981,57 @@ func (r *LedgerPeriodRepo) ReconcileLedgerPeriod(
 
 	return nil
 }
+
+func (r *LedgerPeriodRepo) UpdateJournalEntry(
+	ctx context.Context,
+	orgID string,
+	ledgerEntryUUID domain.LedgerEntryUUID,
+	updateFn func(ctx context.Context, entry *domain.LedgerEntry, period *domain.LedgerPeriod) error,
+) error {
+	if ledgerEntryUUID.IsZero() {
+		return common.NewInvalidInputError("ledger-entry-required", "ledger entry is required")
+	}
+
+	if updateFn == nil {
+		return errors.New("updateFn can't be nil")
+	}
+
+	err := commonDb.UpdateInSerializableTx(ctx, r.db, func(ctx context.Context, tx pgx.Tx) error {
+		q := dbmodels.New(tx)
+
+		entry, err := getLedgerEntryByUUID(ctx, q, orgID, ledgerEntryUUID)
+		if err != nil {
+			return err
+		}
+
+		period, err := getLedgerPeriodByUUID(ctx, q, orgID, entry.LedgerPeriodUUID())
+		if err != nil {
+			return err
+		}
+
+		if err := updateFn(ctx, entry, period); err != nil {
+			return err
+		}
+
+		if err := validateEntryCategories(ctx, q, orgID, []*domain.LedgerEntry{entry}); err != nil {
+			return err
+		}
+
+		return q.UpdateLedgerEntryDetails(ctx, dbmodels.UpdateLedgerEntryDetailsParams{
+			OrgID:        orgID,
+			Uuid:         entry.UUID(),
+			Description:  entry.Description(),
+			CategoryUuid: entry.CategoryUUID(),
+		})
+	})
+	if err != nil {
+		var cerr common.Error
+		if errors.As(err, &cerr) {
+			return err
+		}
+
+		return fmt.Errorf("update journal entry: %w", err)
+	}
+
+	return nil
+}

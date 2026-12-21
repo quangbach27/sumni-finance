@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 
+import { MemberName } from '@/entities/identities';
 import { ledgerEntryQueries } from '@/entities/ledgers';
 
 import { formatDateTime } from '@/shared/lib/format-date';
@@ -30,8 +31,9 @@ export function ReversalEntryFields({
       </DetailItem>
       <DetailItem label="Nguồn quỹ">{fundSourceLabel}</DetailItem>
       <DetailItem label="Danh mục">{reversal.category?.name ?? '—'}</DetailItem>
-      {/* The API only returns the user id for now. */}
-      <DetailItem label="Người ghi">{reversal.createdBy}</DetailItem>
+      <DetailItem label="Người ghi">
+        <MemberName userId={reversal.createdBy} />
+      </DetailItem>
       <DetailItem label="Ghi lúc">{formatDateTime(reversal.createdAt)}</DetailItem>
     </dl>
   );

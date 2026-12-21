@@ -76,7 +76,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit a ledger entry
+         * @description Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+         */
+        patch: operations["updateLedgerEntry"];
         trace?: never;
     };
     "/api/v1/ledger-entries/{ledger_entry_uuid}/void": {
@@ -534,6 +538,11 @@ export interface components {
         ReopenLedgerPeriodRequest: {
             reason: string;
         };
+        UpdateLedgerEntryRequest: {
+            description: string;
+            /** @description The most specific category of the entry, i.e. the sub-category (tag) when one is chosen. */
+            category_uuid: components["schemas"]["CategoryUUID"];
+        };
         VoidLedgerEntryRequest: {
             reason: string;
         };
@@ -875,6 +884,36 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    updateLedgerEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ledger_entry_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLedgerEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Ledger entry updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["InternalServerError"];
         };
     };

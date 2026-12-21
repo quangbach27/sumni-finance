@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { BanIcon, EyeIcon, MoreHorizontalIcon } from 'lucide-react';
+import { BanIcon, EyeIcon, MoreHorizontalIcon, PencilIcon } from 'lucide-react';
 
 import type { LedgerEntry } from '@/entities/ledgers';
 
@@ -13,12 +13,14 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/shadcn/dropdown-menu';
 
+import { canEditEntry } from '../lib/can-edit-entry';
 import { canVoidEntry } from '../lib/can-void-entry';
 
+import { EditEntryDialog } from './edit-entry-dialog';
 import { EntryDetailDialog } from './entry-detail-dialog';
 import { VoidEntryDialog } from './void-entry-dialog';
 
-type OpenDialog = 'detail' | 'void' | null;
+type OpenDialog = 'detail' | 'edit' | 'void' | null;
 
 type EntryRowActionsProps = {
   entry: LedgerEntry;
@@ -26,7 +28,7 @@ type EntryRowActionsProps = {
   fundSourceLabel: string;
 };
 
-/** The row's "⋯" menu: view the entry, or void it. */
+/** The row's "⋯" menu: view the entry, edit it, or void it. */
 export function EntryRowActions({ entry, fundSourceLabel }: EntryRowActionsProps) {
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   // Mounted from the first open on, so the close animation can play.
@@ -59,6 +61,14 @@ export function EntryRowActions({ entry, fundSourceLabel }: EntryRowActionsProps
             <EyeIcon />
             Xem chi tiết
           </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2.5 px-2 py-2"
+            disabled={!canEditEntry(entry)}
+            onClick={() => show('edit')}
+          >
+            <PencilIcon />
+            Chỉnh sửa
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -79,7 +89,14 @@ export function EntryRowActions({ entry, fundSourceLabel }: EntryRowActionsProps
             fundSourceLabel={fundSourceLabel}
             open={openDialog === 'detail'}
             onOpenChange={handleOpenChange}
+            onEdit={() => show('edit')}
             onVoid={() => show('void')}
+          />
+          <EditEntryDialog
+            entry={entry}
+            fundSourceLabel={fundSourceLabel}
+            open={openDialog === 'edit'}
+            onOpenChange={handleOpenChange}
           />
           <VoidEntryDialog
             entry={entry}

@@ -18,8 +18,8 @@ import (
 	"backend/tests/utils"
 )
 
-// An accountant granted ledger_entry create+update scoped to one fund source can post
-// and void entries of that fund source only, until the grant is revoked.
+// An accountant granted ledger_entry create+update scoped to one fund source can post,
+// edit and void entries of that fund source only, until the grant is revoked.
 func TestFundSourceAccountantGrant(t *testing.T) {
 	utils.ResetLedgerPeriods(t)
 
@@ -54,20 +54,26 @@ func TestFundSourceAccountantGrant(t *testing.T) {
 		return openapi_types.UUID(resp.JSON201.LedgerEntryUuids[0].UUID)
 	}
 
-	t.Run("posts and voids on the granted fund source", func(t *testing.T) {
+	t.Run("posts, edits and voids on the granted fund source", func(t *testing.T) {
 		resp := postLedgerEntries(t, clients, accountant, period, granted, entryInput(shared.DirectionOutflow, 100_000))
 		entry := firstEntry(resp)
+
+		edit := updateLedgerEntry(t, clients, accountant, entry, "edited", defaultCategory(t, clients, admin))
+		assert.Equal(t, 204, edit.StatusCode(), "body: %s", string(edit.Body))
 
 		void := voidLedgerEntry(t, clients, accountant, entry, "wrong amount")
 		assert.Equal(t, 204, void.StatusCode(), "body: %s", string(void.Body))
 	})
 
-	t.Run("cannot post or void on another fund source", func(t *testing.T) {
+	t.Run("cannot post, edit or void on another fund source", func(t *testing.T) {
 		resp := postLedgerEntries(t, clients, accountant, period, other, entryInput(shared.DirectionOutflow, 100_000))
 		assert.Equal(t, 403, resp.StatusCode(), "body: %s", string(resp.Body))
 
 		byAdmin := postLedgerEntries(t, clients, admin, period, other, entryInput(shared.DirectionOutflow, 100_000))
 		entry := firstEntry(byAdmin)
+
+		edit := updateLedgerEntry(t, clients, accountant, entry, "not mine", defaultCategory(t, clients, admin))
+		assert.Equal(t, 403, edit.StatusCode(), "body: %s", string(edit.Body))
 
 		void := voidLedgerEntry(t, clients, accountant, entry, "not mine")
 		assert.Equal(t, 403, void.StatusCode(), "body: %s", string(void.Body))

@@ -58,6 +58,37 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /api/v1/organization-members/{user_id}:
+    get:
+      tags: [organization-members]
+      operationId: getOrganizationMember
+      summary: Get one active member of the caller's organization
+      description: >
+        Any member of the organization may call it (it is used to show who recorded
+        or voided an entry). A user who is not an active member of the organization
+        taken from the session is 404 `member-not-found`.
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationMember"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/v1/invitations:
     get:
       tags: [invitations]

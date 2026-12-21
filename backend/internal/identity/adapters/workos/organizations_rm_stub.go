@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sync"
 
+	common "github.com/quangbach27/golang-common"
+
 	portHttp "backend/internal/identity/ports/http"
 	"backend/internal/shared"
 )
@@ -13,7 +15,8 @@ import (
 //
 //   - NextCallError armed: the next call (of either method) returns that error.
 //   - Otherwise ListOrganizationsByUser returns the organizations set for the user and
-//     ListMembers the members set for the org filtered by role, or an empty list.
+//     ListMembers the members set for the org filtered by role, or an empty list;
+//     GetMember one of those members, or 404 `member-not-found`.
 type OrganizationsReadModelStub struct {
 	mu      sync.Mutex
 	nextErr error
@@ -95,4 +98,25 @@ func (s *OrganizationsReadModelStub) ListMembers(
 	}
 
 	return portHttp.ListOrganizationMembersResponse{Items: items}, nil
+}
+
+func (s *OrganizationsReadModelStub) GetMember(
+	_ context.Context,
+	orgID, userID string,
+) (portHttp.OrganizationMember, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if err := s.nextErr; err != nil {
+		s.nextErr = nil
+		return portHttp.OrganizationMember{}, err
+	}
+
+	for _, m := range s.byOrg[orgID] {
+		if m.UserId == userID {
+			return m, nil
+		}
+	}
+
+	return portHttp.OrganizationMember{}, common.NewNotFoundError("member-not-found", "member %s was not found", userID)
 }
