@@ -1,3 +1,5 @@
+import { lazy, Suspense } from 'react';
+
 import { Link } from '@tanstack/react-router';
 import { BookOpenIcon, ShieldCheck, WalletIcon } from 'lucide-react';
 
@@ -15,7 +17,12 @@ import {
   useSidebar,
 } from '@/shared/ui/shadcn/sidebar';
 
-import { NavUser } from './nav-user';
+import { NavSkeleton } from './nav-trigger';
+
+const NavOrganization = lazy(() =>
+  import('./nav-organization').then((m) => ({ default: m.NavOrganization })),
+);
+const NavUser = lazy(() => import('./nav-user').then((m) => ({ default: m.NavUser })));
 
 const NAV_GROUPS = [
   {
@@ -50,7 +57,11 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader>Header</SidebarHeader>
+      <SidebarHeader>
+        <Suspense fallback={<NavSkeleton />}>
+          <NavOrganization />
+        </Suspense>
+      </SidebarHeader>
       <SidebarContent>
         {NAV_GROUPS.map((group) => (
           <SidebarGroup key={group.label}>
@@ -81,7 +92,9 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser />
+        <Suspense fallback={<NavSkeleton />}>
+          <NavUser />
+        </Suspense>
       </SidebarFooter>
     </Sidebar>
   );

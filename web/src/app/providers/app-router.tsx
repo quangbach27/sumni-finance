@@ -1,5 +1,6 @@
 import { createRouter, RouterProvider } from '@tanstack/react-router';
-import { useAuth } from '@workos-inc/authkit-react';
+
+import { useAuth } from '@/entities/identities';
 
 import { setAuthHandlers } from '@/shared/api';
 import { queryClient } from '@/shared/api/query-client';
