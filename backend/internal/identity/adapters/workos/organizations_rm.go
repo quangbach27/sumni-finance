@@ -31,13 +31,13 @@ type OrganizationsReadModel struct {
 var _ portHttp.OrganizationsReadModel = (*OrganizationsReadModel)(nil)
 
 // NewOrganizationsReadModel builds the read model on a WorkOS client authenticated
-// with apiKey (the backend-only secret key).
-func NewOrganizationsReadModel(apiKey string, opts ...workos.ClientOption) (*OrganizationsReadModel, error) {
-	if apiKey == "" {
-		return nil, errors.New("workos api key is required")
+// with the backend-only secret key.
+func NewOrganizationsReadModel(client *workos.Client) (*OrganizationsReadModel, error) {
+	if client == nil {
+		return nil, errors.New("workos client can't be nil")
 	}
 
-	return &OrganizationsReadModel{client: workos.NewClient(apiKey, opts...)}, nil
+	return &OrganizationsReadModel{client: client}, nil
 }
 
 func (rm *OrganizationsReadModel) ListOrganizationsByUser(

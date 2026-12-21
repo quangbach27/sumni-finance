@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	commonLog "github.com/quangbach27/golang-common/log"
+	workosSDK "github.com/workos/workos-go/v11"
 
 	"backend/internal"
 	"backend/internal/configs"
@@ -42,9 +43,20 @@ func main() {
 		fatal("failed to create workos verifier", err)
 	}
 
-	organizationsReadModel, err := workos.NewOrganizationsReadModel(config.Auth.SecretKey)
+	if config.Auth.SecretKey == "" {
+		fatal("workos secret key is required", nil)
+	}
+	// One WorkOS client (secret key, backend only) shared by the identity adapters.
+	workosClient := workosSDK.NewClient(config.Auth.SecretKey)
+
+	organizationsReadModel, err := workos.NewOrganizationsReadModel(workosClient)
 	if err != nil {
 		fatal("failed to create workos organizations read model", err)
+	}
+
+	invitationProvider, err := workos.NewInvitationProvider(workosClient)
+	if err != nil {
+		fatal("failed to create workos invitation provider", err)
 	}
 
 	svc, err := internal.New(
@@ -55,6 +67,7 @@ func main() {
 			TokenVerifier:          tokenVerifier,
 			BankAccountVerifier:    bankverifier.NewBankAccountVerifierStub(),
 			OrganizationsReadModel: organizationsReadModel,
+			InvitationProvider:     invitationProvider,
 		},
 	)
 	if err != nil {

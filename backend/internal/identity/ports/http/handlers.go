@@ -8,6 +8,7 @@ import (
 	"github.com/quangbach27/golang-common/http/auth"
 
 	"backend/internal/authorization/ports/module/client"
+	"backend/internal/identity/apps"
 	"backend/internal/shared"
 )
 
@@ -28,15 +29,19 @@ type ModulesContract interface {
 
 type Handlers struct {
 	organizations OrganizationsReadModel
+	services      *apps.Services
 	modules       ModulesContract
 }
 
 var _ StrictServerInterface = (*Handlers)(nil)
 
-func NewHandlers(organizations OrganizationsReadModel, modules ModulesContract) (*Handlers, error) {
+func NewHandlers(organizations OrganizationsReadModel, services *apps.Services, modules ModulesContract) (*Handlers, error) {
 	var errs []error
 	if organizations == nil {
 		errs = append(errs, errors.New("organizations read model can't be nil"))
+	}
+	if services == nil {
+		errs = append(errs, errors.New("services can't be nil"))
 	}
 	if modules == nil {
 		errs = append(errs, errors.New("modules contract can't be nil"))
@@ -45,7 +50,7 @@ func NewHandlers(organizations OrganizationsReadModel, modules ModulesContract) 
 		return nil, errors.Join(errs...)
 	}
 
-	return &Handlers{organizations: organizations, modules: modules}, nil
+	return &Handlers{organizations: organizations, services: services, modules: modules}, nil
 }
 
 func Register(router EchoRouter, handlers *Handlers) {
@@ -100,4 +105,67 @@ func (h *Handlers) ListOrganizationMembers(
 	}
 
 	return ListOrganizationMembers200JSONResponse(resp), nil
+}
+
+func (h *Handlers) ListInvitations(ctx context.Context, _ ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	invitations, err := h.services.ListInvitations(ctx, session)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]Invitation, len(invitations))
+	for i, inv := range invitations {
+		items[i] = toInvitationResponse(inv)
+	}
+
+	return ListInvitations200JSONResponse{Items: items}, nil
+}
+
+func (h *Handlers) SendInvitation(ctx context.Context, request SendInvitationRequestObject) (SendInvitationResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	inv, err := h.services.SendInvitation(ctx, session, request.Body.Email, request.Body.Role)
+	if err != nil {
+		return nil, err
+	}
+
+	return SendInvitation201JSONResponse(toInvitationResponse(inv)), nil
+}
+
+func (h *Handlers) ResendInvitation(ctx context.Context, request ResendInvitationRequestObject) (ResendInvitationResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	inv, err := h.services.ResendInvitation(ctx, session, request.InvitationId)
+	if err != nil {
+		return nil, err
+	}
+
+	return ResendInvitation200JSONResponse(toInvitationResponse(inv)), nil
+}
+
+func (h *Handlers) RevokeInvitation(ctx context.Context, request RevokeInvitationRequestObject) (RevokeInvitationResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	if err := h.services.RevokeInvitation(ctx, session, request.InvitationId); err != nil {
+		return nil, err
+	}
+
+	return RevokeInvitation204Response{}, nil
+}
+
+func toInvitationResponse(inv apps.Invitation) Invitation {
+	return Invitation{
+		Id:        inv.ID,
+		Email:     inv.Email,
+		State:     InvitationState(inv.State),
+		Role:      inv.Role,
+		CreatedAt: inv.CreatedAt,
+		ExpiresAt: inv.ExpiresAt,
+	}
 }

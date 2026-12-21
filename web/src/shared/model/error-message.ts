@@ -12,6 +12,11 @@ const SLUG_MESSAGES: Record<string, string> = {
   'statements-not-reconciled': 'Vẫn còn nguồn quỹ chưa khớp',
   'ledger-entry-already-voided': 'Bút toán này đã được hủy',
   'reversal-entry-cannot-be-voided': 'Không thể hủy bút toán đảo',
+  'email-required': 'Vui lòng nhập email',
+  'email-invalid': 'Email không hợp lệ',
+  'invitation-rejected': 'Không thể mời email này (có thể đã là thành viên hoặc đã được mời)',
+  'invitation-not-found': 'Không tìm thấy lời mời',
+  'invitation-not-pending': 'Lời mời không còn ở trạng thái chờ',
 };
 
 function getBaseMessage(error: ApiError): string {

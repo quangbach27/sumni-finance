@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 
+import { getRouteApi } from '@tanstack/react-router';
 import { ShieldX } from 'lucide-react';
 import { ErrorBoundary } from 'react-error-boundary';
 
@@ -13,10 +14,22 @@ import {
   EmptyTitle,
 } from '@/shared/ui/shadcn/empty';
 import { Skeleton } from '@/shared/ui/shadcn/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/shadcn/tabs';
 
+import type { SettingsRolesTab } from '../model/search-schema';
+
+import { InvitationsTab } from './invitations-tab';
 import { MembersTable } from './members-table';
 
+const route = getRouteApi('/_app/settings/roles');
+
 export function SettingsRolesPage() {
+  const { tab = 'members' } = route.useSearch();
+  const navigate = route.useNavigate();
+
+  const handleTabChange = (next: SettingsRolesTab) =>
+    navigate({ search: { tab: next === 'members' ? undefined : next }, replace: true });
+
   return (
     <ContentLayout
       title="Vai trò và quyền"
@@ -27,20 +40,42 @@ export function SettingsRolesPage() {
         </p>
       }
     >
-      <div className="mt-6">
-        <ErrorBoundary
-          fallbackRender={({ error }) => {
-            // Anything but a missing permission is left to the route's error page.
-            if (!(error instanceof ApiError && error.isForbidden)) throw error;
-            return <ForbiddenState />;
-          }}
-        >
-          <Suspense fallback={<TableSkeleton />}>
+      <Tabs value={tab} onValueChange={handleTabChange} className="mt-6 gap-4">
+        <TabsList variant="line" className="w-full justify-start gap-4 border-b">
+          <TabsTrigger value="members" className="flex-none px-0">
+            Thành viên
+          </TabsTrigger>
+          <TabsTrigger value="invitations" className="flex-none px-0">
+            Lời mời
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="members">
+          <AdminOnly>
             <MembersTable />
-          </Suspense>
-        </ErrorBoundary>
-      </div>
+          </AdminOnly>
+        </TabsContent>
+        <TabsContent value="invitations">
+          <AdminOnly>
+            <InvitationsTab />
+          </AdminOnly>
+        </TabsContent>
+      </Tabs>
     </ContentLayout>
+  );
+}
+
+function AdminOnly({ children }: { children: React.ReactNode }) {
+  return (
+    <ErrorBoundary
+      fallbackRender={({ error }) => {
+        // Anything but a missing permission is left to the route's error page.
+        if (!(error instanceof ApiError && error.isForbidden)) throw error;
+        return <ForbiddenState />;
+      }}
+    >
+      <Suspense fallback={<TableSkeleton />}>{children}</Suspense>
+    </ErrorBoundary>
   );
 }
 

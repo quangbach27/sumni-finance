@@ -24,6 +24,8 @@ var (
 	BankVerifier = bankverifier.NewBankAccountVerifierStub()
 	// OrganizationsReadModel lets component tests set the organizations of a user.
 	OrganizationsReadModel = workos.NewOrganizationsReadModelStub()
+	// InvitationProvider lets component tests inspect and change invitations.
+	InvitationProvider = workos.NewInvitationProviderStub()
 
 	BaseURL  string
 	verifier = auth.NewStubTokenVerifier()
@@ -72,6 +74,7 @@ func StartServer(ctx context.Context) {
 			TokenVerifier:          verifier,
 			BankAccountVerifier:    BankVerifier,
 			OrganizationsReadModel: OrganizationsReadModel,
+			InvitationProvider:     InvitationProvider,
 		},
 	)
 	if err != nil {
