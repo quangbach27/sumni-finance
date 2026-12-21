@@ -81,7 +81,7 @@ const FUND_SOURCE_ACTIONS: FundSourceAction[] = [
     icon: Users,
     dialog: lazyDialog(
       () =>
-        import('@/features/fund-source-accountants').then((m) => ({
+        import('@/features/grant-fund-source-access').then((m) => ({
           default: m.FundSourceAccountantsDialog,
         })),
       (Dialog, fundSource, control) => <Dialog {...control} fundSource={fundSource} />,

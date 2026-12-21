@@ -3,6 +3,8 @@ import { lazy, Suspense } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BookOpenIcon, ShieldCheck, WalletIcon } from 'lucide-react';
 
+import { useAuth } from '@/entities/identities';
+
 import {
   Sidebar,
   SidebarContent,
@@ -24,7 +26,14 @@ const NavOrganization = lazy(() =>
 );
 const NavUser = lazy(() => import('./nav-user').then((m) => ({ default: m.NavUser })));
 
-const NAV_GROUPS = [
+type NavGroup = {
+  label: string;
+  /** Shown only to organization admins. */
+  adminOnly?: boolean;
+  items: { title: string; to: string; icon: typeof WalletIcon }[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Tài chính',
     items: [
@@ -42,10 +51,11 @@ const NAV_GROUPS = [
   },
   {
     label: 'Quản trị',
+    adminOnly: true,
     items: [
       {
         title: 'Vai trò và quyền',
-        to: 'settings/roles',
+        to: '/settings/roles',
         icon: ShieldCheck,
       },
     ],
@@ -54,6 +64,8 @@ const NAV_GROUPS = [
 
 export function AppSidebar() {
   const { setOpenMobile } = useSidebar();
+  const { role } = useAuth();
+  const groups = NAV_GROUPS.filter((group) => !group.adminOnly || role === 'office_admin');
 
   return (
     <Sidebar>
@@ -63,7 +75,7 @@ export function AppSidebar() {
         </Suspense>
       </SidebarHeader>
       <SidebarContent>
-        {NAV_GROUPS.map((group) => (
+        {groups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>

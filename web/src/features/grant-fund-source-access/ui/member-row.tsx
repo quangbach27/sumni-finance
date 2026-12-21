@@ -1,7 +1,7 @@
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 
-import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/shadcn/avatar';
+import { MemberAvatar } from '@/entities/identities';
 
 type MemberRowProps = {
   name: string;
@@ -26,18 +26,14 @@ export function MemberRow({
 }: MemberRowProps) {
   return (
     <li className={cn('flex items-center gap-3 px-3 py-2.5', pendingRemoval && 'bg-destructive/5')}>
-      <Avatar size="lg">
-        {pictureUrl && <AvatarImage src={pictureUrl} alt="" />}
-        <AvatarFallback
-          className={cn(
-            'font-medium',
-            emphasized && !pendingRemoval && 'bg-primary text-primary-foreground',
-            pendingRemoval && 'bg-muted-foreground text-background',
-          )}
-        >
-          {name.trim().charAt(0).toUpperCase() || '?'}
-        </AvatarFallback>
-      </Avatar>
+      <MemberAvatar
+        name={name}
+        pictureUrl={pictureUrl}
+        fallbackClassName={cn(
+          emphasized && !pendingRemoval && 'bg-primary text-primary-foreground',
+          pendingRemoval && 'bg-muted-foreground text-background',
+        )}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate font-medium">{name}</span>

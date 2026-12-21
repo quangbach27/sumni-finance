@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { accessGrantQueries, fundSourceScope } from '@/entities/access-grants';
+import {
+  accessGrantQueries,
+  fundSourceScope,
+  LEDGER_ENTRY_WRITE_ACTIONS,
+} from '@/entities/access-grants';
 
 import { client, unwrap } from '@/shared/api';
-
-import { ACCOUNTANT_ENTRY_ACTIONS } from '../model/accountant-grant';
 
 export type SaveFundSourceAccountantsInput = {
   fundSourceUuid: string;
@@ -43,7 +45,7 @@ export function useSaveFundSourceAccountants() {
               body: {
                 user_id: userId,
                 resource: 'ledger_entry',
-                actions: ACCOUNTANT_ENTRY_ACTIONS,
+                actions: LEDGER_ENTRY_WRITE_ACTIONS,
                 scope,
               },
             }),
