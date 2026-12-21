@@ -145,7 +145,7 @@ func TestListAccessGrants(t *testing.T) {
 		require.Equal(t, http.StatusCreated, e.grantAccess(t, e.token(admin), createFundSourceGrant("user_1")).StatusCode())
 		require.Equal(t, http.StatusCreated, e.grantAccess(t, e.token(admin), createFundSourceGrant("user_2")).StatusCode())
 
-		all := e.listAccessGrants(t, e.token(admin), nil).JSON200.Items
+		all := e.listAccessGrants(t, e.token(admin), &authzClients.ListAccessGrantsParams{Resource: apputils.Ptr(shared.ResourceFundSource)}).JSON200.Items
 		assert.Len(t, all, 2)
 
 		one := e.listAccessGrants(t, e.token(admin), &authzClients.ListAccessGrantsParams{UserId: apputils.Ptr("user_1")}).JSON200.Items
@@ -154,6 +154,20 @@ func TestListAccessGrants(t *testing.T) {
 
 		none := e.listAccessGrants(t, e.token(admin), &authzClients.ListAccessGrantsParams{Resource: apputils.Ptr(shared.ResourceLedgerPeriod)}).JSON200.Items
 		assert.Empty(t, none)
+
+		fs1, fs2 := fundSourceScope(t, "fs-1"), fundSourceScope(t, "fs-2")
+		require.Equal(t, http.StatusCreated, e.grantAccess(t, e.token(admin), scopedEntryGrant("user_1", fs1)).StatusCode())
+		require.Equal(t, http.StatusCreated, e.grantAccess(t, e.token(admin), scopedEntryGrant("user_2", fs2)).StatusCode())
+
+		scoped := e.listAccessGrants(t, e.token(admin), &authzClients.ListAccessGrantsParams{
+			Resource: apputils.Ptr(shared.ResourceLedgerEntry),
+			Scope:    &fs1,
+		})
+		require.Equal(t, http.StatusOK, scoped.StatusCode(), "body: %s", string(scoped.Body))
+		require.Len(t, scoped.JSON200.Items, 1)
+		assert.Equal(t, "user_1", scoped.JSON200.Items[0].UserId)
+		require.NotNil(t, scoped.JSON200.Items[0].Scope)
+		assert.Equal(t, fs1.String(), scoped.JSON200.Items[0].Scope.String())
 
 		// The typed client cannot build an unknown resource, so set the raw query value.
 		setBadResource := func(_ context.Context, req *http.Request) error {

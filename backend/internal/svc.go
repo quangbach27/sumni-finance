@@ -45,7 +45,7 @@ func New(
 	modules := []modules.Module{
 		authorization.NewModule(pgxDB),
 		ledgers.NewModule(pgxDB, externalServices.BankAccountVerifier, moduleContracts),
-		identity.NewModule(externalServices.OrganizationsReadModel),
+		identity.NewModule(externalServices.OrganizationsReadModel, moduleContracts),
 	}
 
 	if err := initModules(ctx, modules, moduleContracts); err != nil {

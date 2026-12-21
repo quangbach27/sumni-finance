@@ -79,7 +79,13 @@ const FUND_SOURCE_ACTIONS: FundSourceAction[] = [
     key: 'permissions',
     label: 'Phân quyền kế toán',
     icon: Users,
-    disabledHint: COMING_SOON,
+    dialog: lazyDialog(
+      () =>
+        import('@/features/fund-source-accountants').then((m) => ({
+          default: m.FundSourceAccountantsDialog,
+        })),
+      (Dialog, fundSource, control) => <Dialog {...control} fundSource={fundSource} />,
+    ),
   },
   {
     kind: 'dialog',

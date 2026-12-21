@@ -6,30 +6,46 @@ import (
 
 	common "github.com/quangbach27/golang-common"
 	"github.com/quangbach27/golang-common/http/auth"
+
+	"backend/internal/authorization/ports/module/client"
+	"backend/internal/shared"
 )
 
-// OrganizationsReadModel lists the organizations a user is a member of.
-// It returns the HTTP response body directly; there is no app-layer model.
+// OrganizationsReadModel reads organizations and their members from the identity
+// provider. It returns the HTTP response bodies directly; there is no app-layer model.
 type OrganizationsReadModel interface {
+	// ListOrganizationsByUser lists the organizations a user is a member of.
 	ListOrganizationsByUser(ctx context.Context, userID string) (ListOrganizationsResponse, error)
+	// ListMembers lists the active members of an organization; with a role, only
+	// the members that have it.
+	ListMembers(ctx context.Context, orgID string, role *shared.Role) (ListOrganizationMembersResponse, error)
+}
+
+// ModulesContract is the part of the module contracts the identity HTTP port uses.
+type ModulesContract interface {
+	client.Authorization
 }
 
 type Handlers struct {
 	organizations OrganizationsReadModel
+	modules       ModulesContract
 }
 
 var _ StrictServerInterface = (*Handlers)(nil)
 
-func NewHandlers(organizations OrganizationsReadModel) (*Handlers, error) {
+func NewHandlers(organizations OrganizationsReadModel, modules ModulesContract) (*Handlers, error) {
 	var errs []error
 	if organizations == nil {
 		errs = append(errs, errors.New("organizations read model can't be nil"))
+	}
+	if modules == nil {
+		errs = append(errs, errors.New("modules contract can't be nil"))
 	}
 	if len(errs) != 0 {
 		return nil, errors.Join(errs...)
 	}
 
-	return &Handlers{organizations: organizations}, nil
+	return &Handlers{organizations: organizations, modules: modules}, nil
 }
 
 func Register(router EchoRouter, handlers *Handlers) {
@@ -53,4 +69,35 @@ func (h *Handlers) ListOrganizations(ctx context.Context, _ ListOrganizationsReq
 	}
 
 	return ListOrganizations200JSONResponse(resp), nil
+}
+
+// ListOrganizationMembers lists the members of the caller's organization. Only
+// admins may call it: it is used to choose whom to grant access to, and the
+// organization is the one the authorization module verified from the session.
+func (h *Handlers) ListOrganizationMembers(
+	ctx context.Context,
+	request ListOrganizationMembersRequestObject,
+) (ListOrganizationMembersResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
+		Session:  session,
+		Resource: shared.ResourceAccessGrant,
+		Action:   shared.ActionCreate,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	var role *shared.Role
+	if r := request.Params.Role; r != nil && !r.IsZero() {
+		role = r
+	}
+
+	resp, err := h.organizations.ListMembers(ctx, principal.OrgID, role)
+	if err != nil {
+		return nil, err
+	}
+
+	return ListOrganizationMembers200JSONResponse(resp), nil
 }

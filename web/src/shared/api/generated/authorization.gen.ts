@@ -205,6 +205,8 @@ export interface operations {
             query?: {
                 user_id?: string;
                 resource?: components["schemas"]["Resource"];
+                /** @description Only grants scoped exactly to this resource instance. */
+                scope?: components["schemas"]["ResourceScope"];
             };
             header?: never;
             path?: never;

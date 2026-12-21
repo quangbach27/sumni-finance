@@ -10,16 +10,20 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	portHttp "backend/internal/identity/ports/http"
+	"backend/internal/shared"
 )
 
 const (
 	membershipsPageSize = 100
 	// maxConcurrentOrgFetches bounds the parallel GET /organizations/{id} calls.
 	maxConcurrentOrgFetches = 5
+	// maxConcurrentUserFetches bounds the parallel GET /users/{id} calls made
+	// when a membership comes without its user.
+	maxConcurrentUserFetches = 5
 )
 
-// OrganizationsReadModel reads a user's organizations from WorkOS: the user's
-// active memberships, then each membership's organization.
+// OrganizationsReadModel reads organizations and their members from WorkOS
+// organization memberships.
 type OrganizationsReadModel struct {
 	client *workos.Client
 }
@@ -124,4 +128,116 @@ func toOrganization(org *workos.Organization) (portHttp.Organization, error) {
 		CreatedAt:  createdAt,
 		UpdatedAt:  updatedAt,
 	}, nil
+}
+
+// ListMembers pages through the active memberships of the organization and keeps
+// those with role (all of them when role is nil), in the order WorkOS lists them.
+func (rm *OrganizationsReadModel) ListMembers(
+	ctx context.Context,
+	orgID string,
+	role *shared.Role,
+) (portHttp.ListOrganizationMembersResponse, error) {
+	limit := membershipsPageSize
+	it := rm.client.OrganizationMembership().List(ctx, &workos.OrganizationMembershipListParams{
+		PaginationParams: workos.PaginationParams{Limit: &limit},
+		OrganizationID:   &orgID,
+		Statuses: []workos.UserManagementOrganizationMembershipStatuses{
+			workos.OrganizationMembershipCreatedDataStatusActive,
+		},
+	})
+
+	type match struct {
+		userID string
+		role   string
+		user   *workos.User
+	}
+
+	matches := []match{}
+	seen := map[string]struct{}{}
+	for it.Next() {
+		m := it.Current()
+		slug, ok := membershipRole(m, role)
+		if !ok {
+			continue
+		}
+		if _, dup := seen[m.UserID]; dup {
+			continue
+		}
+		seen[m.UserID] = struct{}{}
+		matches = append(matches, match{userID: m.UserID, role: slug, user: m.User})
+	}
+	if err := it.Err(); err != nil {
+		return portHttp.ListOrganizationMembersResponse{}, fmt.Errorf("workos list organization memberships: %w", err)
+	}
+
+	items := make([]portHttp.OrganizationMember, len(matches))
+
+	// The membership usually embeds its user; fetch the ones that do not.
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(maxConcurrentUserFetches)
+	for i, m := range matches {
+		if m.user != nil {
+			items[i] = toOrganizationMember(m.user, m.role)
+			continue
+		}
+
+		g.Go(func() error {
+			user, err := rm.client.UserManagement().Get(gctx, m.userID)
+			if err != nil {
+				return fmt.Errorf("workos get user %s: %w", m.userID, err)
+			}
+
+			items[i] = toOrganizationMember(user, m.role)
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return portHttp.ListOrganizationMembersResponse{}, err
+	}
+
+	return portHttp.ListOrganizationMembersResponse{Items: items}, nil
+}
+
+// membershipRole returns the role slug to report for the membership and whether it
+// matches role. A nil role matches every membership and reports the primary role.
+func membershipRole(m *workos.UserOrganizationMembership, role *shared.Role) (string, bool) {
+	primary := ""
+	if m.Role != nil {
+		primary = m.Role.Slug
+	}
+
+	if role == nil {
+		return primary, true
+	}
+
+	want := role.String()
+	if primary == want {
+		return want, true
+	}
+	for _, r := range m.Roles {
+		if r != nil && r.Slug == want {
+			return want, true
+		}
+	}
+
+	return "", false
+}
+
+func toOrganizationMember(user *workos.User, role string) portHttp.OrganizationMember {
+	return portHttp.OrganizationMember{
+		UserId:            user.ID,
+		Email:             user.Email,
+		FirstName:         nonEmpty(user.FirstName),
+		LastName:          nonEmpty(user.LastName),
+		ProfilePictureUrl: nonEmpty(user.ProfilePictureURL),
+		Role:              role,
+	}
+}
+
+func nonEmpty(s *string) *string {
+	if s == nil || *s == "" {
+		return nil
+	}
+
+	return s
 }

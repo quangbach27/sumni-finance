@@ -137,6 +137,10 @@ func (h *Handlers) ListAccessGrants(ctx context.Context, request ListAccessGrant
 		query.Resource = resource.String()
 	}
 
+	if scope := request.Params.Scope; scope != nil && !scope.IsZero() {
+		query.Scope = scope.String()
+	}
+
 	views, err := h.grants.ListGrants(ctx, query)
 	if err != nil {
 		return nil, err

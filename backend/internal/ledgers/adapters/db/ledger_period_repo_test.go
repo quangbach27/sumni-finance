@@ -596,6 +596,8 @@ func TestLedgerPeriodRepo_ReconcileLedgerPeriod(t *testing.T) {
 	})
 }
 
+func allowVoid(context.Context, domain.FundSourceUUID) error { return nil }
+
 func TestLedgerPeriodRepo_VoidJournalEntry(t *testing.T) {
 	ctx := context.Background()
 	repo, err := ledgerdb.NewLedgerPeriodRepository(pgxDb)
@@ -619,7 +621,7 @@ func TestLedgerPeriodRepo_VoidJournalEntry(t *testing.T) {
 	t.Run("stores the reversal, marks the entry voided and restores the balance", func(t *testing.T) {
 		fs, _, id := postOutflow(t)
 
-		require.NoError(t, repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test"))
+		require.NoError(t, repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test", allowVoid))
 
 		assert.True(t, fsBalance(t, ctx, fs).Equal(decimal.NewFromInt(1000)))
 
@@ -637,9 +639,9 @@ func TestLedgerPeriodRepo_VoidJournalEntry(t *testing.T) {
 
 	t.Run("voiding twice fails and changes nothing", func(t *testing.T) {
 		fs, _, id := postOutflow(t)
-		require.NoError(t, repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test"))
+		require.NoError(t, repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test", allowVoid))
 
-		err := repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test")
+		err := repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test", allowVoid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "ledger-entry-already-voided")
 		assert.True(t, fsBalance(t, ctx, fs).Equal(decimal.NewFromInt(1000)))
@@ -648,7 +650,7 @@ func TestLedgerPeriodRepo_VoidJournalEntry(t *testing.T) {
 	t.Run("unknown entry is not found", func(t *testing.T) {
 		postOutflow(t)
 
-		err := repo.VoidJournalEntry(ctx, testOrgID, domain.LedgerEntryUUID{UUID: common.NewUUIDv7()}, "wrong amount", "user_test")
+		err := repo.VoidJournalEntry(ctx, testOrgID, domain.LedgerEntryUUID{UUID: common.NewUUIDv7()}, "wrong amount", "user_test", allowVoid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "ledger-entry-not-found")
 	})
@@ -657,9 +659,30 @@ func TestLedgerPeriodRepo_VoidJournalEntry(t *testing.T) {
 		fs, period, id := postOutflow(t)
 		require.NoError(t, repo.CloseLedgerPeriod(ctx, testOrgID, period.UUID()))
 
-		err := repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test")
+		err := repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test", allowVoid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "period-not-open")
 		assert.True(t, fsBalance(t, ctx, fs).Equal(decimal.NewFromInt(700)))
+	})
+
+	t.Run("authorizeFn gets the entry's fund source and its error aborts the void", func(t *testing.T) {
+		fs, _, id := postOutflow(t)
+
+		denied := common.NewForbiddenError("permission-denied", "denied")
+		var got domain.FundSourceUUID
+		err := repo.VoidJournalEntry(ctx, testOrgID, id, "wrong amount", "user_test",
+			func(_ context.Context, fundSourceUUID domain.FundSourceUUID) error {
+				got = fundSourceUUID
+				return denied
+			})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "permission-denied")
+		assert.Equal(t, fs.UUID(), got)
+		assert.True(t, fsBalance(t, ctx, fs).Equal(decimal.NewFromInt(700)))
+
+		var status string
+		require.NoError(t, pgxDb.QueryRow(ctx,
+			"SELECT status FROM ledgers.ledger_entries WHERE uuid = $1", id).Scan(&status))
+		assert.NotEqual(t, "voided", status)
 	})
 }

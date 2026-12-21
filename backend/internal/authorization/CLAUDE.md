@@ -56,6 +56,8 @@ Authorize(ctx, AuthorizeRequest{Session, Resource, Action, Scope}) (AuthorizeRes
 - `Scope` is optional (`resource/id`, e.g. `fund_source/123`); nil means the request is not scoped.
 - Grant, update and revoke are not in the contract. They exist only in the HTTP API.
 - Keep the contract at one method unless another module truly needs more.
+- Callers so far: ledgers (every command and query) and identity (`GET /api/v1/organization-members` requires `access_grant`/`create`, so it is admin-only; admins use it to choose accountants to grant).
+- `GET /api/v1/access-grants` filters by `user_id`, `resource` and exact `scope`. An unscoped grant is not listed under a scope.
 
 ## Extending
 

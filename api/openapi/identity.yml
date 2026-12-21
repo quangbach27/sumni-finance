@@ -5,6 +5,7 @@ info:
 
 tags:
   - name: organizations
+  - name: organization-members
 
 paths:
   /api/v1/organizations:
@@ -27,8 +28,75 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /api/v1/organization-members:
+    get:
+      tags: [organization-members]
+      operationId: listOrganizationMembers
+      summary: List active members of the caller's organization
+      description: >
+        Active members of the organization taken from the session, optionally only those
+        with one role. Admin only (it is used to choose whom to grant access to).
+      parameters:
+        - name: role
+          in: query
+          required: false
+          explode: false
+          schema:
+            $ref: "#/components/schemas/Role"
+      responses:
+        "200":
+          description: Members of the caller's organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrganizationMembersResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
 components:
   schemas:
+    Role:
+      type: string
+      enum: [office_admin, office_accountant, office_viewer]
+      x-go-type: shared.Role
+      x-go-type-import:
+        path: backend/internal/shared
+
+    OrganizationMember:
+      type: object
+      required: [user_id, email, role]
+      properties:
+        user_id:
+          type: string
+          description: Identity provider user id.
+        email:
+          type: string
+        first_name:
+          type: string
+          nullable: true
+        last_name:
+          type: string
+          nullable: true
+        profile_picture_url:
+          type: string
+          nullable: true
+        role:
+          type: string
+          description: Role slug of the membership.
+
+    ListOrganizationMembersResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationMember"
+
     Organization:
       type: object
       required: [id, name, created_at, updated_at]
@@ -84,6 +152,13 @@ components:
             $ref: "#/components/schemas/ErrorDetail"
 
   responses:
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
     Unauthorized:
       description: Authentication required
       content:
