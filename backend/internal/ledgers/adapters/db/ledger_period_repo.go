@@ -460,9 +460,14 @@ func (r *LedgerPeriodRepo) VoidJournalEntry(
 	orgID string,
 	ledgerEntryUUID domain.LedgerEntryUUID,
 	reason, voidedBy string,
+	authorizeFn func(ctx context.Context, fundSourceUUID domain.FundSourceUUID) error,
 ) error {
 	if ledgerEntryUUID.IsZero() {
 		return common.NewInvalidInputError("ledger-entry-required", "ledger entry is required")
+	}
+
+	if authorizeFn == nil {
+		return errors.New("authorizeFn can't be nil")
 	}
 
 	err := commonDb.UpdateInSerializableTx(ctx, r.db, func(ctx context.Context, tx pgx.Tx) error {
@@ -470,6 +475,10 @@ func (r *LedgerPeriodRepo) VoidJournalEntry(
 
 		entry, err := getLedgerEntryByUUID(ctx, q, orgID, ledgerEntryUUID)
 		if err != nil {
+			return err
+		}
+
+		if err := authorizeFn(ctx, entry.FundSourceUUID()); err != nil {
 			return err
 		}
 

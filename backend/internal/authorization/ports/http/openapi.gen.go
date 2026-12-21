@@ -140,6 +140,9 @@ type Unauthorized = ErrorResponse
 type ListAccessGrantsParams struct {
 	UserId   *string   `form:"user_id,omitempty" json:"user_id,omitempty"`
 	Resource *Resource `form:"resource,omitempty" json:"resource,omitempty"`
+
+	// Scope Only grants scoped exactly to this resource instance.
+	Scope *ResourceScope `form:"scope,omitempty" json:"scope,omitempty"`
 }
 
 // GrantAccessJSONRequestBody defines body for GrantAccess for application/json ContentType.
@@ -190,6 +193,13 @@ func (w *ServerInterfaceWrapper) ListAccessGrants(ctx *echo.Context) error {
 	err = runtime.BindQueryParameterWithOptions("form", false, false, "resource", ctx.QueryParams(), &params.Resource, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter resource: %s", err))
+	}
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "scope", ctx.QueryParams(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter scope: %s", err))
 	}
 
 	// Invoke the callback with all the unmarshaled arguments

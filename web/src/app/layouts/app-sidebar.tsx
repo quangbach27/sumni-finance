@@ -1,5 +1,9 @@
+import { lazy, Suspense } from 'react';
+
 import { Link } from '@tanstack/react-router';
 import { BookOpenIcon, ShieldCheck, WalletIcon } from 'lucide-react';
+
+import { useAuth } from '@/entities/identities';
 
 import {
   Sidebar,
@@ -15,9 +19,21 @@ import {
   useSidebar,
 } from '@/shared/ui/shadcn/sidebar';
 
-import { NavUser } from './nav-user';
+import { NavSkeleton } from './nav-trigger';
 
-const NAV_GROUPS = [
+const NavOrganization = lazy(() =>
+  import('./nav-organization').then((m) => ({ default: m.NavOrganization })),
+);
+const NavUser = lazy(() => import('./nav-user').then((m) => ({ default: m.NavUser })));
+
+type NavGroup = {
+  label: string;
+  /** Shown only to organization admins. */
+  adminOnly?: boolean;
+  items: { title: string; to: string; icon: typeof WalletIcon }[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Tài chính',
     items: [
@@ -35,10 +51,11 @@ const NAV_GROUPS = [
   },
   {
     label: 'Quản trị',
+    adminOnly: true,
     items: [
       {
         title: 'Vai trò và quyền',
-        to: 'settings/roles',
+        to: '/settings/roles',
         icon: ShieldCheck,
       },
     ],
@@ -47,12 +64,18 @@ const NAV_GROUPS = [
 
 export function AppSidebar() {
   const { setOpenMobile } = useSidebar();
+  const { role } = useAuth();
+  const groups = NAV_GROUPS.filter((group) => !group.adminOnly || role === 'office_admin');
 
   return (
     <Sidebar>
-      <SidebarHeader>Header</SidebarHeader>
+      <SidebarHeader>
+        <Suspense fallback={<NavSkeleton />}>
+          <NavOrganization />
+        </Suspense>
+      </SidebarHeader>
       <SidebarContent>
-        {NAV_GROUPS.map((group) => (
+        {groups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -81,7 +104,9 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser />
+        <Suspense fallback={<NavSkeleton />}>
+          <NavUser />
+        </Suspense>
       </SidebarFooter>
     </Sidebar>
   );

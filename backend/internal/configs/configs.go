@@ -32,6 +32,9 @@ type AuthConfig struct {
 	// Issuer is the expected iss claim. Empty means the provider's default issuer for ClientID;
 	// set it only when a custom auth domain is used.
 	Issuer string
+	// SecretKey is the identity provider API key, used for server-side API calls
+	// (e.g. listing a user's organizations). Backend only.
+	SecretKey string
 }
 
 func (db *DBConfig) Dsn() string {
@@ -69,8 +72,9 @@ func NewConfig() *Config {
 			SSLMode:  getEnv("DB_SSLMODE", "disable"),
 		},
 		Auth: &AuthConfig{
-			ClientID: getEnv("AUTH_CLIENT_ID", ""),
-			Issuer:   getEnv("AUTH_ISSUER", ""),
+			ClientID:  getEnv("AUTH_CLIENT_ID", ""),
+			Issuer:    getEnv("AUTH_ISSUER", ""),
+			SecretKey: getEnv("AUTH_SECRET_KEY", ""),
 		},
 	}
 }

@@ -22,11 +22,11 @@ deploy/                 # scripts used by the root Makefile
 ## First-time setup
 
 1. **Provision** (with an admin AWS profile): `make tf-bootstrap` (once, creates the state bucket), then `make tf-init && make tf-apply`. The account needs a default VPC in the region (`aws ec2 create-default-vpc` if it was deleted).
-2. **Clerk secret** (one JSON secret; the value never goes in Terraform state):
+2. **App secret** (one JSON secret holding the WorkOS API key; the value never goes in Terraform state):
    ```sh
    T="terraform -chdir=terraform/environments/dev"
    aws secretsmanager put-secret-value --secret-id "$($T output -raw backend_secret_arn)" \
-     --secret-string '{"CLERK_SECRET_KEY":"sk_...","CLERK_WEBHOOK_SIGNING_SECRET":"whsec_..."}'
+     --secret-string '{"AUTH_SECRET_KEY":"sk_..."}'
    ```
 3. **Access keys** (not managed by Terraform). Create one key per user and send it straight to the GitHub `dev` environment, so the secret is never printed or stored on disk:
    ```sh
@@ -97,7 +97,7 @@ The `t4g.micro` is free-tier within the 12-month allowance (about $6/month after
 
 ## Secret rotation
 
-The backend reads the DB secret (RDS-managed) and the app secret (`<name>/backend`) from Secrets Manager **at startup** (`configs.LoadSecrets`, env `AWS_SECRET_DB_ARN` / `AWS_SECRET_APP_ARN`) with the runtime IAM user's key. After a rotation, or after changing the Clerk values with `put-secret-value`, redeploy or restart the container to pick up the new values (re-run Deploy Backend with the same tag, or `make lightsail-deploy TAG=<sha>` locally).
+The backend reads the DB secret (RDS-managed) and the app secret (`<name>/backend`) from Secrets Manager **at startup** (`configs.LoadSecrets`, env `AWS_SECRET_DB_ARN` / `AWS_SECRET_APP_ARN`) with the runtime IAM user's key. After a rotation, or after changing the app secret with `put-secret-value`, redeploy or restart the container to pick up the new values (re-run Deploy Backend with the same tag, or `make lightsail-deploy TAG=<sha>` locally).
 The DB secret is RDS-managed, so you can turn on automatic rotation for it in the RDS console or with `aws rds modify-db-instance --manage-master-user-password --rotate-master-user-password`.
 
 ## Going to prod later

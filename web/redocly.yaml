@@ -8,3 +8,7 @@ apis:
     root: ../api/openapi/ledgers.yml
     x-openapi-ts:
       output: ./src/shared/api/generated/ledgers.gen.ts
+  identity:
+    root: ../api/openapi/identity.yml
+    x-openapi-ts:
+      output: ./src/shared/api/generated/identity.gen.ts

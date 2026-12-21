@@ -1,0 +1,343 @@
+openapi: 3.0.3
+info:
+  title: Identity API
+  version: 1.0.0
+
+tags:
+  - name: organizations
+  - name: organization-members
+  - name: invitations
+
+paths:
+  /api/v1/organizations:
+    get:
+      tags: [organizations]
+      operationId: listOrganizations
+      summary: List organizations the caller belongs to
+      description: >
+        The organizations in which the caller has an active membership. The caller is
+        taken from the session.
+      responses:
+        "200":
+          description: Organizations of the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrganizationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/organization-members:
+    get:
+      tags: [organization-members]
+      operationId: listOrganizationMembers
+      summary: List active members of the caller's organization
+      description: >
+        Active members of the organization taken from the session, optionally only those
+        with one role. Admin only (it is used to choose whom to grant access to).
+      parameters:
+        - name: role
+          in: query
+          required: false
+          explode: false
+          schema:
+            $ref: "#/components/schemas/Role"
+      responses:
+        "200":
+          description: Members of the caller's organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListOrganizationMembersResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/invitations:
+    get:
+      tags: [invitations]
+      operationId: listInvitations
+      summary: List invitations of the caller's organization
+      description: >
+        Every invitation (pending, accepted, expired, revoked) sent to join the
+        organization taken from the session, newest first. Admin only.
+      responses:
+        "200":
+          description: Invitations of the caller's organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListInvitationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags: [invitations]
+      operationId: sendInvitation
+      summary: Invite someone to the caller's organization
+      description: >
+        Emails an invitation to join the organization taken from the session with the
+        given role. The caller is recorded as the inviter. Admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendInvitationRequest"
+      responses:
+        "201":
+          description: Invitation sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/invitations/{invitation_id}/resend:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      tags: [invitations]
+      operationId: resendInvitation
+      summary: Resend a pending invitation
+      description: Emails a pending invitation of the caller's organization again. Admin only.
+      responses:
+        "200":
+          description: Invitation resent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/invitations/{invitation_id}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/InvitationId"
+    post:
+      tags: [invitations]
+      operationId: revokeInvitation
+      summary: Revoke a pending invitation
+      description: Revokes a pending invitation of the caller's organization. Admin only.
+      responses:
+        "204":
+          description: Invitation revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  parameters:
+    InvitationId:
+      name: invitation_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    InvitationState:
+      type: string
+      enum: [pending, accepted, expired, revoked]
+
+    Invitation:
+      type: object
+      required: [id, email, state, role, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          description: Identity provider invitation id.
+        email:
+          type: string
+        state:
+          $ref: "#/components/schemas/InvitationState"
+        role:
+          $ref: "#/components/schemas/Role"
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+
+    ListInvitationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invitation"
+
+    SendInvitationRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+    Role:
+      type: string
+      enum: [office_admin, office_accountant, office_viewer]
+      x-go-type: shared.Role
+      x-go-type-import:
+        path: backend/internal/shared
+
+    OrganizationMember:
+      type: object
+      required: [user_id, email, role]
+      properties:
+        user_id:
+          type: string
+          description: Identity provider user id.
+        email:
+          type: string
+        first_name:
+          type: string
+          nullable: true
+        last_name:
+          type: string
+          nullable: true
+        profile_picture_url:
+          type: string
+          nullable: true
+        role:
+          type: string
+          description: Role slug of the membership.
+
+    ListOrganizationMembersResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationMember"
+
+    Organization:
+      type: object
+      required: [id, name, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          description: Identity provider organization id.
+        name:
+          type: string
+        external_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ListOrganizationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Organization"
+
+    ErrorDetail:
+      type: object
+      required: [error_slug, message]
+      properties:
+        entity_id:
+          type: string
+        entity_type:
+          type: string
+        error_slug:
+          type: string
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [slug, message]
+      properties:
+        slug:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Conflict:
+      description: Conflict with the current state
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    InternalServerError:
+      description: Server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
