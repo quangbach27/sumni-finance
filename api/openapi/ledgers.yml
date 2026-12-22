@@ -298,7 +298,8 @@ paths:
       description: >-
         A ledger period of any status, with its fund source statements
         (including each fund source's current balance) and the total inflow and
-        outflow of its posted entries.
+        outflow of its live entries (voided entries and their reversals are
+        excluded).
       parameters:
         - name: ledger_period_uuid
           in: path
@@ -1357,14 +1358,14 @@ components:
             entry_count:
               type: integer
               format: int64
-              description: Number of posted ledger entries in the period.
+              description: Number of live ledger entries in the period (voided entries and their reversals are excluded).
             statements:
               type: array
               items:
                 $ref: "#/components/schemas/LedgerStatementDetail"
             category_summaries:
               type: array
-              description: Posted entries of the period per top-level category. Sub-category entries count toward their parent.
+              description: Live entries of the period per top-level category (voided entries and their reversals are excluded). Sub-category entries count toward their parent.
               items:
                 $ref: "#/components/schemas/CategorySummary"
 

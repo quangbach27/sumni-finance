@@ -132,7 +132,7 @@ export interface paths {
         };
         /**
          * Get a ledger period
-         * @description A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+         * @description A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
          */
         get: operations["getLedgerPeriod"];
         put?: never;
@@ -647,11 +647,11 @@ export interface components {
             total_outflow: components["schemas"]["Decimal"];
             /**
              * Format: int64
-             * @description Number of posted ledger entries in the period.
+             * @description Number of live ledger entries in the period (voided entries and their reversals are excluded).
              */
             entry_count: number;
             statements: components["schemas"]["LedgerStatementDetail"][];
-            /** @description Posted entries of the period per top-level category. Sub-category entries count toward their parent. */
+            /** @description Live entries of the period per top-level category (voided entries and their reversals are excluded). Sub-category entries count toward their parent. */
             category_summaries: components["schemas"]["CategorySummary"][];
         };
         CategorySummary: {

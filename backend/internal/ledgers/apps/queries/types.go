@@ -59,18 +59,19 @@ type LedgerStatementDetail struct {
 	FundSource FundSource
 }
 
-// LedgerPeriodDetail is a ledger period with its statements and entry totals.
+// LedgerPeriodDetail is a ledger period with its statements and the totals of its live entries
+// (voided entries and their reversals are excluded).
 type LedgerPeriodDetail struct {
 	LedgerPeriod
 	TotalInflow  decimal.Decimal
 	TotalOutflow decimal.Decimal
 	EntryCount   int64
 	Statements   []LedgerStatementDetail
-	// CategorySummaries groups posted entries by top-level category.
+	// CategorySummaries groups live entries by top-level category.
 	CategorySummaries []CategorySummary
 }
 
-// CategorySummary totals the posted entries of one top-level category in a period.
+// CategorySummary totals the live entries (no voided entries or reversals) of one top-level category in a period.
 // CategoryUUID is nil for entries without a known category.
 type CategorySummary struct {
 	CategoryUUID *string
