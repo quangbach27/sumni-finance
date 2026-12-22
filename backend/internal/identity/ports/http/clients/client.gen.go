@@ -43,6 +43,11 @@ func (e InvitationState) Valid() bool {
 	}
 }
 
+// ChangeMemberRoleRequest defines model for ChangeMemberRoleRequest.
+type ChangeMemberRoleRequest struct {
+	Role Role `json:"role"`
+}
+
 // ErrorDetail defines model for ErrorDetail.
 type ErrorDetail struct {
 	EntityId   *string `json:"entity_id,omitempty"`
@@ -122,6 +127,12 @@ type SendInvitationRequest struct {
 	Role  Role   `json:"role"`
 }
 
+// SendInvitationResponse defines model for SendInvitationResponse.
+type SendInvitationResponse struct {
+	// Id Identity provider invitation id.
+	Id string `json:"id"`
+}
+
 // InvitationId defines model for InvitationId.
 type InvitationId = string
 
@@ -150,6 +161,9 @@ type ListOrganizationMembersParams struct {
 
 // SendInvitationJSONRequestBody defines body for SendInvitation for application/json ContentType.
 type SendInvitationJSONRequestBody = SendInvitationRequest
+
+// ChangeOrganizationMemberRoleJSONRequestBody defines body for ChangeOrganizationMemberRole for application/json ContentType.
+type ChangeOrganizationMemberRoleJSONRequestBody = ChangeMemberRoleRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -278,6 +292,24 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/organization-members/{user_id} (the `GetOrganizationMember` operationId).
 	GetOrganizationMember(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ChangeOrganizationMemberRoleWithBody Change the role of a member of the caller's organization
+	//
+	// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+	ChangeOrganizationMemberRoleWithBody(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeOrganizationMemberRole Change the role of a member of the caller's organization
+	//
+	// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+	ChangeOrganizationMemberRole(ctx context.Context, userId string, body ChangeOrganizationMemberRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrganizations List organizations the caller belongs to
 	//
 	// The organizations in which the caller has an active membership. The caller is taken from the session.
@@ -399,6 +431,44 @@ func (c *Client) ListOrganizationMembers(ctx context.Context, params *ListOrgani
 // Corresponds with GET /api/v1/organization-members/{user_id} (the `GetOrganizationMember` operationId).
 func (c *Client) GetOrganizationMember(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOrganizationMemberRequest(c.Server, userId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeOrganizationMemberRoleWithBody Change the role of a member of the caller's organization
+//
+// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+func (c *Client) ChangeOrganizationMemberRoleWithBody(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeOrganizationMemberRoleRequestWithBody(c.Server, userId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeOrganizationMemberRole Change the role of a member of the caller's organization
+//
+// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+func (c *Client) ChangeOrganizationMemberRole(ctx context.Context, userId string, body ChangeOrganizationMemberRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeOrganizationMemberRoleRequest(c.Server, userId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -649,6 +719,53 @@ func NewGetOrganizationMemberRequest(server string, userId string) (*http.Reques
 	return req, nil
 }
 
+// NewChangeOrganizationMemberRoleRequest calls the generic ChangeOrganizationMemberRole builder with application/json body
+func NewChangeOrganizationMemberRoleRequest(server string, userId string, body ChangeOrganizationMemberRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeOrganizationMemberRoleRequestWithBody(server, userId, "application/json", bodyReader)
+}
+
+// NewChangeOrganizationMemberRoleRequestWithBody constructs an http.Request for the ChangeOrganizationMemberRole method, with any body, and a specified content type
+func NewChangeOrganizationMemberRoleRequestWithBody(server string, userId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user_id", userId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/organization-members/%s/role", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListOrganizationsRequest constructs an http.Request for the ListOrganizations method
 func NewListOrganizationsRequest(server string) (*http.Request, error) {
 	var err error
@@ -783,6 +900,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/organization-members/{user_id} (the `GetOrganizationMember` operationId).
 	GetOrganizationMemberWithResponse(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*GetOrganizationMemberClientResponse, error)
 
+	// ChangeOrganizationMemberRoleWithBodyWithResponse Change the role of a member of the caller's organization
+	//
+	// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+	ChangeOrganizationMemberRoleWithBodyWithResponse(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeOrganizationMemberRoleClientResponse, error)
+
+	// ChangeOrganizationMemberRoleWithResponse Change the role of a member of the caller's organization
+	//
+	// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+	ChangeOrganizationMemberRoleWithResponse(ctx context.Context, userId string, body ChangeOrganizationMemberRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeOrganizationMemberRoleClientResponse, error)
+
 	// ListOrganizationsWithResponse List organizations the caller belongs to
 	//
 	// The organizations in which the caller has an active membership. The caller is taken from the session.
@@ -859,7 +994,7 @@ type SendInvitationClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *Invitation
+	JSON201 *SendInvitationResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -871,7 +1006,7 @@ type SendInvitationClientResponse struct {
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r SendInvitationClientResponse) GetJSON201() *Invitation {
+func (r SendInvitationClientResponse) GetJSON201() *SendInvitationResponse {
 	return r.JSON201
 }
 
@@ -927,8 +1062,6 @@ func (r SendInvitationClientResponse) ContentType() string {
 type ResendInvitationClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *Invitation
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -939,11 +1072,6 @@ type ResendInvitationClientResponse struct {
 	JSON409 *Conflict
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ResendInvitationClientResponse) GetJSON200() *Invitation {
-	return r.JSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -1200,6 +1328,82 @@ func (r GetOrganizationMemberClientResponse) ContentType() string {
 	return ""
 }
 
+type ChangeOrganizationMemberRoleClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeOrganizationMemberRoleClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ChangeOrganizationMemberRoleClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ChangeOrganizationMemberRoleClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeOrganizationMemberRoleClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ChangeOrganizationMemberRoleClientResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ChangeOrganizationMemberRoleClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeOrganizationMemberRoleClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeOrganizationMemberRoleClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeOrganizationMemberRoleClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeOrganizationMemberRoleClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrganizationsClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -1360,6 +1564,36 @@ func (c *ClientWithResponses) GetOrganizationMemberWithResponse(ctx context.Cont
 	return ParseGetOrganizationMemberClientResponse(rsp)
 }
 
+// ChangeOrganizationMemberRoleWithBodyWithResponse Change the role of a member of the caller's organization
+//
+// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+func (c *ClientWithResponses) ChangeOrganizationMemberRoleWithBodyWithResponse(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeOrganizationMemberRoleClientResponse, error) {
+	rsp, err := c.ChangeOrganizationMemberRoleWithBody(ctx, userId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeOrganizationMemberRoleClientResponse(rsp)
+}
+
+// ChangeOrganizationMemberRoleWithResponse Change the role of a member of the caller's organization
+//
+// Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/organization-members/{user_id}/role (the `ChangeOrganizationMemberRole` operationId).
+func (c *ClientWithResponses) ChangeOrganizationMemberRoleWithResponse(ctx context.Context, userId string, body ChangeOrganizationMemberRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeOrganizationMemberRoleClientResponse, error) {
+	rsp, err := c.ChangeOrganizationMemberRole(ctx, userId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeOrganizationMemberRoleClientResponse(rsp)
+}
+
 // ListOrganizationsWithResponse List organizations the caller belongs to
 //
 // The organizations in which the caller has an active membership. The caller is taken from the session.
@@ -1437,7 +1671,7 @@ func ParseSendInvitationClientResponse(rsp *http.Response) (*SendInvitationClien
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Invitation
+		var dest SendInvitationResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -1490,12 +1724,8 @@ func ParseResendInvitationClientResponse(rsp *http.Response) (*ResendInvitationC
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Invitation
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized
@@ -1682,6 +1912,70 @@ func ParseGetOrganizationMemberClientResponse(rsp *http.Response) (*GetOrganizat
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeOrganizationMemberRoleClientResponse parses an HTTP response from a ChangeOrganizationMemberRoleWithResponse call
+func ParseChangeOrganizationMemberRoleClientResponse(rsp *http.Response) (*ChangeOrganizationMemberRoleClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeOrganizationMemberRoleClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError

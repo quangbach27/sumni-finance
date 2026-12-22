@@ -43,15 +43,17 @@ func TestInvitations(t *testing.T) {
 	t.Run("admin sends then lists an invitation", func(t *testing.T) {
 		sent := sendInvitation(t, clients, admin, "  New.Member@Example.com ", shared.RoleOfficeAccountant)
 		require.Equal(t, http.StatusCreated, sent.StatusCode(), "body: %s", string(sent.Body))
-		assert.Equal(t, "new.member@example.com", sent.JSON201.Email)
-		assert.Equal(t, identityClients.Pending, sent.JSON201.State)
-		assert.Equal(t, shared.RoleOfficeAccountant, sent.JSON201.Role)
+		assert.NotEmpty(t, sent.JSON201.Id)
 
 		list, err := clients.Identity.ListInvitationsWithResponse(ctx, utils.AuthEditorFn(admin))
 		require.NoError(t, err)
 		require.Equal(t, http.StatusOK, list.StatusCode(), "body: %s", string(list.Body))
 		require.Len(t, list.JSON200.Items, 1)
-		assert.Equal(t, sent.JSON201.Id, list.JSON200.Items[0].Id)
+		got := list.JSON200.Items[0]
+		assert.Equal(t, sent.JSON201.Id, got.Id)
+		assert.Equal(t, "new.member@example.com", got.Email)
+		assert.Equal(t, identityClients.Pending, got.State)
+		assert.Equal(t, shared.RoleOfficeAccountant, got.Role)
 	})
 
 	t.Run("an invalid email is rejected", func(t *testing.T) {
@@ -65,7 +67,7 @@ func TestInvitations(t *testing.T) {
 
 		resent, err := clients.Identity.ResendInvitationWithResponse(ctx, sent.JSON201.Id, utils.AuthEditorFn(admin))
 		require.NoError(t, err)
-		assert.Equal(t, http.StatusOK, resent.StatusCode(), "body: %s", string(resent.Body))
+		assert.Equal(t, http.StatusNoContent, resent.StatusCode(), "body: %s", string(resent.Body))
 
 		revoked, err := clients.Identity.RevokeInvitationWithResponse(ctx, sent.JSON201.Id, utils.AuthEditorFn(admin))
 		require.NoError(t, err)

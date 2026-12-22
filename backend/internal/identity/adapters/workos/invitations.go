@@ -69,7 +69,7 @@ func (p *InvitationProvider) GetInvitation(ctx context.Context, id string) (apps
 	return toInvitation(inv)
 }
 
-func (p *InvitationProvider) SendInvitation(ctx context.Context, params apps.SendInvitationParams) (apps.Invitation, error) {
+func (p *InvitationProvider) SendInvitation(ctx context.Context, params apps.SendInvitationParams) (string, error) {
 	role := params.Role.String()
 	inv, err := p.client.UserManagement().SendInvitation(ctx, &workos.UserManagementSendInvitationParams{
 		Email:          params.Email,
@@ -79,22 +79,21 @@ func (p *InvitationProvider) SendInvitation(ctx context.Context, params apps.Sen
 	})
 	if err != nil {
 		if rejected, ok := rejectedInvitationError(err); ok {
-			return apps.Invitation{}, rejected
+			return "", rejected
 		}
 
-		return apps.Invitation{}, fmt.Errorf("workos send invitation: %w", err)
+		return "", fmt.Errorf("workos send invitation: %w", err)
 	}
 
-	return toInvitation(inv)
+	return inv.ID, nil
 }
 
-func (p *InvitationProvider) ResendInvitation(ctx context.Context, id string) (apps.Invitation, error) {
-	inv, err := p.client.UserManagement().ResendInvitation(ctx, id, nil)
-	if err != nil {
-		return apps.Invitation{}, fmt.Errorf("workos resend invitation %s: %w", id, err)
+func (p *InvitationProvider) ResendInvitation(ctx context.Context, id string) error {
+	if _, err := p.client.UserManagement().ResendInvitation(ctx, id, nil); err != nil {
+		return fmt.Errorf("workos resend invitation %s: %w", id, err)
 	}
 
-	return toInvitation(inv)
+	return nil
 }
 
 func (p *InvitationProvider) RevokeInvitation(ctx context.Context, id string) error {

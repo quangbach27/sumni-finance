@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organization-members/{user_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the role of a member of the caller's organization
+         * @description Switches a member between `office_accountant` and `office_viewer`. Admin only. An organization has one admin: `office_admin` cannot be assigned (400 `role-not-assignable`) and the admin's role cannot be changed (409 `member-is-admin`). Demoting to `office_viewer` revokes every access grant of the member first, so they lose write access at once. A user who is not an active member is 404 `member-not-found`.
+         */
+        put: operations["changeOrganizationMemberRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invitations": {
         parameters: {
             query?: never;
@@ -154,6 +174,13 @@ export interface components {
         };
         SendInvitationRequest: {
             email: string;
+            role: components["schemas"]["Role"];
+        };
+        SendInvitationResponse: {
+            /** @description Identity provider invitation id. */
+            id: string;
+        };
+        ChangeMemberRoleRequest: {
             role: components["schemas"]["Role"];
         };
         /** @enum {string} */
@@ -334,6 +361,36 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
+    changeOrganizationMemberRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeMemberRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Role changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
     listInvitations: {
         parameters: {
             query?: never;
@@ -376,7 +433,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Invitation"];
+                    "application/json": components["schemas"]["SendInvitationResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -397,13 +454,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Invitation resent */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["Invitation"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

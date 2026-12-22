@@ -8,6 +8,7 @@ import (
 	"github.com/quangbach27/golang-common/http/auth"
 
 	"backend/internal/authorization/apps"
+	"backend/internal/authorization/apps/commands"
 	"backend/internal/authorization/apps/models"
 	"backend/internal/authorization/ports/module/client"
 	"backend/internal/shared"
@@ -45,17 +46,25 @@ func PrincipalFromContext(ctx context.Context) (models.Principal, error) {
 }
 
 type Authorization struct {
-	catalog *apps.PolicyCatalog
+	catalog  *apps.PolicyCatalog
+	commands *commands.Handlers
 }
 
 var _ client.Authorization = (*Authorization)(nil)
 
-func NewAuthorization(catalog *apps.PolicyCatalog) (*Authorization, error) {
+func NewAuthorization(catalog *apps.PolicyCatalog, commandHandlers *commands.Handlers) (*Authorization, error) {
+	var errs []error
 	if catalog == nil {
-		return nil, errors.New("policy catalog can't be nil")
+		errs = append(errs, errors.New("policy catalog can't be nil"))
+	}
+	if commandHandlers == nil {
+		errs = append(errs, errors.New("command handlers can't be nil"))
+	}
+	if len(errs) != 0 {
+		return nil, errors.Join(errs...)
 	}
 
-	return &Authorization{catalog: catalog}, nil
+	return &Authorization{catalog: catalog, commands: commandHandlers}, nil
 }
 
 func (a *Authorization) Authorize(ctx context.Context, req client.AuthorizeRequest) (client.AuthorizeResponse, error) {
@@ -69,4 +78,13 @@ func (a *Authorization) Authorize(ctx context.Context, req client.AuthorizeReque
 	}
 
 	return client.AuthorizeResponse{UserID: p.UserID, OrgID: p.OrgID}, nil
+}
+
+func (a *Authorization) RevokeUserAccessGrants(ctx context.Context, req client.RevokeUserAccessGrantsRequest) error {
+	p, err := PrincipalFromSession(req.Session)
+	if err != nil {
+		return err
+	}
+
+	return a.commands.RevokeUserAccess(ctx, commands.RevokeUserAccess{Actor: p, UserID: req.UserID})
 }

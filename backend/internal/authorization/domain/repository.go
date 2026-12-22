@@ -20,4 +20,8 @@ type AccessGrantRepository interface {
 	// DeleteAccessGrant removes the grant of the org.
 	// Returns a 404 `access-grant-not-found` error if missing.
 	DeleteAccessGrant(ctx context.Context, orgID string, uuid AccessGrantUUID) error
+
+	// DeleteUserAccessGrants removes every grant of the user in the org and returns
+	// how many were removed. A user with no grants is not an error.
+	DeleteUserAccessGrants(ctx context.Context, orgID, userID string) (int64, error)
 }

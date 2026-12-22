@@ -1,10 +1,19 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { cn } from 'cn';
 import { Info } from 'lucide-react';
+
+import { MemberRoleSelect } from '@/features/change-member-role';
 
 import { accessGrantQueries, fundSourceUuidFromScope } from '@/entities/access-grants';
 import { type FundSource, fundSourceQueries } from '@/entities/fund-sources';
-import { MemberAvatar, MemberRoleBadge, organizationQueries, useAuth } from '@/entities/identities';
+import {
+  isMemberRole,
+  MemberAvatar,
+  MemberRoleBadge,
+  organizationQueries,
+  useAuth,
+} from '@/entities/identities';
 
 import { Badge } from '@/shared/ui/shadcn/badge';
 import {
@@ -19,7 +28,8 @@ import {
 import { MemberFundSourcesCell } from './member-fund-sources-cell';
 
 export function MembersTable() {
-  const { user } = useAuth();
+  const { user, role: currentRole } = useAuth();
+  const canChangeRoles = currentRole === 'office_admin';
   const { data: members } = useSuspenseQuery(organizationQueries.memberList());
   const { data: grants } = useSuspenseQuery(accessGrantQueries.list({ resource: 'ledger_entry' }));
   const { data: fundSources } = useSuspenseQuery(fundSourceQueries.list());
@@ -47,46 +57,60 @@ export function MembersTable() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {members.map((member) => (
-            <TableRow key={member.userId} className="hover:bg-transparent">
-              <TableCell className="px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <MemberAvatar
-                    name={member.displayName}
-                    pictureUrl={member.profilePictureUrl}
-                    fallbackClassName="bg-primary text-primary-foreground"
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-semibold">{member.displayName}</span>
-                      {member.userId === user?.id && (
-                        <Badge variant="secondary" className="rounded-md">
-                          Bạn
-                        </Badge>
-                      )}
+          {members.map((member) => {
+            const isSelf = member.userId === user?.id;
+            return (
+              <TableRow
+                key={member.userId}
+                className={cn('hover:bg-transparent', isSelf && 'bg-muted/30 hover:bg-muted/30')}
+              >
+                <TableCell className="px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <MemberAvatar
+                      name={member.displayName}
+                      pictureUrl={member.profilePictureUrl}
+                      fallbackClassName="bg-primary text-primary-foreground"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{member.displayName}</span>
+                        {isSelf && (
+                          <Badge
+                            variant="outline"
+                            title="Tài khoản của bạn"
+                            className="border-primary/40 bg-primary/5 text-primary h-5 shrink-0 rounded-full px-2 font-medium"
+                          >
+                            Bạn
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-muted-foreground truncate">{member.email}</p>
                     </div>
-                    <p className="text-muted-foreground truncate">{member.email}</p>
                   </div>
-                </div>
-              </TableCell>
-              <TableCell className="px-5">
-                <MemberRoleBadge role={member.role} />
-              </TableCell>
-              <TableCell className="px-5">
-                <MemberFundSourcesCell
-                  userId={member.userId}
-                  role={member.role}
-                  fundSources={fundSourcesByUser.get(member.userId) ?? []}
-                />
-              </TableCell>
-              <TableCell className="px-5">
-                <span className="text-primary flex items-center gap-2 font-semibold">
-                  <span className="bg-primary size-2 rounded-full" aria-hidden />
-                  Đang hoạt động
-                </span>
-              </TableCell>
-            </TableRow>
-          ))}
+                </TableCell>
+                <TableCell className="px-5">
+                  {canChangeRoles && isMemberRole(member.role) && member.role !== 'office_admin' ? (
+                    <MemberRoleSelect member={member} role={member.role} />
+                  ) : (
+                    <MemberRoleBadge role={member.role} />
+                  )}
+                </TableCell>
+                <TableCell className="px-5">
+                  <MemberFundSourcesCell
+                    userId={member.userId}
+                    role={member.role}
+                    fundSources={fundSourcesByUser.get(member.userId) ?? []}
+                  />
+                </TableCell>
+                <TableCell className="px-5">
+                  <span className="text-primary flex items-center gap-2 font-semibold">
+                    <span className="bg-primary size-2 rounded-full" aria-hidden />
+                    Đang hoạt động
+                  </span>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
       <p className="bg-muted/50 text-muted-foreground flex items-center gap-2 border-t px-5 py-3 text-sm">

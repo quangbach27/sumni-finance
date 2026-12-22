@@ -32,25 +32,25 @@ func (s *Services) ListInvitations(ctx context.Context, session *auth.Session) (
 	return s.invitations.ListInvitations(ctx, principal.OrgID)
 }
 
-// SendInvitation invites email to the caller's organization with role. The caller
-// is the inviter.
+// SendInvitation invites email to the caller's organization with role and
+// returns the invitation id. The caller is the inviter.
 func (s *Services) SendInvitation(
 	ctx context.Context,
 	session *auth.Session,
 	email string,
 	role shared.Role,
-) (Invitation, error) {
+) (string, error) {
 	principal, err := s.authorizeInvitations(ctx, session)
 	if err != nil {
-		return Invitation{}, err
+		return "", err
 	}
 
 	email, err = normalizeEmail(email)
 	if err != nil {
-		return Invitation{}, err
+		return "", err
 	}
 	if role.IsZero() {
-		return Invitation{}, common.NewInvalidInputError("role-required", "role is required")
+		return "", common.NewInvalidInputError("role-required", "role is required")
 	}
 
 	return s.invitations.SendInvitation(ctx, SendInvitationParams{
@@ -62,14 +62,14 @@ func (s *Services) SendInvitation(
 }
 
 // ResendInvitation emails a pending invitation of the caller's organization again.
-func (s *Services) ResendInvitation(ctx context.Context, session *auth.Session, id string) (Invitation, error) {
+func (s *Services) ResendInvitation(ctx context.Context, session *auth.Session, id string) error {
 	principal, err := s.authorizeInvitations(ctx, session)
 	if err != nil {
-		return Invitation{}, err
+		return err
 	}
 
 	if _, err := s.pendingInvitation(ctx, principal.OrgID, id); err != nil {
-		return Invitation{}, err
+		return err
 	}
 
 	return s.invitations.ResendInvitation(ctx, id)

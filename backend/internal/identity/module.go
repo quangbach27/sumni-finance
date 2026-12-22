@@ -14,17 +14,19 @@ import (
 type Module struct {
 	organizations portHttp.OrganizationsReadModel
 	invitations   apps.InvitationProvider
+	members       apps.MemberProvider
 	contracts     *contracts.Contracts
 }
 
 var _ modules.Module = (*Module)(nil)
 
-// NewModule builds the identity module. organizations and invitations are external
-// services (WorkOS in production, stubs in tests), so they are built by the caller.
+// NewModule builds the identity module. organizations, invitations and members are
+// external services (WorkOS in production, stubs in tests), so they are built by the caller.
 // moduleContracts must have the authorization contract registered before Init.
 func NewModule(
 	organizations portHttp.OrganizationsReadModel,
 	invitations apps.InvitationProvider,
+	members apps.MemberProvider,
 	moduleContracts *contracts.Contracts,
 ) *Module {
 	var errs []error
@@ -34,6 +36,9 @@ func NewModule(
 	if invitations == nil {
 		errs = append(errs, errors.New("invitation provider can't be nil"))
 	}
+	if members == nil {
+		errs = append(errs, errors.New("member provider can't be nil"))
+	}
 	if moduleContracts == nil {
 		errs = append(errs, errors.New("module contracts can't be nil"))
 	}
@@ -41,7 +46,7 @@ func NewModule(
 		log.Fatalf("failed to create identity module: %s", errors.Join(errs...))
 	}
 
-	return &Module{organizations: organizations, invitations: invitations, contracts: moduleContracts}
+	return &Module{organizations: organizations, invitations: invitations, members: members, contracts: moduleContracts}
 }
 
 func (m *Module) Name() modules.Name {
@@ -57,7 +62,7 @@ func (m *Module) Init(_ context.Context) error {
 }
 
 func (m *Module) RegisterHttp(_ context.Context, router modules.EchoRouter) error {
-	services, err := apps.NewServices(m.invitations, m.contracts)
+	services, err := apps.NewServices(m.invitations, m.members, m.contracts)
 	if err != nil {
 		return err
 	}

@@ -15,7 +15,7 @@ import (
 // InvitationProviderStub is an in-memory InvitationProvider for tests.
 //
 //   - NextCallError armed: the next call returns that error.
-//   - SendInvitation stores a pending invitation; ResendInvitation returns it unchanged;
+//   - SendInvitation stores a pending invitation; ResendInvitation leaves it unchanged;
 //     RevokeInvitation marks it revoked. Like WorkOS, it does no org or state checks (the app layer does).
 type InvitationProviderStub struct {
 	mu      sync.Mutex
@@ -90,12 +90,12 @@ func (s *InvitationProviderStub) GetInvitation(_ context.Context, id string) (ap
 	return inv, nil
 }
 
-func (s *InvitationProviderStub) SendInvitation(_ context.Context, params apps.SendInvitationParams) (apps.Invitation, error) {
+func (s *InvitationProviderStub) SendInvitation(_ context.Context, params apps.SendInvitationParams) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if err := s.takeErr(); err != nil {
-		return apps.Invitation{}, err
+		return "", err
 	}
 
 	s.seq++
@@ -112,23 +112,22 @@ func (s *InvitationProviderStub) SendInvitation(_ context.Context, params apps.S
 	s.byID[inv.ID] = inv
 	s.order = append(s.order, inv.ID)
 
-	return inv, nil
+	return inv.ID, nil
 }
 
-func (s *InvitationProviderStub) ResendInvitation(_ context.Context, id string) (apps.Invitation, error) {
+func (s *InvitationProviderStub) ResendInvitation(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if err := s.takeErr(); err != nil {
-		return apps.Invitation{}, err
+		return err
 	}
 
-	inv, ok := s.byID[id]
-	if !ok {
-		return apps.Invitation{}, common.NewNotFoundError("invitation-not-found", "invitation %s not found", id)
+	if _, ok := s.byID[id]; !ok {
+		return common.NewNotFoundError("invitation-not-found", "invitation %s not found", id)
 	}
 
-	return inv, nil
+	return nil
 }
 
 func (s *InvitationProviderStub) RevokeInvitation(_ context.Context, id string) error {

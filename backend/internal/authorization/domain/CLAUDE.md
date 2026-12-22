@@ -27,7 +27,7 @@ The catalog's only exported method (besides its constructor); `ports/module` and
 Grants are per user: user_1's grant on fund source 123 never applies to user_2 or to another org.
 
 ### Use cases (`apps/commands`, actor is `models.Principal`)
-- `GrantAccess` (needs `access_grant`/create), `UpdateAccessGrant` (update), `RevokeAccess` (delete). Role check failure is 403 `permission-denied`. Updates and revokes are limited to the actor's org; a grant of another org is 404 `access-grant-not-found`.
+- `GrantAccess` (needs `access_grant`/create), `UpdateAccessGrant` (update), `RevokeAccess` (delete), `RevokeUserAccess` (delete; removes every grant of one user in the actor's org, no error when there are none — used through the module contract when a member is demoted to viewer). Role check failure is 403 `permission-denied`. Updates and revokes are limited to the actor's org; a grant of another org is 404 `access-grant-not-found`.
 - Grant lookups and listing have no query handlers: `adapters/db/grant_rm.go` (`GrantReadModel`) queries Postgres directly. It implements `apps.GrantReadModel` for the catalog and serves the list endpoint through `models.GrantView`.
 
 ### HTTP (`api/openapi/authorization.yml`)

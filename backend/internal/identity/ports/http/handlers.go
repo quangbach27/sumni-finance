@@ -136,6 +136,25 @@ func (h *Handlers) GetOrganizationMember(
 	return GetOrganizationMember200JSONResponse(member), nil
 }
 
+// ChangeOrganizationMemberRole changes a member's role (admin only, checked by the
+// service).
+func (h *Handlers) ChangeOrganizationMemberRole(
+	ctx context.Context,
+	request ChangeOrganizationMemberRoleRequestObject,
+) (ChangeOrganizationMemberRoleResponseObject, error) {
+	session, _ := auth.SessionFromContext(ctx)
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	if err := h.services.ChangeMemberRole(ctx, session, request.UserId, request.Body.Role); err != nil {
+		return nil, err
+	}
+
+	return ChangeOrganizationMemberRole204Response{}, nil
+}
+
 func (h *Handlers) ListInvitations(ctx context.Context, _ ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {
 	session, _ := auth.SessionFromContext(ctx)
 
@@ -159,23 +178,22 @@ func (h *Handlers) SendInvitation(ctx context.Context, request SendInvitationReq
 		return nil, common.NewInvalidInputError("body-required", "request body is required")
 	}
 
-	inv, err := h.services.SendInvitation(ctx, session, request.Body.Email, request.Body.Role)
+	id, err := h.services.SendInvitation(ctx, session, request.Body.Email, request.Body.Role)
 	if err != nil {
 		return nil, err
 	}
 
-	return SendInvitation201JSONResponse(toInvitationResponse(inv)), nil
+	return SendInvitation201JSONResponse{Id: id}, nil
 }
 
 func (h *Handlers) ResendInvitation(ctx context.Context, request ResendInvitationRequestObject) (ResendInvitationResponseObject, error) {
 	session, _ := auth.SessionFromContext(ctx)
 
-	inv, err := h.services.ResendInvitation(ctx, session, request.InvitationId)
-	if err != nil {
+	if err := h.services.ResendInvitation(ctx, session, request.InvitationId); err != nil {
 		return nil, err
 	}
 
-	return ResendInvitation200JSONResponse(toInvitationResponse(inv)), nil
+	return ResendInvitation204Response{}, nil
 }
 
 func (h *Handlers) RevokeInvitation(ctx context.Context, request RevokeInvitationRequestObject) (RevokeInvitationResponseObject, error) {

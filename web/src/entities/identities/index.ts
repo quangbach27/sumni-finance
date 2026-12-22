@@ -1,7 +1,7 @@
 export { queries as invitationQueries } from './api/invitations.queries';
 export { queries as organizationQueries } from './api/organizations.queries';
 export { INVITATION_STATE_LABEL } from './lib/invitation-state';
-export { MEMBER_ROLE_LABEL } from './lib/member-role';
+export { isMemberRole, MEMBER_ROLE_LABEL } from './lib/member-role';
 export { useAuth } from './lib/use-auth';
 export type { Auth, AuthUser, SignInOptions, SignOutOptions } from './models/auth';
 export type { Invitation, InvitationState } from './models/invitation';
