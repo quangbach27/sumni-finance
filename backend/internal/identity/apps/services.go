@@ -45,8 +45,9 @@ type InvitationProvider interface {
 	ListInvitations(ctx context.Context, orgID string) ([]Invitation, error)
 	// GetInvitation returns an invitation, or a not-found error.
 	GetInvitation(ctx context.Context, id string) (Invitation, error)
-	SendInvitation(ctx context.Context, params SendInvitationParams) (Invitation, error)
-	ResendInvitation(ctx context.Context, id string) (Invitation, error)
+	// SendInvitation sends an invitation and returns its id.
+	SendInvitation(ctx context.Context, params SendInvitationParams) (string, error)
+	ResendInvitation(ctx context.Context, id string) error
 	RevokeInvitation(ctx context.Context, id string) error
 }
 

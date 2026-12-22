@@ -114,12 +114,8 @@ paths:
             schema:
               $ref: "#/components/schemas/ChangeMemberRoleRequest"
       responses:
-        "200":
-          description: The member with the new role
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OrganizationMember"
+        "204":
+          description: Role changed
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -173,7 +169,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Invitation"
+                $ref: "#/components/schemas/SendInvitationResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -192,12 +188,8 @@ paths:
       summary: Resend a pending invitation
       description: Emails a pending invitation of the caller's organization again. Admin only.
       responses:
-        "200":
+        "204":
           description: Invitation resent
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Invitation"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -282,6 +274,15 @@ components:
           type: string
         role:
           $ref: "#/components/schemas/Role"
+
+    SendInvitationResponse:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          description: Identity provider invitation id.
+
     ChangeMemberRoleRequest:
       type: object
       required: [role]

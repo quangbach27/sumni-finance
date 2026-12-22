@@ -125,6 +125,12 @@ type SendInvitationRequest struct {
 	Role  Role   `json:"role"`
 }
 
+// SendInvitationResponse defines model for SendInvitationResponse.
+type SendInvitationResponse struct {
+	// Id Identity provider invitation id.
+	Id string `json:"id"`
+}
+
 // InvitationId defines model for InvitationId.
 type InvitationId = string
 
@@ -442,7 +448,7 @@ type SendInvitationResponseObject interface {
 	VisitSendInvitationResponse(w http.ResponseWriter) error
 }
 
-type SendInvitation201JSONResponse Invitation
+type SendInvitation201JSONResponse SendInvitationResponse
 
 func (response SendInvitation201JSONResponse) VisitSendInvitationResponse(w http.ResponseWriter) error {
 
@@ -522,18 +528,12 @@ type ResendInvitationResponseObject interface {
 	VisitResendInvitationResponse(w http.ResponseWriter) error
 }
 
-type ResendInvitation200JSONResponse Invitation
+type ResendInvitation204Response struct {
+}
 
-func (response ResendInvitation200JSONResponse) VisitResendInvitationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+func (response ResendInvitation204Response) VisitResendInvitationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ResendInvitation401JSONResponse struct{ UnauthorizedJSONResponse }
@@ -851,18 +851,12 @@ type ChangeOrganizationMemberRoleResponseObject interface {
 	VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error
 }
 
-type ChangeOrganizationMemberRole200JSONResponse OrganizationMember
+type ChangeOrganizationMemberRole204Response struct {
+}
 
-func (response ChangeOrganizationMemberRole200JSONResponse) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+func (response ChangeOrganizationMemberRole204Response) VisitChangeOrganizationMemberRoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ChangeOrganizationMemberRole400JSONResponse struct{ BadRequestJSONResponse }

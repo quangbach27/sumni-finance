@@ -137,7 +137,7 @@ func (h *Handlers) GetOrganizationMember(
 }
 
 // ChangeOrganizationMemberRole changes a member's role (admin only, checked by the
-// service) and returns the member as the identity provider now reports it.
+// service).
 func (h *Handlers) ChangeOrganizationMemberRole(
 	ctx context.Context,
 	request ChangeOrganizationMemberRoleRequestObject,
@@ -152,22 +152,7 @@ func (h *Handlers) ChangeOrganizationMemberRole(
 		return nil, err
 	}
 
-	// The service has already authorized the caller as an admin of this org.
-	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
-		Session:  session,
-		Resource: shared.ResourceAccessGrant,
-		Action:   shared.ActionRead,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	member, err := h.organizations.GetMember(ctx, principal.OrgID, request.UserId)
-	if err != nil {
-		return nil, err
-	}
-
-	return ChangeOrganizationMemberRole200JSONResponse(member), nil
+	return ChangeOrganizationMemberRole204Response{}, nil
 }
 
 func (h *Handlers) ListInvitations(ctx context.Context, _ ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {
@@ -193,23 +178,22 @@ func (h *Handlers) SendInvitation(ctx context.Context, request SendInvitationReq
 		return nil, common.NewInvalidInputError("body-required", "request body is required")
 	}
 
-	inv, err := h.services.SendInvitation(ctx, session, request.Body.Email, request.Body.Role)
+	id, err := h.services.SendInvitation(ctx, session, request.Body.Email, request.Body.Role)
 	if err != nil {
 		return nil, err
 	}
 
-	return SendInvitation201JSONResponse(toInvitationResponse(inv)), nil
+	return SendInvitation201JSONResponse{Id: id}, nil
 }
 
 func (h *Handlers) ResendInvitation(ctx context.Context, request ResendInvitationRequestObject) (ResendInvitationResponseObject, error) {
 	session, _ := auth.SessionFromContext(ctx)
 
-	inv, err := h.services.ResendInvitation(ctx, session, request.InvitationId)
-	if err != nil {
+	if err := h.services.ResendInvitation(ctx, session, request.InvitationId); err != nil {
 		return nil, err
 	}
 
-	return ResendInvitation200JSONResponse(toInvitationResponse(inv)), nil
+	return ResendInvitation204Response{}, nil
 }
 
 func (h *Handlers) RevokeInvitation(ctx context.Context, request RevokeInvitationRequestObject) (RevokeInvitationResponseObject, error) {

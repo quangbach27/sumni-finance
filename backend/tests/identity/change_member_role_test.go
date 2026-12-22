@@ -86,9 +86,7 @@ func TestChangeOrganizationMemberRole(t *testing.T) {
 		grantEntryAccess(t, clients, admin, "viewer-1", common.NewUUIDv7().String())
 
 		resp := changeRole(t, clients, admin, "accountant-1", shared.RoleOfficeViewer)
-		require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
-		assert.Equal(t, "accountant-1", resp.JSON200.UserId)
-		assert.Equal(t, shared.RoleOfficeViewer.String(), resp.JSON200.Role)
+		require.Equal(t, http.StatusNoContent, resp.StatusCode(), "body: %s", string(resp.Body))
 
 		assert.Empty(t, grantsOf(t, clients, admin, "accountant-1"))
 		assert.Len(t, grantsOf(t, clients, admin, "viewer-1"), 1, "other members keep their grants")
@@ -102,8 +100,11 @@ func TestChangeOrganizationMemberRole(t *testing.T) {
 		_, admin := newOrg(t)
 
 		resp := changeRole(t, clients, admin, "viewer-1", shared.RoleOfficeAccountant)
-		require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
-		assert.Equal(t, shared.RoleOfficeAccountant.String(), resp.JSON200.Role)
+		require.Equal(t, http.StatusNoContent, resp.StatusCode(), "body: %s", string(resp.Body))
+
+		got := getMember(t, clients, admin, "viewer-1")
+		require.Equal(t, http.StatusOK, got.StatusCode(), "body: %s", string(got.Body))
+		assert.Equal(t, shared.RoleOfficeAccountant.String(), got.JSON200.Role)
 	})
 
 	t.Run("the same role is a no-op that keeps grants", func(t *testing.T) {
@@ -111,7 +112,7 @@ func TestChangeOrganizationMemberRole(t *testing.T) {
 		grantEntryAccess(t, clients, admin, "accountant-1", common.NewUUIDv7().String())
 
 		resp := changeRole(t, clients, admin, "accountant-1", shared.RoleOfficeAccountant)
-		require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
+		require.Equal(t, http.StatusNoContent, resp.StatusCode(), "body: %s", string(resp.Body))
 		assert.Len(t, grantsOf(t, clients, admin, "accountant-1"), 1)
 	})
 

@@ -176,6 +176,10 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
+        SendInvitationResponse: {
+            /** @description Identity provider invitation id. */
+            id: string;
+        };
         ChangeMemberRoleRequest: {
             role: components["schemas"]["Role"];
         };
@@ -372,14 +376,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The member with the new role */
-            200: {
+            /** @description Role changed */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["OrganizationMember"];
-                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
@@ -431,7 +433,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Invitation"];
+                    "application/json": components["schemas"]["SendInvitationResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -452,13 +454,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Invitation resent */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["Invitation"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

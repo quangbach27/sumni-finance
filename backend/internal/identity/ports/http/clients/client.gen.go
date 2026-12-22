@@ -127,6 +127,12 @@ type SendInvitationRequest struct {
 	Role  Role   `json:"role"`
 }
 
+// SendInvitationResponse defines model for SendInvitationResponse.
+type SendInvitationResponse struct {
+	// Id Identity provider invitation id.
+	Id string `json:"id"`
+}
+
 // InvitationId defines model for InvitationId.
 type InvitationId = string
 
@@ -988,7 +994,7 @@ type SendInvitationClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *Invitation
+	JSON201 *SendInvitationResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -1000,7 +1006,7 @@ type SendInvitationClientResponse struct {
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r SendInvitationClientResponse) GetJSON201() *Invitation {
+func (r SendInvitationClientResponse) GetJSON201() *SendInvitationResponse {
 	return r.JSON201
 }
 
@@ -1056,8 +1062,6 @@ func (r SendInvitationClientResponse) ContentType() string {
 type ResendInvitationClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *Invitation
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -1068,11 +1072,6 @@ type ResendInvitationClientResponse struct {
 	JSON409 *Conflict
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ResendInvitationClientResponse) GetJSON200() *Invitation {
-	return r.JSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -1332,8 +1331,6 @@ func (r GetOrganizationMemberClientResponse) ContentType() string {
 type ChangeOrganizationMemberRoleClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *OrganizationMember
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -1346,11 +1343,6 @@ type ChangeOrganizationMemberRoleClientResponse struct {
 	JSON409 *Conflict
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalServerError
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ChangeOrganizationMemberRoleClientResponse) GetJSON200() *OrganizationMember {
-	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -1679,7 +1671,7 @@ func ParseSendInvitationClientResponse(rsp *http.Response) (*SendInvitationClien
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Invitation
+		var dest SendInvitationResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -1732,12 +1724,8 @@ func ParseResendInvitationClientResponse(rsp *http.Response) (*ResendInvitationC
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Invitation
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized
@@ -1951,12 +1939,8 @@ func ParseChangeOrganizationMemberRoleClientResponse(rsp *http.Response) (*Chang
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest OrganizationMember
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest
