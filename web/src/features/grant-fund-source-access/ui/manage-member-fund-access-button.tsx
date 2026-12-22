@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Plus } from 'lucide-react';
+import { UserKey } from 'lucide-react';
 
 import { Button } from '@/shared/ui/shadcn/button';
 import { toast } from '@/shared/ui/shadcn/toast';
@@ -20,7 +20,7 @@ export function ManageMemberFundAccessButton({
       onLoadError={() => toast.add({ title: 'Không thể tải, vui lòng thử lại', type: 'error' })}
       renderTrigger={(props) => (
         <Button {...props} variant="outline" className="text-primary hover:text-primary">
-          {variant === 'manage' ? <ArrowRightLeft /> : <Plus />}
+          <UserKey />
           {variant === 'manage' ? 'Quản lý' : 'Cấp quyền'}
         </Button>
       )}
