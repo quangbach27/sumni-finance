@@ -287,14 +287,14 @@ type LedgerPeriod struct {
 
 // LedgerPeriodDetail defines model for LedgerPeriodDetail.
 type LedgerPeriodDetail struct {
-	// CategorySummaries Posted entries of the period per top-level category. Sub-category entries count toward their parent.
+	// CategorySummaries Live entries of the period per top-level category (voided entries and their reversals are excluded). Sub-category entries count toward their parent.
 	CategorySummaries []CategorySummary `json:"category_summaries"`
 	CloseDate         time.Time         `json:"close_date"`
 
 	// ClosingBalance Set once the period is reconciled.
 	ClosingBalance *Decimal `json:"closing_balance,omitempty"`
 
-	// EntryCount Number of posted ledger entries in the period.
+	// EntryCount Number of live ledger entries in the period (voided entries and their reversals are excluded).
 	EntryCount     int64                   `json:"entry_count"`
 	Name           string                  `json:"name"`
 	OpenDate       time.Time               `json:"open_date"`
@@ -738,7 +738,7 @@ type ClientInterface interface {
 
 	// GetLedgerPeriod Get a ledger period
 	//
-	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 	//
 	// Corresponds with GET /api/v1/ledger-periods/{ledger_period_uuid} (the `GetLedgerPeriod` operationId).
 	GetLedgerPeriod(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1144,7 +1144,7 @@ func (c *Client) GetUnlockedLedgerPeriod(ctx context.Context, reqEditors ...Requ
 
 // GetLedgerPeriod Get a ledger period
 //
-// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 //
 // Corresponds with GET /api/v1/ledger-periods/{ledger_period_uuid} (the `GetLedgerPeriod` operationId).
 func (c *Client) GetLedgerPeriod(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2475,7 +2475,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetLedgerPeriodWithResponse Get a ledger period
 	//
-	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4228,7 +4228,7 @@ func (c *ClientWithResponses) GetUnlockedLedgerPeriodWithResponse(ctx context.Co
 
 // GetLedgerPeriodWithResponse Get a ledger period
 //
-// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 //
 // Returns a wrapper object for the known response body format(s).
 //

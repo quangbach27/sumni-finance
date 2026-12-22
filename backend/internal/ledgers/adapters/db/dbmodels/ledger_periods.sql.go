@@ -136,6 +136,7 @@ FROM ledgers.ledger_entries e
 LEFT JOIN ledgers.categories c ON c.uuid = e.category_uuid
 WHERE e.ledger_period_uuid = $1
   AND e.status = 'posted'
+  AND e.kind = 'normal'
 GROUP BY COALESCE(c.parent_uuid, c.uuid)
 ORDER BY category_uuid NULLS LAST
 `
@@ -147,7 +148,7 @@ type GetLedgerPeriodCategorySummaryRow struct {
 	TotalOutflow decimal.Decimal
 }
 
-// Posted entries of a period grouped by top-level category. An entry on a sub-category
+// Live entries (voided entries and their reversals are skipped) of a period grouped by top-level category. An entry on a sub-category
 // counts toward its parent; entries without a known category share one NULL group.
 func (q *Queries) GetLedgerPeriodCategorySummary(ctx context.Context, ledgerPeriodUuid domain.LedgerPeriodUUID) ([]GetLedgerPeriodCategorySummaryRow, error) {
 	rows, err := q.db.Query(ctx, getLedgerPeriodCategorySummary, ledgerPeriodUuid)
@@ -214,13 +215,13 @@ SELECT
     p.report_uuid,
     (SELECT COALESCE(SUM(e.amount) FILTER (WHERE e.direction = 'inflow'), 0)
        FROM ledgers.ledger_entries e
-      WHERE e.ledger_period_uuid = p.uuid AND e.status = 'posted')::numeric(20, 2) AS total_inflow,
+      WHERE e.ledger_period_uuid = p.uuid AND e.status = 'posted' AND e.kind = 'normal')::numeric(20, 2) AS total_inflow,
     (SELECT COALESCE(SUM(e.amount) FILTER (WHERE e.direction = 'outflow'), 0)
        FROM ledgers.ledger_entries e
-      WHERE e.ledger_period_uuid = p.uuid AND e.status = 'posted')::numeric(20, 2) AS total_outflow,
+      WHERE e.ledger_period_uuid = p.uuid AND e.status = 'posted' AND e.kind = 'normal')::numeric(20, 2) AS total_outflow,
     (SELECT COUNT(*)
        FROM ledgers.ledger_entries e
-      WHERE e.ledger_period_uuid = p.uuid AND e.status = 'posted')::bigint AS entry_count,
+      WHERE e.ledger_period_uuid = p.uuid AND e.status = 'posted' AND e.kind = 'normal')::bigint AS entry_count,
     COALESCE(st.uuid::text, '')::text AS statement_uuid,
     COALESCE(st.fund_source_uuid::text, '')::text AS fund_source_uuid,
     st.opening_balance AS statement_opening_balance,
@@ -281,6 +282,8 @@ type GetLedgerPeriodWithStatementsRow struct {
 	FundSourceAccountNumber *string
 }
 
+// Totals and the entry count cover live entries only: a voided entry and its reversal cancel out,
+// so both are skipped (skipping just one would shift the balance).
 func (q *Queries) GetLedgerPeriodWithStatements(ctx context.Context, arg GetLedgerPeriodWithStatementsParams) ([]GetLedgerPeriodWithStatementsRow, error) {
 	rows, err := q.db.Query(ctx, getLedgerPeriodWithStatements, arg.OrgID, arg.LedgerPeriodUuid)
 	if err != nil {
