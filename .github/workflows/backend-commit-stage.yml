@@ -85,7 +85,6 @@ jobs:
     env:
       REGISTRY: ghcr.io
       # The only artifact of this stage, in GHCR. The tag is the commit SHA.
-      # Deploy Backend pulls it and pushes it to the Lightsail registry.
       IMAGE: ghcr.io/${{ github.repository }}/backend:${{ github.sha }}
     outputs:
       image: ${{ steps.meta.outputs.image }}
@@ -116,7 +115,7 @@ jobs:
         if: steps.exists.outputs.ghcr != 'true'
         uses: docker/setup-buildx-action@v4
 
-      # Lightsail runs on amd64.
+      # The deploy target runs on amd64.
       - name: Build container image
         if: steps.exists.outputs.ghcr != 'true'
         run: docker buildx build --platform linux/amd64 --load -t "$IMAGE" -f backend/docker/app-prod/Dockerfile backend
