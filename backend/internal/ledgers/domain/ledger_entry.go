@@ -249,3 +249,42 @@ func (e *LedgerEntry) Void(reason, voidedBy string) (*LedgerEntry, error) {
 
 	return reversal, nil
 }
+
+// Edit changes the description and the category of a posted, normal entry.
+// Amount, direction, fund source and date never change, so balances are not
+// affected. Whether the entry's period accepts changes is the caller's check.
+// On error the entry is left unchanged.
+func (e *LedgerEntry) Edit(description string, categoryUUID CategoryUUID) error {
+	description = strings.TrimSpace(description)
+
+	if e.IsVoided() {
+		return common.NewInvalidInputError("ledger-entry-already-voided", "ledger entry is already voided")
+	}
+	if e.IsReversal() {
+		return common.NewInvalidInputError("reversal-entry-cannot-be-edited", "reversal entry cannot be edited")
+	}
+
+	var errDetails []common.ErrorDetails
+	if description == "" {
+		errDetails = append(errDetails, common.ErrorDetails{
+			EntityType: "LedgerEntry",
+			ErrorSlug:  "description-required",
+			Message:    "description is required",
+		})
+	}
+	if categoryUUID.IsZero() {
+		errDetails = append(errDetails, common.ErrorDetails{
+			EntityType: "LedgerEntry",
+			ErrorSlug:  "category-required",
+			Message:    "category is required",
+		})
+	}
+	if len(errDetails) > 0 {
+		return common.NewInvalidInputError("invalid-ledger-entry-edit", "invalid ledger entry edit").WithDetails(errDetails)
+	}
+
+	e.description = description
+	e.categoryUUID = categoryUUID
+
+	return nil
+}

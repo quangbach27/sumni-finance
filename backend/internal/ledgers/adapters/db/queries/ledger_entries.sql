@@ -122,3 +122,11 @@ SET status = @status,
     voided_at = @voided_at
 WHERE org_id = @org_id
   AND uuid = @uuid;
+
+-- name: UpdateLedgerEntryDetails :exec
+-- Only the fields an edit may change; amount, direction and balances never change.
+UPDATE ledgers.ledger_entries
+SET description = @description,
+    category_uuid = @category_uuid
+WHERE org_id = @org_id
+  AND uuid = @uuid;

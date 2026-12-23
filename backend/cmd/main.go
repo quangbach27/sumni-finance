@@ -11,10 +11,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	commonLog "github.com/quangbach27/golang-common/log"
+	workosSDK "github.com/workos/workos-go/v11"
 
 	"backend/internal"
 	"backend/internal/configs"
-	"backend/internal/configs/auth"
+	configsAuth "backend/internal/configs/auth"
+	"backend/internal/identity/adapters/workos"
 	"backend/internal/ledgers/adapters/bankverifier"
 )
 
@@ -36,9 +38,31 @@ func main() {
 		fatal("failed to create db conn", err)
 	}
 
-	tokenVerifier, err := auth.NewClerkVerifier(config.Clerk.ClerkSecretKey, config.Clerk.AuthorizedParties)
+	tokenVerifier, err := configsAuth.NewWorkOSVerifier(startCtx, config.Auth.ClientID, config.Auth.Issuer)
 	if err != nil {
-		fatal("failed to create clerk verifier", err)
+		fatal("failed to create workos verifier", err)
+	}
+	slog.Info("workos verifier ready", "issuer", tokenVerifier.Issuer())
+
+	if config.Auth.SecretKey == "" {
+		fatal("workos secret key is required", nil)
+	}
+	// One WorkOS client (secret key, backend only) shared by the identity adapters.
+	workosClient := workosSDK.NewClient(config.Auth.SecretKey)
+
+	organizationsReadModel, err := workos.NewOrganizationsReadModel(workosClient)
+	if err != nil {
+		fatal("failed to create workos organizations read model", err)
+	}
+
+	invitationProvider, err := workos.NewInvitationProvider(workosClient)
+	if err != nil {
+		fatal("failed to create workos invitation provider", err)
+	}
+
+	memberProvider, err := workos.NewMemberProvider(workosClient)
+	if err != nil {
+		fatal("failed to create workos member provider", err)
 	}
 
 	svc, err := internal.New(
@@ -46,8 +70,11 @@ func main() {
 		config,
 		pgxDb,
 		internal.ExternalServices{
-			TokenVerifier:       tokenVerifier,
-			BankAccountVerifier: bankverifier.NewBankAccountVerifierStub(),
+			TokenVerifier:          tokenVerifier,
+			BankAccountVerifier:    bankverifier.NewBankAccountVerifierStub(),
+			OrganizationsReadModel: organizationsReadModel,
+			InvitationProvider:     invitationProvider,
+			MemberProvider:         memberProvider,
 		},
 	)
 	if err != nil {

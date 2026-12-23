@@ -287,14 +287,14 @@ type LedgerPeriod struct {
 
 // LedgerPeriodDetail defines model for LedgerPeriodDetail.
 type LedgerPeriodDetail struct {
-	// CategorySummaries Posted entries of the period per top-level category. Sub-category entries count toward their parent.
+	// CategorySummaries Live entries of the period per top-level category (voided entries and their reversals are excluded). Sub-category entries count toward their parent.
 	CategorySummaries []CategorySummary `json:"category_summaries"`
 	CloseDate         time.Time         `json:"close_date"`
 
 	// ClosingBalance Set once the period is reconciled.
 	ClosingBalance *Decimal `json:"closing_balance,omitempty"`
 
-	// EntryCount Number of posted ledger entries in the period.
+	// EntryCount Number of live ledger entries in the period (voided entries and their reversals are excluded).
 	EntryCount     int64                   `json:"entry_count"`
 	Name           string                  `json:"name"`
 	OpenDate       time.Time               `json:"open_date"`
@@ -427,6 +427,12 @@ type SubCategoryInput struct {
 	Uuid        *CategoryUUID `json:"uuid,omitempty"`
 }
 
+// UpdateLedgerEntryRequest defines model for UpdateLedgerEntryRequest.
+type UpdateLedgerEntryRequest struct {
+	CategoryUuid CategoryUUID `json:"category_uuid"`
+	Description  string       `json:"description"`
+}
+
 // UpsertCategoriesRequest defines model for UpsertCategoriesRequest.
 type UpsertCategoriesRequest struct {
 	Categories []CategoryInput `json:"categories"`
@@ -448,6 +454,9 @@ type BadRequest = ErrorResponse
 
 // Conflict defines model for Conflict.
 type Conflict = ErrorResponse
+
+// Forbidden defines model for Forbidden.
+type Forbidden = ErrorResponse
 
 // InternalServerError defines model for InternalServerError.
 type InternalServerError = ErrorResponse
@@ -496,6 +505,9 @@ type UpsertCategoriesJSONRequestBody = UpsertCategoriesRequest
 
 // CreateFundSourceJSONRequestBody defines body for CreateFundSource for application/json ContentType.
 type CreateFundSourceJSONRequestBody = CreateFundSourceRequest
+
+// UpdateLedgerEntryJSONRequestBody defines body for UpdateLedgerEntry for application/json ContentType.
+type UpdateLedgerEntryJSONRequestBody = UpdateLedgerEntryRequest
 
 // VoidLedgerEntryJSONRequestBody defines body for VoidLedgerEntry for application/json ContentType.
 type VoidLedgerEntryJSONRequestBody = VoidLedgerEntryRequest
@@ -649,6 +661,24 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/ledger-entries/{ledger_entry_uuid} (the `GetLedgerEntry` operationId).
 	GetLedgerEntry(ctx context.Context, ledgerEntryUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateLedgerEntryWithBody Edit a ledger entry
+	//
+	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+	UpdateLedgerEntryWithBody(ctx context.Context, ledgerEntryUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateLedgerEntry Edit a ledger entry
+	//
+	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+	UpdateLedgerEntry(ctx context.Context, ledgerEntryUuid openapi_types.UUID, body UpdateLedgerEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// VoidLedgerEntryWithBody Void a ledger entry
 	//
 	// Voids a posted entry by posting a reversal entry that restores the fund source balance. The entry is kept. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-voided` or `void-reason-required`.
@@ -708,7 +738,7 @@ type ClientInterface interface {
 
 	// GetLedgerPeriod Get a ledger period
 	//
-	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 	//
 	// Corresponds with GET /api/v1/ledger-periods/{ledger_period_uuid} (the `GetLedgerPeriod` operationId).
 	GetLedgerPeriod(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -747,7 +777,7 @@ type ClientInterface interface {
 
 	// ReopenLedgerPeriodWithBody Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -756,7 +786,7 @@ type ClientInterface interface {
 
 	// ReopenLedgerPeriod Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -947,6 +977,44 @@ func (c *Client) GetLedgerEntry(ctx context.Context, ledgerEntryUuid openapi_typ
 	return c.Client.Do(req)
 }
 
+// UpdateLedgerEntryWithBody Edit a ledger entry
+//
+// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+func (c *Client) UpdateLedgerEntryWithBody(ctx context.Context, ledgerEntryUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateLedgerEntryRequestWithBody(c.Server, ledgerEntryUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateLedgerEntry Edit a ledger entry
+//
+// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+func (c *Client) UpdateLedgerEntry(ctx context.Context, ledgerEntryUuid openapi_types.UUID, body UpdateLedgerEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateLedgerEntryRequest(c.Server, ledgerEntryUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // VoidLedgerEntryWithBody Void a ledger entry
 //
 // Voids a posted entry by posting a reversal entry that restores the fund source balance. The entry is kept. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-voided` or `void-reason-required`.
@@ -1076,7 +1144,7 @@ func (c *Client) GetUnlockedLedgerPeriod(ctx context.Context, reqEditors ...Requ
 
 // GetLedgerPeriod Get a ledger period
 //
-// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 //
 // Corresponds with GET /api/v1/ledger-periods/{ledger_period_uuid} (the `GetLedgerPeriod` operationId).
 func (c *Client) GetLedgerPeriod(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1165,7 +1233,7 @@ func (c *Client) ReconcileLedgerPeriod(ctx context.Context, ledgerPeriodUuid Led
 
 // ReopenLedgerPeriodWithBody Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1184,7 +1252,7 @@ func (c *Client) ReopenLedgerPeriodWithBody(ctx context.Context, ledgerPeriodUui
 
 // ReopenLedgerPeriod Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1619,6 +1687,53 @@ func NewGetLedgerEntryRequest(server string, ledgerEntryUuid openapi_types.UUID)
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUpdateLedgerEntryRequest calls the generic UpdateLedgerEntry builder with application/json body
+func NewUpdateLedgerEntryRequest(server string, ledgerEntryUuid openapi_types.UUID, body UpdateLedgerEntryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateLedgerEntryRequestWithBody(server, ledgerEntryUuid, "application/json", bodyReader)
+}
+
+// NewUpdateLedgerEntryRequestWithBody constructs an http.Request for the UpdateLedgerEntry method, with any body, and a specified content type
+func NewUpdateLedgerEntryRequestWithBody(server string, ledgerEntryUuid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "ledger_entry_uuid", ledgerEntryUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ledger-entries/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -2277,6 +2392,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/ledger-entries/{ledger_entry_uuid} (the `GetLedgerEntry` operationId).
 	GetLedgerEntryWithResponse(ctx context.Context, ledgerEntryUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetLedgerEntryClientResponse, error)
 
+	// UpdateLedgerEntryWithBodyWithResponse Edit a ledger entry
+	//
+	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+	UpdateLedgerEntryWithBodyWithResponse(ctx context.Context, ledgerEntryUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLedgerEntryClientResponse, error)
+
+	// UpdateLedgerEntryWithResponse Edit a ledger entry
+	//
+	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+	UpdateLedgerEntryWithResponse(ctx context.Context, ledgerEntryUuid openapi_types.UUID, body UpdateLedgerEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateLedgerEntryClientResponse, error)
+
 	// VoidLedgerEntryWithBodyWithResponse Void a ledger entry
 	//
 	// Voids a posted entry by posting a reversal entry that restores the fund source balance. The entry is kept. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-voided` or `void-reason-required`.
@@ -2342,7 +2475,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetLedgerPeriodWithResponse Get a ledger period
 	//
-	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+	// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -2387,7 +2520,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReopenLedgerPeriodWithBodyWithResponse Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2396,7 +2529,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReopenLedgerPeriodWithResponse Reopen a closed ledger period
 	//
-	// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+	// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2859,6 +2992,82 @@ func (r GetLedgerEntryClientResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetLedgerEntryClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateLedgerEntryClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateLedgerEntryClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateLedgerEntryClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateLedgerEntryClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateLedgerEntryClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateLedgerEntryClientResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateLedgerEntryClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateLedgerEntryClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateLedgerEntryClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateLedgerEntryClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateLedgerEntryClientResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3882,6 +4091,36 @@ func (c *ClientWithResponses) GetLedgerEntryWithResponse(ctx context.Context, le
 	return ParseGetLedgerEntryClientResponse(rsp)
 }
 
+// UpdateLedgerEntryWithBodyWithResponse Edit a ledger entry
+//
+// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+func (c *ClientWithResponses) UpdateLedgerEntryWithBodyWithResponse(ctx context.Context, ledgerEntryUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateLedgerEntryClientResponse, error) {
+	rsp, err := c.UpdateLedgerEntryWithBody(ctx, ledgerEntryUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateLedgerEntryClientResponse(rsp)
+}
+
+// UpdateLedgerEntryWithResponse Edit a ledger entry
+//
+// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/ledger-entries/{ledger_entry_uuid} (the `UpdateLedgerEntry` operationId).
+func (c *ClientWithResponses) UpdateLedgerEntryWithResponse(ctx context.Context, ledgerEntryUuid openapi_types.UUID, body UpdateLedgerEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateLedgerEntryClientResponse, error) {
+	rsp, err := c.UpdateLedgerEntry(ctx, ledgerEntryUuid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateLedgerEntryClientResponse(rsp)
+}
+
 // VoidLedgerEntryWithBodyWithResponse Void a ledger entry
 //
 // Voids a posted entry by posting a reversal entry that restores the fund source balance. The entry is kept. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-voided` or `void-reason-required`.
@@ -3989,7 +4228,7 @@ func (c *ClientWithResponses) GetUnlockedLedgerPeriodWithResponse(ctx context.Co
 
 // GetLedgerPeriodWithResponse Get a ledger period
 //
-// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its posted entries.
+// A ledger period of any status, with its fund source statements (including each fund source's current balance) and the total inflow and outflow of its live entries (voided entries and their reversals are excluded).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -4064,7 +4303,7 @@ func (c *ClientWithResponses) ReconcileLedgerPeriodWithResponse(ctx context.Cont
 
 // ReopenLedgerPeriodWithBodyWithResponse Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4079,7 +4318,7 @@ func (c *ClientWithResponses) ReopenLedgerPeriodWithBodyWithResponse(ctx context
 
 // ReopenLedgerPeriodWithResponse Reopen a closed ledger period
 //
-// Reopens a closed period and clears the closing balance of its fund source statements. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, 400 `reopen-reason-required` when the reason is blank, and 409 `fund-source-statement-reconciled` when any statement is already reconciled.
+// Reopens a closed period and clears the closing balance and the reconciliation result of its fund source statements, so they must be reconciled again after the next close. Fails with 400 `period-not-closed` when the period is not closed, 400 `period-locked` when it is reconciled, and 400 `reopen-reason-required` when the reason is blank.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4459,6 +4698,70 @@ func ParseGetLedgerEntryClientResponse(rsp *http.Response) (*GetLedgerEntryClien
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateLedgerEntryClientResponse parses an HTTP response from a UpdateLedgerEntryWithResponse call
+func ParseUpdateLedgerEntryClientResponse(rsp *http.Response) (*UpdateLedgerEntryClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateLedgerEntryClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError

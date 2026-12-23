@@ -135,6 +135,18 @@ func (r *AccessGrantRepository) DeleteAccessGrant(
 	return nil
 }
 
+func (r *AccessGrantRepository) DeleteUserAccessGrants(ctx context.Context, orgID, userID string) (int64, error) {
+	affected, err := dbmodels.New(r.db).DeleteUserAccessGrants(ctx, dbmodels.DeleteUserAccessGrantsParams{
+		OrgID:  orgID,
+		UserID: userID,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("delete user access grants: %w", err)
+	}
+
+	return affected, nil
+}
+
 func errAccessGrantNotFound() error {
 	return common.NewNotFoundError("access-grant-not-found", "access grant not found")
 }

@@ -18,7 +18,11 @@ SET closing_balance = COALESCE(sqlc.narg('closing_balance'), closing_balance),
     reconciled_at = COALESCE(sqlc.narg('reconciled_at'), reconciled_at)
 WHERE uuid = @uuid;
 
--- name: ClearFundSourceStatementClosingBalances :exec
+-- name: ResetFundSourceStatements :exec
+-- Back to the state before the period was closed: no closing balance, not reconciled.
 UPDATE ledgers.fund_source_statements
-SET closing_balance = NULL
+SET closing_balance = NULL,
+    actual_balance = NULL,
+    reconciled_by = NULL,
+    reconciled_at = NULL
 WHERE ledger_period_uuid = @ledger_period_uuid;

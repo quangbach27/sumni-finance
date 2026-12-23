@@ -75,6 +75,25 @@ func (q *Queries) DeleteAccessGrant(ctx context.Context, arg DeleteAccessGrantPa
 	return result.RowsAffected(), nil
 }
 
+const deleteUserAccessGrants = `-- name: DeleteUserAccessGrants :execrows
+DELETE FROM authz.access_grants
+WHERE org_id = $1
+  AND user_id = $2
+`
+
+type DeleteUserAccessGrantsParams struct {
+	OrgID  string
+	UserID string
+}
+
+func (q *Queries) DeleteUserAccessGrants(ctx context.Context, arg DeleteUserAccessGrantsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserAccessGrants, arg.OrgID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getAccessGrantForUpdate = `-- name: GetAccessGrantForUpdate :one
 SELECT uuid, org_id, user_id, resource, actions, scope, granted_by, created_at, updated_at
 FROM authz.access_grants

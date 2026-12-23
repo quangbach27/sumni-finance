@@ -1,0 +1,118 @@
+variable "name" {
+  description = "App name, unique in the DigitalOcean account."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{0,30}[a-z0-9]$", var.name))
+    error_message = "Use 2-32 lowercase letters, digits or dashes, starting with a letter and not ending with a dash."
+  }
+}
+
+variable "region" {
+  description = "App Platform region slug. It has no datacenter number: sgp, not sgp1."
+  type        = string
+  default     = "sgp"
+}
+
+variable "app_env" {
+  type    = string
+  default = "dev"
+}
+
+variable "api_domain" {
+  description = "Hostname of the backend (e.g. api.deadun.site)."
+  type        = string
+}
+
+variable "cors_allowed_origins" {
+  description = "Origins allowed to call the API (e.g. [\"https://www.deadun.site\"])."
+  type        = list(string)
+}
+
+# Backend
+
+variable "image_registry" {
+  description = "Owner of the GHCR package."
+  type        = string
+  default     = "quangbach27"
+}
+
+variable "image_repository" {
+  description = "GHCR package name, without the owner."
+  type        = string
+  default     = "sumni-finance/backend"
+}
+
+variable "initial_image_tag" {
+  description = "Commit SHA of the image used to create the app. Ignored afterwards: the Deploy DO Backend workflow sets the tag."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{40}$", var.initial_image_tag))
+    error_message = "Use the full 40-character commit SHA of a published image."
+  }
+}
+
+variable "ghcr_credentials" {
+  description = "<username>:<token> able to pull the image (classic PAT, read:packages only)."
+  type        = string
+  sensitive   = true
+}
+
+variable "backend_port" {
+  type    = number
+  default = 4000
+}
+
+variable "instance_size" {
+  type    = string
+  default = "apps-s-1vcpu-0.5gb"
+}
+
+variable "instance_count" {
+  description = "Each instance opens up to 10 DB connections: check the database size before raising it."
+  type        = number
+  default     = 1
+}
+
+variable "secret_name" {
+  description = "DigitalOcean Secrets Manager secret holding DB_* and AUTH_SECRET_KEY. Created outside Terraform."
+  type        = string
+}
+
+variable "secret_region" {
+  type    = string
+  default = "sgp1"
+}
+
+variable "secrets_token" {
+  description = "DigitalOcean API token with only the secret:read scope."
+  type        = string
+  sensitive   = true
+}
+
+variable "auth_client_id" {
+  description = "WorkOS client id (public). Must equal the AUTH_CLIENT_ID variable of the GitHub environment."
+  type        = string
+
+  validation {
+    condition     = startswith(var.auth_client_id, "client_")
+    error_message = "A WorkOS client id starts with client_."
+  }
+}
+
+# Network
+
+variable "vpc_id" {
+  description = "VPC the backend joins, in the app's datacenter (app region sgp = sgp1)."
+  type        = string
+}
+
+# Logs
+
+variable "log_token" {
+  description = "Token of the Better Stack source that receives the backend logs. Null keeps them in DigitalOcean only."
+  type        = string
+  sensitive   = true
+  default     = null
+}

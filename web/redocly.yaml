@@ -1,9 +1,14 @@
+# redocly.yaml (at the repo root, or in frontend/)
 apis:
-  ledgers:
-    root: ../api/openapi/ledgers.yml
-    x-openapi-ts:
-      output: ./src/features/generated/ledgers.gen.ts
   authorization:
     root: ../api/openapi/authorization.yml
     x-openapi-ts:
-      output: ./src/features/generated/authorization.gen.ts
+      output: ./src/shared/api/generated/authorization.gen.ts
+  ledgers:
+    root: ../api/openapi/ledgers.yml
+    x-openapi-ts:
+      output: ./src/shared/api/generated/ledgers.gen.ts
+  identity:
+    root: ../api/openapi/identity.yml
+    x-openapi-ts:
+      output: ./src/shared/api/generated/identity.gen.ts

@@ -285,14 +285,14 @@ type LedgerPeriod struct {
 
 // LedgerPeriodDetail defines model for LedgerPeriodDetail.
 type LedgerPeriodDetail struct {
-	// CategorySummaries Posted entries of the period per top-level category. Sub-category entries count toward their parent.
+	// CategorySummaries Live entries of the period per top-level category (voided entries and their reversals are excluded). Sub-category entries count toward their parent.
 	CategorySummaries []CategorySummary `json:"category_summaries"`
 	CloseDate         time.Time         `json:"close_date"`
 
 	// ClosingBalance Set once the period is reconciled.
 	ClosingBalance *Decimal `json:"closing_balance,omitempty"`
 
-	// EntryCount Number of posted ledger entries in the period.
+	// EntryCount Number of live ledger entries in the period (voided entries and their reversals are excluded).
 	EntryCount     int64                   `json:"entry_count"`
 	Name           string                  `json:"name"`
 	OpenDate       time.Time               `json:"open_date"`
@@ -425,6 +425,12 @@ type SubCategoryInput struct {
 	Uuid        *CategoryUUID `json:"uuid,omitempty"`
 }
 
+// UpdateLedgerEntryRequest defines model for UpdateLedgerEntryRequest.
+type UpdateLedgerEntryRequest struct {
+	CategoryUuid CategoryUUID `json:"category_uuid"`
+	Description  string       `json:"description"`
+}
+
 // UpsertCategoriesRequest defines model for UpsertCategoriesRequest.
 type UpsertCategoriesRequest struct {
 	Categories []CategoryInput `json:"categories"`
@@ -446,6 +452,9 @@ type BadRequest = ErrorResponse
 
 // Conflict defines model for Conflict.
 type Conflict = ErrorResponse
+
+// Forbidden defines model for Forbidden.
+type Forbidden = ErrorResponse
 
 // InternalServerError defines model for InternalServerError.
 type InternalServerError = ErrorResponse
@@ -495,6 +504,9 @@ type UpsertCategoriesJSONRequestBody = UpsertCategoriesRequest
 // CreateFundSourceJSONRequestBody defines body for CreateFundSource for application/json ContentType.
 type CreateFundSourceJSONRequestBody = CreateFundSourceRequest
 
+// UpdateLedgerEntryJSONRequestBody defines body for UpdateLedgerEntry for application/json ContentType.
+type UpdateLedgerEntryJSONRequestBody = UpdateLedgerEntryRequest
+
 // VoidLedgerEntryJSONRequestBody defines body for VoidLedgerEntry for application/json ContentType.
 type VoidLedgerEntryJSONRequestBody = VoidLedgerEntryRequest
 
@@ -533,6 +545,9 @@ type ServerInterface interface {
 	// GetLedgerEntry Get a ledger entry
 	// (GET /api/v1/ledger-entries/{ledger_entry_uuid})
 	GetLedgerEntry(ctx *echo.Context, ledgerEntryUuid openapi_types.UUID) error
+	// UpdateLedgerEntry Edit a ledger entry
+	// (PATCH /api/v1/ledger-entries/{ledger_entry_uuid})
+	UpdateLedgerEntry(ctx *echo.Context, ledgerEntryUuid openapi_types.UUID) error
 	// VoidLedgerEntry Void a ledger entry
 	// (POST /api/v1/ledger-entries/{ledger_entry_uuid}/void)
 	VoidLedgerEntry(ctx *echo.Context, ledgerEntryUuid openapi_types.UUID) error
@@ -718,6 +733,22 @@ func (w *ServerInterfaceWrapper) GetLedgerEntry(ctx *echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GetLedgerEntry(ctx, ledgerEntryUuid)
+	return err
+}
+
+// UpdateLedgerEntry converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateLedgerEntry(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "ledger_entry_uuid" -------------
+	var ledgerEntryUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ledger_entry_uuid", ctx.Param("ledger_entry_uuid"), &ledgerEntryUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ledger_entry_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateLedgerEntry(ctx, ledgerEntryUuid)
 	return err
 }
 
@@ -983,6 +1014,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/api/v1/fund-sources/:fund_source_uuid", wrapper.GetFundSource, options.OperationMiddlewares["getFundSource"]...)
 	router.GET(options.BaseURL+"/api/v1/ledger-entries", wrapper.ListLedgerEntries, options.OperationMiddlewares["listLedgerEntries"]...)
 	router.GET(options.BaseURL+"/api/v1/ledger-entries/:ledger_entry_uuid", wrapper.GetLedgerEntry, options.OperationMiddlewares["getLedgerEntry"]...)
+	router.PATCH(options.BaseURL+"/api/v1/ledger-entries/:ledger_entry_uuid", wrapper.UpdateLedgerEntry, options.OperationMiddlewares["updateLedgerEntry"]...)
 	router.POST(options.BaseURL+"/api/v1/ledger-entries/:ledger_entry_uuid/void", wrapper.VoidLedgerEntry, options.OperationMiddlewares["voidLedgerEntry"]...)
 	router.GET(options.BaseURL+"/api/v1/ledger-periods/unlocked", wrapper.GetUnlockedLedgerPeriod, options.OperationMiddlewares["getUnlockedLedgerPeriod"]...)
 	router.GET(options.BaseURL+"/api/v1/ledger-periods/:ledger_period_uuid", wrapper.GetLedgerPeriod, options.OperationMiddlewares["getLedgerPeriod"]...)
@@ -1004,6 +1036,8 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 type BadRequestJSONResponse ErrorResponse
 
 type ConflictJSONResponse ErrorResponse
+
+type ForbiddenJSONResponse ErrorResponse
 
 type InternalServerErrorJSONResponse ErrorResponse
 
@@ -1446,6 +1480,109 @@ type GetLedgerEntry500JSONResponse struct {
 }
 
 func (response GetLedgerEntry500JSONResponse) VisitGetLedgerEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLedgerEntryRequestObject struct {
+	LedgerEntryUuid openapi_types.UUID `json:"ledger_entry_uuid"`
+	Body            *UpdateLedgerEntryJSONRequestBody
+}
+
+type UpdateLedgerEntryResponseObject interface {
+	VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error
+}
+
+type UpdateLedgerEntry204Response struct {
+}
+
+func (response UpdateLedgerEntry204Response) VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateLedgerEntry400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateLedgerEntry400JSONResponse) VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLedgerEntry401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateLedgerEntry401JSONResponse) VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLedgerEntry403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateLedgerEntry403JSONResponse) VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLedgerEntry404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateLedgerEntry404JSONResponse) VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLedgerEntry409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateLedgerEntry409JSONResponse) VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLedgerEntry500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response UpdateLedgerEntry500JSONResponse) VisitUpdateLedgerEntryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -2549,6 +2686,9 @@ type StrictServerInterface interface {
 	// GetLedgerEntry Get a ledger entry
 	// (GET /api/v1/ledger-entries/{ledger_entry_uuid})
 	GetLedgerEntry(ctx context.Context, request GetLedgerEntryRequestObject) (GetLedgerEntryResponseObject, error)
+	// UpdateLedgerEntry Edit a ledger entry
+	// (PATCH /api/v1/ledger-entries/{ledger_entry_uuid})
+	UpdateLedgerEntry(ctx context.Context, request UpdateLedgerEntryRequestObject) (UpdateLedgerEntryResponseObject, error)
 	// VoidLedgerEntry Void a ledger entry
 	// (POST /api/v1/ledger-entries/{ledger_entry_uuid}/void)
 	VoidLedgerEntry(ctx context.Context, request VoidLedgerEntryRequestObject) (VoidLedgerEntryResponseObject, error)
@@ -2809,6 +2949,54 @@ func (sh *strictHandler) GetLedgerEntry(ctx *echo.Context, ledgerEntryUuid opena
 		return err
 	} else if validResponse, ok := response.(GetLedgerEntryResponseObject); ok {
 		return validResponse.VisitGetLedgerEntryResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// UpdateLedgerEntry operation middleware
+func (sh *strictHandler) UpdateLedgerEntry(ctx *echo.Context, ledgerEntryUuid openapi_types.UUID) error {
+	var request UpdateLedgerEntryRequestObject
+
+	request.LedgerEntryUuid = ledgerEntryUuid
+
+	var body UpdateLedgerEntryJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateLedgerEntry(ctx.Request().Context(), request.(UpdateLedgerEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLedgerEntry")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(UpdateLedgerEntryResponseObject); ok {
+		return validResponse.VisitUpdateLedgerEntryResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

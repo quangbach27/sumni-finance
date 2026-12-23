@@ -460,9 +460,14 @@ func (r *LedgerPeriodRepo) VoidJournalEntry(
 	orgID string,
 	ledgerEntryUUID domain.LedgerEntryUUID,
 	reason, voidedBy string,
+	authorizeFn func(ctx context.Context, fundSourceUUID domain.FundSourceUUID) error,
 ) error {
 	if ledgerEntryUUID.IsZero() {
 		return common.NewInvalidInputError("ledger-entry-required", "ledger entry is required")
+	}
+
+	if authorizeFn == nil {
+		return errors.New("authorizeFn can't be nil")
 	}
 
 	err := commonDb.UpdateInSerializableTx(ctx, r.db, func(ctx context.Context, tx pgx.Tx) error {
@@ -470,6 +475,10 @@ func (r *LedgerPeriodRepo) VoidJournalEntry(
 
 		entry, err := getLedgerEntryByUUID(ctx, q, orgID, ledgerEntryUUID)
 		if err != nil {
+			return err
+		}
+
+		if err := authorizeFn(ctx, entry.FundSourceUUID()); err != nil {
 			return err
 		}
 
@@ -723,8 +732,8 @@ func validateStatementUUIDs(uuids []domain.FundSourceStatementUUID) error {
 	return nil
 }
 
-// ReopenLedgerPeriod reopens a closed period and clears the closing balance of
-// its statements. It fails with a conflict when any statement is reconciled.
+// ReopenLedgerPeriod reopens a closed period and clears the closing balance
+// and reconciliation result of its statements.
 func (r *LedgerPeriodRepo) ReopenLedgerPeriod(
 	ctx context.Context,
 	orgID string,
@@ -747,21 +756,7 @@ func (r *LedgerPeriodRepo) ReopenLedgerPeriod(
 			return err
 		}
 
-		rows, err := q.ListFundSourceStatementsByPeriod(ctx, ledgerPeriodUUID)
-		if err != nil {
-			return err
-		}
-
-		for _, row := range rows {
-			if fundSourceStatementToDomain(row).IsReconciled() {
-				return common.NewConflictError(
-					"fund-source-statement-reconciled",
-					"fund source statement %s is already reconciled", row.Uuid.String(),
-				)
-			}
-		}
-
-		if err := q.ClearFundSourceStatementClosingBalances(ctx, ledgerPeriodUUID); err != nil {
+		if err := q.ResetFundSourceStatements(ctx, ledgerPeriodUUID); err != nil {
 			return err
 		}
 
@@ -982,6 +977,60 @@ func (r *LedgerPeriodRepo) ReconcileLedgerPeriod(
 		}
 
 		return fmt.Errorf("reconcile ledger period: %w", err)
+	}
+
+	return nil
+}
+
+func (r *LedgerPeriodRepo) UpdateJournalEntry(
+	ctx context.Context,
+	orgID string,
+	ledgerEntryUUID domain.LedgerEntryUUID,
+	updateFn func(ctx context.Context, entry *domain.LedgerEntry, period *domain.LedgerPeriod) error,
+) error {
+	if ledgerEntryUUID.IsZero() {
+		return common.NewInvalidInputError("ledger-entry-required", "ledger entry is required")
+	}
+
+	if updateFn == nil {
+		return errors.New("updateFn can't be nil")
+	}
+
+	err := commonDb.UpdateInSerializableTx(ctx, r.db, func(ctx context.Context, tx pgx.Tx) error {
+		q := dbmodels.New(tx)
+
+		entry, err := getLedgerEntryByUUID(ctx, q, orgID, ledgerEntryUUID)
+		if err != nil {
+			return err
+		}
+
+		period, err := getLedgerPeriodByUUID(ctx, q, orgID, entry.LedgerPeriodUUID())
+		if err != nil {
+			return err
+		}
+
+		if err := updateFn(ctx, entry, period); err != nil {
+			return err
+		}
+
+		if err := validateEntryCategories(ctx, q, orgID, []*domain.LedgerEntry{entry}); err != nil {
+			return err
+		}
+
+		return q.UpdateLedgerEntryDetails(ctx, dbmodels.UpdateLedgerEntryDetailsParams{
+			OrgID:        orgID,
+			Uuid:         entry.UUID(),
+			Description:  entry.Description(),
+			CategoryUuid: entry.CategoryUUID(),
+		})
+	})
+	if err != nil {
+		var cerr common.Error
+		if errors.As(err, &cerr) {
+			return err
+		}
+
+		return fmt.Errorf("update journal entry: %w", err)
 	}
 
 	return nil

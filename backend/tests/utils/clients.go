@@ -11,12 +11,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	authzClients "backend/internal/authorization/ports/http/clients"
+	identityClients "backend/internal/identity/ports/http/clients"
 	ledgersClients "backend/internal/ledgers/ports/http/clients"
 )
 
 type TestClients struct {
 	Ledgers       *ledgersClients.ClientWithResponses
 	Authorization *authzClients.ClientWithResponses
+	Identity      *identityClients.ClientWithResponses
 }
 
 func NewTestClients(t *testing.T) *TestClients {
@@ -41,8 +43,12 @@ func NewTestClients(t *testing.T) *TestClients {
 	authorization, err := authzClients.NewClientWithResponses(BaseURL, authzClients.WithHTTPClient(httpClient), authzClients.WithRequestEditorFn(editorFn))
 	require.NoError(t, err)
 
+	identity, err := identityClients.NewClientWithResponses(BaseURL, identityClients.WithHTTPClient(httpClient), identityClients.WithRequestEditorFn(editorFn))
+	require.NoError(t, err)
+
 	return &TestClients{
 		Ledgers:       ledgers,
 		Authorization: authorization,
+		Identity:      identity,
 	}
 }

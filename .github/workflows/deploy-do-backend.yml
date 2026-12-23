@@ -1,0 +1,75 @@
+name: Deploy DO Backend
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to deploy to"
+        type: choice
+        options:
+          - prod
+        default: prod
+      tag:
+        description: "Image tag (commit SHA) to deploy"
+        type: string
+        required: true
+
+# A deploy edits the live app spec, so only one may run at a time.
+concurrency:
+  group: deploy-do-backend-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to App Platform (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      packages: read # check the image in GHCR
+    env:
+      DO_APP_ID: ${{ vars.DO_BACKEND_APP_ID }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+
+      - name: Log into container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check that the image is published
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}/backend:${{ inputs.tag }}
+        run: |
+          if ! docker manifest inspect "$IMAGE" > /dev/null; then
+            echo "error: $IMAGE not found. Run the Backend Commit Stage for this SHA first." >&2
+            exit 1
+          fi
+
+      - name: Install doctl
+        uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Deploy to App Platform
+        env:
+          AUTH_CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
+        run: deploy/do-app-deploy.sh backend
+
+      - name: Check the API
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: curl -fsS --retry 10 --retry-delay 5 --retry-all-errors "$API_URL/healthz"
+
+      - name: Summary
+        run: |
+          {
+            echo "### Backend deployed"
+            echo "Image tag: \`$TAG\`"
+          } >> "$GITHUB_STEP_SUMMARY"

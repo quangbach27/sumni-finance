@@ -656,6 +656,24 @@ func (h *Handlers) VoidLedgerEntry(ctx context.Context, request VoidLedgerEntryR
 	return VoidLedgerEntry204Response{}, nil
 }
 
+func (h *Handlers) UpdateLedgerEntry(ctx context.Context, request UpdateLedgerEntryRequestObject) (UpdateLedgerEntryResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.commandHandlers.UpdateLedgerEntry(ctx, commands.UpdateLedgerEntry{
+		Session:         session,
+		LedgerEntryUUID: domain.LedgerEntryUUID{UUID: common.UUID(request.LedgerEntryUuid)},
+		Description:     request.Body.Description,
+		CategoryUUID:    request.Body.CategoryUuid,
+	}); err != nil {
+		return nil, err
+	}
+
+	return UpdateLedgerEntry204Response{}, nil
+}
+
 func toAPILedgerEntry(e queries.LedgerEntryListItem) LedgerEntryListItem {
 	item := LedgerEntryListItem{
 		Uuid:          openapi_types.UUID(common.MustUUIDFromString(e.UUID)),

@@ -1,0 +1,84 @@
+name: Deploy DO Web
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to deploy to"
+        type: choice
+        options:
+          - do-prod
+        default: do-prod
+
+# A deploy edits the live app spec, so only one may run at a time.
+concurrency:
+  group: deploy-do-web-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # App Platform builds the site itself; this build only stops a broken commit from being deployed.
+  check:
+    name: Lint and Build (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    steps:
+      # App Platform always builds the latest commit of its configured branch.
+      - name: Check the branch
+        env:
+          WEB_BRANCH: ${{ vars.WEB_BRANCH }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != "$WEB_BRANCH" ]; then
+            echo "error: App Platform builds '$WEB_BRANCH', but this run is on '$GITHUB_REF_NAME'." >&2
+            exit 1
+          fi
+
+      - name: Checkout source code
+        uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Lint
+        working-directory: web
+        run: npm run lint
+
+      - name: Build
+        working-directory: web
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ vars.API_URL }}
+          VITE_AUTH_CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
+
+  deploy:
+    name: Deploy to App Platform (${{ inputs.environment }})
+    needs: [check]
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    env:
+      DO_APP_ID: ${{ vars.DO_WEB_APP_ID }}
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+
+      - name: Install doctl
+        uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Deploy to App Platform
+        env:
+          AUTH_CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
+        run: deploy/do-app-deploy.sh web
+
+      - name: Summary
+        run: echo "### Web deployed (${{ inputs.environment }})" >> "$GITHUB_STEP_SUMMARY"

@@ -12,17 +12,6 @@ import (
 	golang_common "github.com/quangbach27/golang-common"
 )
 
-const clearFundSourceStatementClosingBalances = `-- name: ClearFundSourceStatementClosingBalances :exec
-UPDATE ledgers.fund_source_statements
-SET closing_balance = NULL
-WHERE ledger_period_uuid = $1
-`
-
-func (q *Queries) ClearFundSourceStatementClosingBalances(ctx context.Context, ledgerPeriodUuid domain.LedgerPeriodUUID) error {
-	_, err := q.db.Exec(ctx, clearFundSourceStatementClosingBalances, ledgerPeriodUuid)
-	return err
-}
-
 const listFundSourceStatementsByPeriod = `-- name: ListFundSourceStatementsByPeriod :many
 SELECT uuid, ledger_period_uuid, fund_source_uuid, opening_balance, closing_balance, actual_balance, reconciled_by, reconciled_at, created_at
 FROM ledgers.fund_source_statements
@@ -100,4 +89,19 @@ func (q *Queries) ListFundSourceStatementsByUUIDsInPeriod(ctx context.Context, a
 		return nil, err
 	}
 	return items, nil
+}
+
+const resetFundSourceStatements = `-- name: ResetFundSourceStatements :exec
+UPDATE ledgers.fund_source_statements
+SET closing_balance = NULL,
+    actual_balance = NULL,
+    reconciled_by = NULL,
+    reconciled_at = NULL
+WHERE ledger_period_uuid = $1
+`
+
+// Back to the state before the period was closed: no closing balance, not reconciled.
+func (q *Queries) ResetFundSourceStatements(ctx context.Context, ledgerPeriodUuid domain.LedgerPeriodUUID) error {
+	_, err := q.db.Exec(ctx, resetFundSourceStatements, ledgerPeriodUuid)
+	return err
 }

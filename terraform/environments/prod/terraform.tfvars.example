@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored). Pass the secrets in the environment instead:
+# TF_VAR_ghcr_credentials, TF_VAR_secrets_token.
+initial_image_tag         = "<published commit SHA>"
+auth_client_id            = "client_..."
+bastion_ssh_public_key    = "ssh-ed25519 AAAA... you@laptop"
+bastion_ssh_allowed_cidrs = ["203.0.113.7/32"] # your address: curl -4 ifconfig.me
+ghcr_credentials = "username:passoword"

@@ -138,6 +138,36 @@ func TestAccessGrantRepository(t *testing.T) {
 		err = repo.DeleteAccessGrant(ctx, org, g.UUID())
 		assert.Equal(t, "access-grant-not-found", slug(t, err))
 	})
+
+	t.Run("delete user grants only removes that user's grants in that org", func(t *testing.T) {
+		org, otherOrg := newOrg(), newOrg()
+		for _, g := range []*domain.AccessGrant{
+			newGrant(t, org, "u1", shared.ResourceFundSource, []shared.Action{shared.ActionCreate}, nil),
+			newGrant(t, org, "u1", shared.ResourceLedgerEntry, []shared.Action{shared.ActionCreate},
+				scopeOf(t, shared.ResourceFundSource, "123")),
+			newGrant(t, org, "u2", shared.ResourceFundSource, []shared.Action{shared.ActionCreate}, nil),
+			newGrant(t, otherOrg, "u1", shared.ResourceFundSource, []shared.Action{shared.ActionCreate}, nil),
+		} {
+			require.NoError(t, repo.CreateAccessGrant(ctx, g))
+		}
+
+		deleted, err := repo.DeleteUserAccessGrants(ctx, org, "u1")
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), deleted)
+
+		views, err := rm.ListGrants(ctx, models.ListGrantsQuery{OrgID: org})
+		require.NoError(t, err)
+		require.Len(t, views, 1)
+		assert.Equal(t, "u2", views[0].UserID)
+
+		views, err = rm.ListGrants(ctx, models.ListGrantsQuery{OrgID: otherOrg})
+		require.NoError(t, err)
+		assert.Len(t, views, 1)
+
+		deleted, err = repo.DeleteUserAccessGrants(ctx, org, "u1")
+		require.NoError(t, err)
+		assert.Zero(t, deleted)
+	})
 }
 
 // TestGrantReadModel_HasGrant covers who a grant applies to: only the grantee, only in
@@ -207,5 +237,21 @@ func TestGrantReadModel_HasGrant(t *testing.T) {
 		views, err = rm.ListGrants(ctx, models.ListGrantsQuery{OrgID: org, Resource: "ledger_entry"})
 		require.NoError(t, err)
 		assert.Len(t, views, 2)
+	})
+
+	t.Run("list filters by exact scope", func(t *testing.T) {
+		views, err := rm.ListGrants(ctx, models.ListGrantsQuery{
+			OrgID: org, Resource: "ledger_entry", Scope: fs125.String(),
+		})
+		require.NoError(t, err)
+		require.Len(t, views, 1)
+		assert.Equal(t, "user_2", views[0].UserID)
+
+		// Unscoped grants are not listed under a scope.
+		views, err = rm.ListGrants(ctx, models.ListGrantsQuery{
+			OrgID: org, Resource: "fund_source", Scope: fs125.String(),
+		})
+		require.NoError(t, err)
+		assert.Empty(t, views)
 	})
 }

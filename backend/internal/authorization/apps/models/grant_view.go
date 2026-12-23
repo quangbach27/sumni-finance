@@ -9,9 +9,11 @@ import (
 
 type ListGrantsQuery struct {
 	OrgID string
-	// UserID and Resource are optional filters; empty means no filter.
+	// UserID, Resource and Scope are optional filters; empty means no filter.
 	UserID   string
 	Resource string
+	// Scope keeps only the grants scoped exactly to it ("resource/id").
+	Scope string
 }
 
 // GrantView is the read model of an access grant.
