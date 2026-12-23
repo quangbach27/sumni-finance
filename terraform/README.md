@@ -6,7 +6,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 |---|---|
 | Backend | App Platform app (`do/app-backend`) running the GHCR image, at `https://api.deadun.site` |
 | Web | Separate App Platform app (`do/app-web`): a static site built from `web/` in the GitHub repo, at `https://www.deadun.site` |
-| Network | One VPC (`do/vpc`, `10.120.0.0/20`) shared by the backend, the database and the bastion |
+| Network | One VPC (`do/vpc`, `10.100.0.0/20`) shared by the backend, the database and the bastion |
 | Database | Managed Postgres 18 (`do/database`), **private**: its firewall accepts only VPC addresses. DigitalOcean keeps a public hostname for it, but connections to that are refused |
 | Bastion | Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
 | Secrets | One DigitalOcean Secrets Manager secret holding `DB_*` and `AUTH_SECRET_KEY`, read by the backend at startup (`configs.LoadSecrets`) |
@@ -52,7 +52,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 
 Both workflows are started by hand (Actions > the workflow > Run workflow; leave "Use workflow from" on `main`) and run `deploy/do-app-deploy.sh`. Each deploys its own app, so they are independent; when the web needs an API change, deploy the backend first:
 
-- **Deploy DO Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. Roll back by deploying an older SHA.
+- **Deploy DO Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. Roll back by deploying an older SHA. The deploy is skipped if that tag and `AUTH_CLIENT_ID` are already running and healthy; to restart the backend, use the control panel.
 - **Deploy DO Web**: enter the branch (default `develop`); App Platform builds its latest commit. Roll back by reverting the commit and deploying again.
 
 ## Connecting to the database
@@ -89,6 +89,6 @@ Read them in the DigitalOcean control panel: the app's Runtime Logs for the back
 - **GHCR token:** it must stay valid, because instances pull with it again when they restart.
 - **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them in the web app or, while its spec is not ignored, the backend. Review the plan after the first workflow deploy before applying.
 - **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.
-- **Backend cannot reach the database:** the firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
+- **Backend cannot reach the database** (`failed to ping db: context deadline exceeded`): check that the app is still in the VPC (control panel: app > Networking > Private Network). If no VPC is shown, select it again with **Edit network**, which redeploys the app; `tf apply` does not repair this. A `doctl` older than 2.20.0 may drop the VPC when it updates the app, so check `doctl version` before running `deploy/do-app-deploy.sh` by hand. The firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
 - **Deleting the VPC:** it must be empty first, so a `destroy` may need a second run.
 - **Login domain:** `VITE_AUTH_API_HOSTNAME` is not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).
