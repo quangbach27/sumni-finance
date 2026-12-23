@@ -6,8 +6,8 @@ on:
         description: "Environment to deploy to"
         type: choice
         options:
-          - do-prod
-        default: do-prod
+          - prod
+        default: prod
       tag:
         description: "Image tag (commit SHA) to deploy"
         type: string
