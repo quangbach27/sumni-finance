@@ -1,110 +1,94 @@
-# AWS infrastructure (dev)
+# DigitalOcean infrastructure
 
-Region `ap-southeast-2`. Terraform state is remote: an S3 bucket (versioned, encrypted) with S3 lockfile locking.
+Modules in `terraform/modules/do`, wired together in `terraform/environments/prod`. Region: Singapore (`sgp1`; App Platform calls it `sgp`).
 
 | Piece | Service |
 |---|---|
-| Backend | Lightsail container service. CI builds the image into GHCR; the deploy copies it into the service's own registry |
-| Web | S3 (private) + CloudFront (OAC, SPA fallback to `index.html`) |
-| Database | RDS Postgres 18 (`db.t4g.micro`), **private** (no public endpoint, TLS forced), in the region's default VPC. Only the Lightsail network can reach it, through Lightsail VPC peering |
-| Secrets | Secrets Manager: the RDS-managed DB secret (`rds!db-...`, native rotation) and one app secret `<name>/backend` (Clerk keys) |
-| IAM | `*-deployer` (push/deploy only), `*-backend-runtime` (read those 2 secrets only; its key is handed to Lightsail). Terraform creates the users and policies only: **access keys are created outside Terraform**, so they are never in the state or in an output |
-| State | S3 bucket `sumni-finance-tfstate-<account>` created by `terraform/bootstrap` |
-
-```
-terraform/
-  bootstrap             # state bucket (applied once, local state, nothing secret)
-  modules/{network,database,secrets,backend,deployer,web}
-  environments/dev      # wires the modules together (state in S3)
-deploy/                 # scripts used by the root Makefile
-```
+| Backend | App Platform app (`do/app-backend`) running the GHCR image, at `https://api.deadun.site` |
+| Web | Separate App Platform app (`do/app-web`): a static site built from `web/` in the GitHub repo, at `https://www.deadun.site` |
+| Network | One VPC (`do/vpc`, `10.120.0.0/20`) shared by the backend, the database and the bastion |
+| Database | Managed Postgres 18 (`do/database`), **private**: its firewall accepts only VPC addresses. DigitalOcean keeps a public hostname for it, but connections to that are refused |
+| Bastion | Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
+| Secrets | One DigitalOcean Secrets Manager secret holding `DB_*` and `AUTH_SECRET_KEY`, read by the backend at startup (`configs.LoadSecrets`) |
+| Logs | DigitalOcean control panel only. Better Stack forwarding is off (see [Logs](#logs)) |
+| DNS | DigitalOcean zone (`do/domain`): CNAMEs for `www` and `api`, A/AAAA for the bare domain, which redirects to `www` |
 
 ## First-time setup
 
-1. **Provision** (with an admin AWS profile): `make tf-bootstrap` (once, creates the state bucket), then `make tf-init && make tf-apply`. The account needs a default VPC in the region (`aws ec2 create-default-vpc` if it was deleted).
-2. **App secret** (one JSON secret holding the WorkOS API key; the value never goes in Terraform state):
+1. Give the [DigitalOcean GitHub app](https://cloud.digitalocean.com/apps/github/install) access to the repo, signed in as the user and team that own `DIGITALOCEAN_TOKEN` (otherwise creating the web app fails with `GitHub user not authenticated`), and run **Backend Commit Stage** so the image exists in GHCR. Images older than the `DO_SECRET_NAME` support cannot start here.
+2. Create two DigitalOcean API tokens for the app and CI: one with only `secret:read` (`secrets_token`), one that can only read and update apps (for GitHub Actions). `ghcr_credentials` is `<user>:<classic PAT with read:packages>`.
+3. Configure Terraform. Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in, then:
    ```sh
-   T="terraform -chdir=terraform/environments/dev"
-   aws secretsmanager put-secret-value --secret-id "$($T output -raw backend_secret_arn)" \
-     --secret-string '{"AUTH_SECRET_KEY":"sk_..."}'
+   tf() { terraform -chdir=terraform/environments/prod "$@"; }
+   export DIGITALOCEAN_TOKEN=...                           # your own token, to create everything
+   export TF_VAR_ghcr_credentials=... TF_VAR_secrets_token=...
+   tf init
    ```
-3. **Access keys** (not managed by Terraform). Create one key per user and send it straight to the GitHub `dev` environment, so the secret is never printed or stored on disk:
+4. Create the network and the database: `tf apply -target=module.vpc -target=module.database`.
+5. Create the secret. Terraform has no resource for it, which also keeps the values out of the state. Put these keys in a private file, then delete the file:
    ```sh
-   set_key() { # set_key <iam user> <id secret name> <secret secret name>
-     local key; key="$(aws iam create-access-key --user-name "$1" --output json)"
-     jq -r .AccessKey.AccessKeyId     <<<"$key" | gh secret set "$2" --env dev
-     jq -r .AccessKey.SecretAccessKey <<<"$key" | gh secret set "$3" --env dev
-   }
-   set_key "$($T output -raw deployer_user)" AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
-   set_key "$($T output -raw runtime_user)"  RUNTIME_ACCESS_KEY_ID RUNTIME_SECRET_ACCESS_KEY
+   # DB_HOST: db_private_host output (the public host is blocked)
+   # DB_PORT, DB_NAME, DB_USERNAME: db_port, db_name and db_username outputs
+   # DB_PASSWORD: doctl databases connection <db_cluster_id output> --format Password
+   # DB_SSLMODE=require
+   # AUTH_SECRET_KEY: the WorkOS API key
+   doctl secrets create sumni-finance-prod-backend --region sgp1 --from-env-file <file>
    ```
-   To rotate: run it again, then delete the old key (`aws iam list-access-keys` / `delete-access-key`) and redeploy the backend. Local scripts use your admin profile (`AWS_PROFILE`, default `sumni-finance-dev`); a local `make lightsail-deploy` also needs `RUNTIME_ACCESS_KEY_ID` and `RUNTIME_SECRET_ACCESS_KEY` in the environment.
-4. **Backend**: `make image-push` then `make lightsail-deploy` (optional `TAG=...`; default is the short git SHA). `image-push` builds the image and pushes it to the Lightsail registry with the tag as its label; `lightsail-deploy` deploys the newest image with that label and waits until it is active (it fails and prints the container log otherwise). Needs `docker buildx`, `jq`, `terraform` and the `lightsailctl` plugin (`brew install aws/tap/lightsailctl`). The container runs migrations on startup.
-5. **Web**: `VITE_CLERK_PUBLISHABLE_KEY=pk_... make web-deploy`. `VITE_API_BASE_URL` defaults to the Lightsail URL.
-6. Add the CloudFront URL (`web_url` output) to Clerk's allowed origins. The deploy script already sets it as `CORS_ALLOWED_ORIGINS` and `CLERK_AUTHORIZED_PARTIES` on the backend.
+   Every key is required: the backend refuses to start and names the missing ones. Quote values that contain `#`, `$` or spaces.
+6. Create the rest: `tf apply`. If DNS records fail with `Deadlock found when trying to get lock`, run `tf apply -parallelism=1`.
+7. DNS: copy the domain's current records (email MX, TXT) to `extra_records` of the `domain` module, turn DNSSEC off (App Platform does not support it), then point the registrar at `ns1`, `ns2` and `ns3.digitalocean.com`. The custom hostnames and certificates stay pending until this has spread (up to 72 hours). If you add CAA records, allow `letsencrypt.org` and `pki.goog`.
+8. In WorkOS, add `https://www.deadun.site` to the allowed origins and redirect URIs.
+9. Create the `do-prod` GitHub environment:
 
-Order matters: deploy the backend *after* the Clerk secrets are set (the app fails to start on an empty secret), and the web *after* the backend so the API URL exists. The CloudFront URL is only known after step 1, so the backend deploy in step 4 picks it up automatically.
-
-## CI/CD (GitHub Actions, backend)
-
-Terraform only **creates** the AWS resources, and runs locally. CI never applies it: each job runs `terraform init` + `terraform output` (read-only) through the `.github/actions/terraform-outputs` action and `deploy/tf-env.sh`, which export the non-secret infra values (service name, DB host, secret ARNs, bucket, distribution id, URLs) for the following steps. The deployer IAM user may read the state object `dev/terraform.tfstate` for that (nothing else in the bucket). Only the values below live in the `dev` GitHub environment.
-
-Two manually triggered workflows. Backend Commit Stage needs no AWS access; Deploy Backend uses the `dev` GitHub environment:
-
-1. **Backend Commit Stage**: lint, test, build, scan and publish the image to **GHCR** only (`ghcr.io/<owner>/<repo>/backend:<sha>`, logged in with the workflow's `GITHUB_TOKEN`). The job summary shows the SHA. Re-running on a published SHA skips the build and push.
-2. **Deploy Backend**: takes the image `tag` (a published SHA) as input, pulls that image from GHCR and pushes it to the **Lightsail service registry** (label = the tag). The push prints the name Lightsail registered, `:<service>.<label>.<n>` (`<n>` counts the pushes of that label), which is passed to `deploy/lightsail-deploy.sh` as `IMAGE`; the script creates the deployment and waits for it to become active. Rollback = deploy an older SHA (GHCR keeps every published image, even after Lightsail drops it from its registry). It does not rebuild.
-
-Why not private ECR: Lightsail pulls from ECR with a role in an AWS-owned account, and the organization's resource control policy denies principals outside the org (`ecr:BatchGetImage ... explicit deny in a resource control policy`). The deployment then fails without any container log. Lightsail cannot pull from a private GHCR package either, so the image Lightsail runs always comes from its own registry, and GHCR stays the source of truth.
-
-Configure the `dev` environment (values from `terraform output`):
-
-| Kind | Name | Source |
+| Kind | Name | Value |
 |---|---|---|
-| secret | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | access key of the `deployer_user` IAM user (setup step 3) |
-| secret | `RUNTIME_ACCESS_KEY_ID`, `RUNTIME_SECRET_ACCESS_KEY` | access key of the `runtime_user` IAM user (setup step 3; handed to Lightsail so the app can read its 2 secrets) |
-| var | `AWS_REGION` | `ap-southeast-2` (needed before CI can read anything from Terraform) |
-| var | `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (not in Terraform) |
+| secret | `DIGITALOCEAN_ACCESS_TOKEN` | the read/update apps token |
+| var | `AUTH_CLIENT_ID` | WorkOS client id, used by the backend and the web build |
+| var | `DO_BACKEND_APP_ID` | `backend_app_id` output |
+| var | `DO_WEB_APP_ID` | `web_app_id` output |
+| var | `API_URL` | `api_url` output |
+| var | `WEB_BRANCH` | the `app-web` module's `github_branch` (default `develop`) |
 
-Loaded from `terraform output` at run time, so **no GitHub variable is needed** for them: `LIGHTSAIL_SERVICE`, `DB_HOST`, `DB_NAME`, `DB_SECRET_ARN`, `APP_SECRET_ARN`, `WEB_URL`, `WEB_BUCKET`, `WEB_DISTRIBUTION_ID`, `VITE_API_BASE_URL` (the list is in `deploy/tf-env.sh`). After an infra change nothing has to be copied to GitHub.
+## Deploying
 
-### Web workflow (`deploy-web`)
+Both workflows are started by hand and run `deploy/do-app-deploy.sh`. Each deploys its own app, so they are independent; when the web needs an API change, deploy the backend first:
 
-Lints and scans, then builds (it needs `VITE_API_BASE_URL`, so it loads the Terraform outputs first), then syncs `web/dist` to S3 and invalidates CloudFront. Same `dev` environment and deployer credentials as the backend; nothing extra to configure.
+- **Deploy DO Backend**: takes a published SHA. Roll back by deploying an older SHA.
+- **Deploy DO Web**: run it on `WEB_BRANCH`; App Platform builds that branch's latest commit. Roll back by reverting the commit and deploying again.
 
-## Connecting to the dev DB
+## Connecting to the database
 
-The database has no public endpoint: the security group allows only the Lightsail VPC (`172.26.0.0/16`, over the VPC peering enabled by the `backend` module) and the SSM bastion. `psql` straight from a laptop does not work. Migrations run when the container starts.
-
-For ad-hoc queries use the `bastion` module (a `t4g.nano`, no inbound access, no SSH key) with SSM port forwarding. It needs the AWS CLI, the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) and the admin profile.
+The database cannot be reached from a laptop directly. Tunnel through the bastion:
 
 ```sh
-T="terraform -chdir=terraform/environments/dev"
-export AWS_PROFILE=sumni-finance-dev
+tf() { terraform -chdir=terraform/environments/prod "$@"; }
 
-# 1. Master credentials (RDS-managed secret, JSON {username,password})
-aws secretsmanager get-secret-value --secret-id "$($T output -raw db_secret_arn)" --query SecretString --output text
+# 1. Tunnel (leave it running)
+ssh -N -L "5433:$(tf output -raw db_private_host):$(tf output -raw db_port)" \
+  "$(tf output -raw bastion_user)@$(tf output -raw bastion_ip)"
 
-# 2. Tunnel (leave it running)
-aws ssm start-session --target "$($T output -raw bastion_instance_id)" \
-  --document-name AWS-StartPortForwardingSessionToRemoteHost \
-  --parameters "{\"host\":[\"$($T output -raw db_host)\"],\"portNumber\":[\"5432\"],\"localPortNumber\":[\"5433\"]}"
-
-# 3. In another terminal (TLS is forced)
-psql "postgresql://sumni:<password>@localhost:5433/$($T output -raw db_name)?sslmode=require"
+# 2. In another terminal. Password: doctl databases connection <db_cluster_id output> --format Password
+psql "host=localhost port=5433 dbname=$(tf output -raw db_name) user=$(tf output -raw db_username) sslmode=require"
 ```
 
-The `t4g.micro` is free-tier within the 12-month allowance (about $6/month after). To stop paying for it when you don't need it, set `bastion_enabled = false` and apply.
+- **SSH times out:** your address changed. Update `bastion_ssh_allowed_cidrs` and run `tf apply -target=module.bastion`.
+- The `bastion` user has no sudo and root login is off. Security updates install automatically; to rebuild the droplet, run `tf apply -replace=module.bastion.digitalocean_droplet.this` (its address changes).
 
-## Secret rotation
+## Logs
 
-The backend reads the DB secret (RDS-managed) and the app secret (`<name>/backend`) from Secrets Manager **at startup** (`configs.LoadSecrets`, env `AWS_SECRET_DB_ARN` / `AWS_SECRET_APP_ARN`) with the runtime IAM user's key. After a rotation, or after changing the app secret with `put-secret-value`, redeploy or restart the container to pick up the new values (re-run Deploy Backend with the same tag, or `make lightsail-deploy TAG=<sha>` locally).
-The DB secret is RDS-managed, so you can turn on automatic rotation for it in the RDS console or with `aws rds modify-db-instance --manage-master-user-password --rotate-master-user-password`.
+Read them in the DigitalOcean control panel: the app's Runtime Logs for the backend, database > Logs for Postgres. There is no 5xx alert.
 
-## Going to prod later
+`modules/betterstack/app-monitoring` (a Better Stack log source with a 5xx alert) is kept but unused: its provider requires DigitalOcean sources to be in the EU, and our Better Stack organization only offers `us`. To turn it on with an organization that has the EU region, add the `betterstack` provider and the module to `environments/prod`, and pass its `source_token` output to the backend module as `log_token`.
 
-- Copy `environments/dev` to `environments/prod` with its own state key (`prod/terraform.tfstate`).
-- `deletion_protection = true`, `skip_final_snapshot = false`, longer `backup_retention_days`, `recovery_window_in_days = 7` or more.
-- Lightsail VPC peering is account + region wide: destroying one environment's `backend` module unpeers it for all of them.
+## Good to know
 
-## Cost notes
-RDS `db.t4g.micro` with 20 GB and S3/CloudFront fit the 12-month free tier. The Lightsail container service (`nano`) is billed monthly (about $7), apart from any new-account trial. Secrets Manager charges per secret (2 secrets) and is not in the free tier.
+- **Image tag:** Terraform sets it only when it creates the backend app; afterwards the workflow owns it.
+- **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`, or the next apply puts the old one back. After changing it, deploy both the backend and the web.
+- **Secret changes:** the backend reads the secret only at startup. After a change (including a database password reset), restart it from the control panel.
+- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token and the GHCR token in plain text. `secret:read` covers every secret in the DigitalOcean team.
+- **GHCR token:** it must stay valid, because instances pull with it again when they restart.
+- **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them. Review the plan after the first workflow deploy before applying.
+- **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.
+- **Backend cannot reach the database:** the firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
+- **Deleting the VPC:** it must be empty first, so a `destroy` may need a second run.
+- **Login domain:** `AUTH_ISSUER` and `VITE_AUTH_API_HOSTNAME` are not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).

@@ -2,93 +2,79 @@ package configs
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
+	"strings"
 
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/digitalocean/godo"
 )
 
-// Env vars holding the Secrets Manager ARNs. When unset, the matching values keep coming from
-// their plain env vars (local dev, tests).
+// Env vars locating the DigitalOcean Secrets Manager secret. That one secret holds all DB_*
+// keys and AUTH_SECRET_KEY. When envDOSecretName is unset it is not used.
 const (
-	// envSecretDBArn points to the RDS-managed secret: {"username": "...", "password": "..."}.
-	envSecretDBArn = "AWS_SECRET_DB_ARN"
-	// envSecretAppArn points to the app's own secret: {"AUTH_SECRET_KEY": "..."}.
-	envSecretAppArn = "AWS_SECRET_APP_ARN"
+	envDOSecretName   = "DO_SECRET_NAME"
+	envDOSecretRegion = "DO_SECRET_REGION"
+	// envDOSecretsToken is an API token with the secret:read scope.
+	envDOSecretsToken = "DO_SECRETS_TOKEN"
 )
 
-// SecretsGetter is the subset of the Secrets Manager client used here.
-type SecretsGetter interface {
-	GetSecretValue(
-		ctx context.Context,
-		in *secretsmanager.GetSecretValueInput,
-		optFns ...func(*secretsmanager.Options),
-	) (*secretsmanager.GetSecretValueOutput, error)
+// DOSecretsGetter is the subset of the DigitalOcean Secrets Manager client used here.
+type DOSecretsGetter interface {
+	Get(ctx context.Context, name, region string) (*godo.Secret, *godo.Response, error)
 }
 
-// LoadSecrets overrides the secret fields of cfg with values from AWS Secrets Manager, for each
-// ARN env var that is set. It is meant to run at startup, so a restart picks up rotated values.
+// LoadSecrets overrides the secret fields of cfg with values from DigitalOcean Secrets Manager when
+// DO_SECRET_NAME is set; otherwise cfg keeps its env values (local dev, tests).
+// It is meant to run at startup, so a restart picks up rotated values.
 func LoadSecrets(ctx context.Context, cfg *Config) error {
-	dbArn := os.Getenv(envSecretDBArn)
-	appArn := os.Getenv(envSecretAppArn)
-
-	if dbArn == "" && appArn == "" {
+	name := os.Getenv(envDOSecretName)
+	if name == "" {
 		return nil
 	}
 
-	awsCfg, err := config.LoadDefaultConfig(ctx)
-	if err != nil {
-		return fmt.Errorf("load aws config: %w", err)
+	region := os.Getenv(envDOSecretRegion)
+	token := os.Getenv(envDOSecretsToken)
+	if region == "" || token == "" {
+		return fmt.Errorf("%s and %s are required when %s is set", envDOSecretRegion, envDOSecretsToken, envDOSecretName)
 	}
 
-	return loadSecrets(ctx, cfg, secretsmanager.NewFromConfig(awsCfg), dbArn, appArn)
+	return loadDOSecret(ctx, cfg, godo.NewFromToken(token).Secrets, name, region)
 }
 
-func loadSecrets(ctx context.Context, cfg *Config, client SecretsGetter, dbArn, appArn string) error {
-	if dbArn != "" {
-		var creds struct {
-			Username string `json:"username"`
-			Password string `json:"password"`
-		}
-		if err := getSecretJSON(ctx, client, dbArn, &creds); err != nil {
-			return err
-		}
-		if creds.Username == "" || creds.Password == "" {
-			return errors.New("db secret is missing username or password")
-		}
-		cfg.DB.Username = creds.Username
-		cfg.DB.Password = creds.Password
-	}
-
-	if appArn != "" {
-		var app struct {
-			AuthSecretKey string `json:"AUTH_SECRET_KEY"`
-		}
-		if err := getSecretJSON(ctx, client, appArn, &app); err != nil {
-			return err
-		}
-		if app.AuthSecretKey == "" {
-			return errors.New("app secret is missing AUTH_SECRET_KEY")
-		}
-		cfg.Auth.SecretKey = app.AuthSecretKey
-	}
-
-	return nil
-}
-
-func getSecretJSON(ctx context.Context, client SecretsGetter, arn string, dst any) error {
-	out, err := client.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: &arn})
+// loadDOSecret requires every key, so a missing one stops the startup instead of silently falling
+// back to a local default (e.g. DB_HOST=localhost). Errors name keys, never values.
+func loadDOSecret(ctx context.Context, cfg *Config, client DOSecretsGetter, name, region string) error {
+	secret, _, err := client.Get(ctx, name, region)
 	if err != nil {
-		return fmt.Errorf("get secret %s: %w", arn, err)
+		return fmt.Errorf("get secret %s in %s: %w", name, region, err)
 	}
-	if out.SecretString == nil || *out.SecretString == "" {
-		return fmt.Errorf("secret %s has no string value (not set yet?)", arn)
+
+	fields := []struct {
+		key string
+		dst *string
+	}{
+		{"DB_HOST", &cfg.DB.Host},
+		{"DB_PORT", &cfg.DB.Port},
+		{"DB_NAME", &cfg.DB.Name},
+		{"DB_USERNAME", &cfg.DB.Username},
+		{"DB_PASSWORD", &cfg.DB.Password},
+		{"DB_SSLMODE", &cfg.DB.SSLMode},
+		{"AUTH_SECRET_KEY", &cfg.Auth.SecretKey},
 	}
-	if err := json.Unmarshal([]byte(*out.SecretString), dst); err != nil {
-		return fmt.Errorf("parse secret %s: %w", arn, err)
+
+	var missing []string
+	for _, f := range fields {
+		if secret.Values[f.key] == "" {
+			missing = append(missing, f.key)
+		}
 	}
+	if len(missing) > 0 {
+		return fmt.Errorf("secret %s is missing %s", name, strings.Join(missing, ", "))
+	}
+
+	for _, f := range fields {
+		*f.dst = secret.Values[f.key]
+	}
+
 	return nil
 }
