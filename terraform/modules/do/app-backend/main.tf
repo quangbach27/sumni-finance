@@ -1,0 +1,130 @@
+# The Go backend (image from GHCR). It does not deploy on push: use the "Deploy DO Backend" workflow.
+resource "digitalocean_app" "this" {
+  spec {
+    name   = var.name
+    region = var.region
+
+    # The backend reaches the database over this network.
+    vpc {
+      id = var.vpc_id
+    }
+
+    # `zone` is left unset: the records are managed by the domain module.
+    domain {
+      name = var.api_domain
+      type = "PRIMARY"
+    }
+
+    alert {
+      rule = "DEPLOYMENT_FAILED"
+    }
+
+    alert {
+      rule = "DOMAIN_FAILED"
+    }
+
+    service {
+      name               = "backend"
+      http_port          = var.backend_port
+      instance_size_slug = var.instance_size
+      instance_count     = var.instance_count
+
+      image {
+        registry_type        = "GHCR"
+        registry             = var.image_registry
+        repository           = var.image_repository
+        tag                  = var.initial_image_tag
+        registry_credentials = var.ghcr_credentials
+      }
+
+      # stdout and stderr go to Better Stack ("logtail" is its former name).
+      dynamic "log_destination" {
+        # for_each rejects sensitive values; only whether a token is set is revealed.
+        for_each = nonsensitive(var.log_token == null) ? [] : [1]
+        content {
+          name = "better-stack"
+          logtail {
+            token = var.log_token
+          }
+        }
+      }
+
+      # Migrations run at startup, before the server listens.
+      health_check {
+        http_path             = "/healthz"
+        initial_delay_seconds = 10
+        period_seconds        = 10
+        timeout_seconds       = 5
+        failure_threshold     = 6
+      }
+
+      env {
+        key   = "APP_ENV"
+        value = var.app_env
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      env {
+        key   = "PORT"
+        value = tostring(var.backend_port)
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      env {
+        key   = "CORS_ALLOWED_ORIGINS"
+        value = join(";", var.cors_allowed_origins)
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      env {
+        key   = "AUTH_CLIENT_ID"
+        value = var.auth_client_id
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      # The backend loads DB_* and AUTH_SECRET_KEY from this secret at startup.
+      env {
+        key   = "DO_SECRET_NAME"
+        value = var.secret_name
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      env {
+        key   = "DO_SECRET_REGION"
+        value = var.secret_region
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      env {
+        key   = "DO_SECRETS_TOKEN"
+        value = var.secrets_token
+        scope = "RUN_TIME"
+        type  = "SECRET"
+      }
+    }
+
+    ingress {
+      rule {
+        match {
+          path {
+            prefix = "/"
+          }
+        }
+        component {
+          name = "backend"
+        }
+      }
+    }
+  }
+
+  # The Deploy DO Backend workflow owns the tag after creation; an apply must not roll it back.
+  lifecycle {
+    ignore_changes = [spec[0].service[0].image[0].tag]
+  }
+}

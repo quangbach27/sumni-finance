@@ -29,6 +29,10 @@ func main() {
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelStart()
 
+	if err := configs.LoadSecrets(startCtx, config); err != nil {
+		fatal("failed to load secrets", err)
+	}
+
 	pgxDb, err := newDbConn(startCtx, config.DB)
 	if err != nil {
 		fatal("failed to create db conn", err)

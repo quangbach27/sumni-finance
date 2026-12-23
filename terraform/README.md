@@ -1,0 +1,94 @@
+# DigitalOcean infrastructure
+
+Modules in `terraform/modules/do`, wired together in `terraform/environments/prod`. Region: Singapore (`sgp1`; App Platform calls it `sgp`).
+
+| Piece | Service |
+|---|---|
+| Backend | App Platform app (`do/app-backend`) running the GHCR image, at `https://api.deadun.site` |
+| Web | Separate App Platform app (`do/app-web`): a static site built from `web/` in the GitHub repo, at `https://www.deadun.site` |
+| Network | One VPC (`do/vpc`, `10.120.0.0/20`) shared by the backend, the database and the bastion |
+| Database | Managed Postgres 18 (`do/database`), **private**: its firewall accepts only VPC addresses. DigitalOcean keeps a public hostname for it, but connections to that are refused |
+| Bastion | Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
+| Secrets | One DigitalOcean Secrets Manager secret holding `DB_*` and `AUTH_SECRET_KEY`, read by the backend at startup (`configs.LoadSecrets`) |
+| Logs | DigitalOcean control panel only. Better Stack forwarding is off (see [Logs](#logs)) |
+| DNS | DigitalOcean zone (`do/domain`): CNAMEs for `www` and `api`, A/AAAA for the bare domain, which redirects to `www` |
+
+## First-time setup
+
+1. Give the [DigitalOcean GitHub app](https://cloud.digitalocean.com/apps/github/install) access to the repo, signed in as the user and team that own `DIGITALOCEAN_TOKEN` (otherwise creating the web app fails with `GitHub user not authenticated`), and run **Backend Commit Stage** so the image exists in GHCR. Images older than the `DO_SECRET_NAME` support cannot start here.
+2. Create two DigitalOcean API tokens for the app and CI: one with only `secret:read` (`secrets_token`), one that can only read and update apps (for GitHub Actions). `ghcr_credentials` is `<user>:<classic PAT with read:packages>`.
+3. Configure Terraform. Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in, then:
+   ```sh
+   tf() { terraform -chdir=terraform/environments/prod "$@"; }
+   export DIGITALOCEAN_TOKEN=...                           # your own token, to create everything
+   export TF_VAR_ghcr_credentials=... TF_VAR_secrets_token=...
+   tf init
+   ```
+4. Create the network and the database: `tf apply -target=module.vpc -target=module.database`.
+5. Create the secret. Terraform has no resource for it, which also keeps the values out of the state. Put these keys in a private file, then delete the file:
+   ```sh
+   # DB_HOST: db_private_host output (the public host is blocked)
+   # DB_PORT, DB_NAME, DB_USERNAME: db_port, db_name and db_username outputs
+   # DB_PASSWORD: doctl databases connection <db_cluster_id output> --format Password
+   # DB_SSLMODE=require
+   # AUTH_SECRET_KEY: the WorkOS API key
+   doctl secrets create sumni-finance-prod-backend --region sgp1 --from-env-file <file>
+   ```
+   Every key is required: the backend refuses to start and names the missing ones. Quote values that contain `#`, `$` or spaces.
+6. Create the rest: `tf apply`. If DNS records fail with `Deadlock found when trying to get lock`, run `tf apply -parallelism=1`.
+7. DNS: copy the domain's current records (email MX, TXT) to `extra_records` of the `domain` module, turn DNSSEC off (App Platform does not support it), then point the registrar at `ns1`, `ns2` and `ns3.digitalocean.com`. The custom hostnames and certificates stay pending until this has spread (up to 72 hours). If you add CAA records, allow `letsencrypt.org` and `pki.goog`.
+8. In WorkOS, add `https://www.deadun.site` to the allowed origins and redirect URIs.
+9. Create the `do-prod` GitHub environment:
+
+| Kind | Name | Value |
+|---|---|---|
+| secret | `DIGITALOCEAN_ACCESS_TOKEN` | the read/update apps token |
+| var | `AUTH_CLIENT_ID` | WorkOS client id, used by the backend and the web build |
+| var | `DO_BACKEND_APP_ID` | `backend_app_id` output |
+| var | `DO_WEB_APP_ID` | `web_app_id` output |
+| var | `API_URL` | `api_url` output |
+| var | `WEB_BRANCH` | the `app-web` module's `github_branch` (default `develop`) |
+
+## Deploying
+
+Both workflows are started by hand and run `deploy/do-app-deploy.sh`. Each deploys its own app, so they are independent; when the web needs an API change, deploy the backend first:
+
+- **Deploy DO Backend**: takes a published SHA. Roll back by deploying an older SHA.
+- **Deploy DO Web**: run it on `WEB_BRANCH`; App Platform builds that branch's latest commit. Roll back by reverting the commit and deploying again.
+
+## Connecting to the database
+
+The database cannot be reached from a laptop directly. Tunnel through the bastion:
+
+```sh
+tf() { terraform -chdir=terraform/environments/prod "$@"; }
+
+# 1. Tunnel (leave it running)
+ssh -N -L "5433:$(tf output -raw db_private_host):$(tf output -raw db_port)" \
+  "$(tf output -raw bastion_user)@$(tf output -raw bastion_ip)"
+
+# 2. In another terminal. Password: doctl databases connection <db_cluster_id output> --format Password
+psql "host=localhost port=5433 dbname=$(tf output -raw db_name) user=$(tf output -raw db_username) sslmode=require"
+```
+
+- **SSH times out:** your address changed. Update `bastion_ssh_allowed_cidrs` and run `tf apply -target=module.bastion`.
+- The `bastion` user has no sudo and root login is off. Security updates install automatically; to rebuild the droplet, run `tf apply -replace=module.bastion.digitalocean_droplet.this` (its address changes).
+
+## Logs
+
+Read them in the DigitalOcean control panel: the app's Runtime Logs for the backend, database > Logs for Postgres. There is no 5xx alert.
+
+`modules/betterstack/app-monitoring` (a Better Stack log source with a 5xx alert) is kept but unused: its provider requires DigitalOcean sources to be in the EU, and our Better Stack organization only offers `us`. To turn it on with an organization that has the EU region, add the `betterstack` provider and the module to `environments/prod`, and pass its `source_token` output to the backend module as `log_token`.
+
+## Good to know
+
+- **Image tag:** Terraform sets it only when it creates the backend app; afterwards the workflow owns it.
+- **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`, or the next apply puts the old one back. After changing it, deploy both the backend and the web.
+- **Secret changes:** the backend reads the secret only at startup. After a change (including a database password reset), restart it from the control panel.
+- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token and the GHCR token in plain text. `secret:read` covers every secret in the DigitalOcean team.
+- **GHCR token:** it must stay valid, because instances pull with it again when they restart.
+- **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them. Review the plan after the first workflow deploy before applying.
+- **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.
+- **Backend cannot reach the database:** the firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
+- **Deleting the VPC:** it must be empty first, so a `destroy` may need a second run.
+- **Login domain:** `AUTH_ISSUER` and `VITE_AUTH_API_HOSTNAME` are not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).
