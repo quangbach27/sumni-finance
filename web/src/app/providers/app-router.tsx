@@ -39,7 +39,7 @@ declare module '@tanstack/react-router' {
  * its context for route guards.
  */
 export function AppRouter() {
-  const { isLoading, user, signIn, getAccessToken } = useAuth();
+  const { isLoading, user, signIn, signOut, getAccessToken } = useAuth();
 
   if (isLoading) {
     return (
@@ -56,7 +56,8 @@ export function AppRouter() {
     // Signed out, or the session can no longer be refreshed: send no token and let
     // the API's 401 trigger sign-in.
     getAccessToken: () => getAccessToken().catch(() => undefined),
-    onUnauthorized: () => void signIn({ state: { returnTo: currentLocation() } }),
+    signIn: () => void signIn({ state: { returnTo: currentLocation() } }),
+    signOut: () => void signOut({ navigate: false }),
   });
 
   return <RouterProvider router={router} context={{ auth: { user, signIn } }} />;

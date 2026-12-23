@@ -29,8 +29,8 @@ type AuthConfig struct {
 	// ClientID is the identity provider client id; it selects the keys used to verify access
 	// tokens. Required.
 	ClientID string
-	// Issuer is the expected iss claim. Empty means the provider's default issuer for ClientID;
-	// set it only when a custom auth domain is used.
+	// Issuer is the expected iss claim. Empty means the one the provider publishes
+	// for ClientID, read at startup; set it only to override that.
 	Issuer string
 	// SecretKey is the identity provider API key, used for server-side API calls
 	// (e.g. listing a user's organizations). Backend only.

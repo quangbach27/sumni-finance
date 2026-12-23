@@ -2,8 +2,11 @@ package auth
 
 import (
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/lestrrat-go/httprc/v3"
@@ -30,19 +33,61 @@ type WorkOSVerifier struct {
 
 var _ commonAuth.TokenVerifier = (*WorkOSVerifier)(nil)
 
-// NewWorkOSVerifier fetches the JWKS of clientID once (bounded by ctx) so a wrong
-// client id or an unreachable WorkOS fails startup. issuer is the expected iss
-// claim; empty means the default WorkOS issuer for clientID (set it only when a
-// custom auth domain is used).
+// NewWorkOSVerifier reads the OpenID configuration and the JWKS of clientID once
+// (bounded by ctx) so a wrong client id or an unreachable WorkOS fails startup.
+// issuer overrides the expected iss claim; empty means the one WorkOS publishes.
 func NewWorkOSVerifier(ctx context.Context, clientID, issuer string) (*WorkOSVerifier, error) {
 	if clientID == "" {
 		return nil, errors.New("workos client id is required")
 	}
+
+	config, err := fetchOpenIDConfig(ctx, clientID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch workos openid configuration: %w", err)
+	}
 	if issuer == "" {
-		issuer = workosAPIBaseURL + "/user_management/" + clientID
+		issuer = config.Issuer
 	}
 
-	return newWorkOSVerifier(ctx, workosAPIBaseURL+"/sso/jwks/"+clientID, issuer)
+	return newWorkOSVerifier(ctx, config.JWKSURI, issuer)
+}
+
+// openIDConfig is the part of the OpenID configuration needed to verify tokens.
+type openIDConfig struct {
+	Issuer  string `json:"issuer"`
+	JWKSURI string `json:"jwks_uri"`
+}
+
+// fetchOpenIDConfig reads the OpenID configuration of clientID. Its values can't be
+// built from clientID: they carry the client id of the WorkOS environment's default
+// application, which may be another one.
+func fetchOpenIDConfig(ctx context.Context, clientID string) (openIDConfig, error) {
+	configURL := workosAPIBaseURL + "/user_management/" + url.PathEscape(clientID) + "/.well-known/openid-configuration"
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, configURL, nil)
+	if err != nil {
+		return openIDConfig{}, err
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return openIDConfig{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return openIDConfig{}, fmt.Errorf("GET %s: unexpected status %d", configURL, resp.StatusCode)
+	}
+
+	var config openIDConfig
+	if err := json.UnmarshalRead(resp.Body, &config); err != nil {
+		return openIDConfig{}, fmt.Errorf("GET %s: invalid response: %w", configURL, err)
+	}
+	if config.Issuer == "" || config.JWKSURI == "" {
+		return openIDConfig{}, fmt.Errorf("GET %s: issuer or jwks_uri is missing", configURL)
+	}
+
+	return config, nil
 }
 
 func newWorkOSVerifier(ctx context.Context, jwksURL, issuer string) (*WorkOSVerifier, error) {
@@ -63,6 +108,11 @@ func newWorkOSVerifier(ctx context.Context, jwksURL, issuer string) (*WorkOSVeri
 	}
 
 	return &WorkOSVerifier{keys: keys, issuer: issuer}, nil
+}
+
+// Issuer returns the iss claim every token must carry.
+func (v *WorkOSVerifier) Issuer() string {
+	return v.issuer
 }
 
 func (v *WorkOSVerifier) Verify(_ context.Context, token string) (*commonAuth.Session, error) {

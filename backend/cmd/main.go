@@ -42,6 +42,7 @@ func main() {
 	if err != nil {
 		fatal("failed to create workos verifier", err)
 	}
+	slog.Info("workos verifier ready", "issuer", tokenVerifier.Issuer())
 
 	if config.Auth.SecretKey == "" {
 		fatal("workos secret key is required", nil)

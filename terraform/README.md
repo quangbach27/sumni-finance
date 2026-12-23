@@ -37,7 +37,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
    Every key is required: the backend refuses to start and names the missing ones. Quote values that contain `#`, `$` or spaces.
 6. Create the rest: `tf apply`. If DNS records fail with `Deadlock found when trying to get lock`, run `tf apply -parallelism=1`.
 7. DNS: copy the domain's current records (email MX, TXT) to `extra_records` of the `domain` module, turn DNSSEC off (App Platform does not support it), then point the registrar at `ns1`, `ns2` and `ns3.digitalocean.com`. The custom hostnames and certificates stay pending until this has spread (up to 72 hours). If you add CAA records, allow `letsencrypt.org` and `pki.goog`.
-8. In WorkOS, add `https://www.deadun.site` to the allowed origins and redirect URIs.
+8. In WorkOS, add `https://www.deadun.site` to the allowed origins. In the application's **Redirects** tab, set the default redirect URI to `https://www.deadun.site/callback` and the initiate login URI to `https://www.deadun.site/login` (used when sign-in starts outside the app, e.g. from an invitation email).
 9. Create the `do-prod` GitHub environment:
 
 | Kind | Name | Value |
@@ -91,4 +91,4 @@ Read them in the DigitalOcean control panel: the app's Runtime Logs for the back
 - **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.
 - **Backend cannot reach the database:** the firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
 - **Deleting the VPC:** it must be empty first, so a `destroy` may need a second run.
-- **Login domain:** `AUTH_ISSUER` and `VITE_AUTH_API_HOSTNAME` are not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).
+- **Login domain:** `VITE_AUTH_API_HOSTNAME` is not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).

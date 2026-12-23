@@ -58,7 +58,7 @@ export function NavUser() {
 
   const handleSignOut = () => {
     queryClient.clear();
-    signOut({ returnTo: window.location.origin });
+    void signOut({ returnTo: window.location.origin });
   };
 
   return (

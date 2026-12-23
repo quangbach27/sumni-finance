@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { useAuth as useWorkOSAuth } from '@workos-inc/authkit-react';
+import { AuthKitError, useAuth as useWorkOSAuth } from '@workos-inc/authkit-react';
 
 import { mapAuthUser } from '../mapper/map-auth-user';
 import type { Auth } from '../models/auth';
@@ -29,7 +29,16 @@ export function useAuth(): Auth {
       role,
       permissions,
       signIn,
-      signOut: (options) => signOut(options),
+      signOut: async ({ navigate = true, returnTo } = {}) => {
+        try {
+          if (navigate) signOut({ returnTo });
+          else await signOut({ navigate: false, returnTo });
+        } catch (error) {
+          // Already signed out (the SDK throws NoSessionError): nothing left to end.
+          if (!(error instanceof AuthKitError)) console.error(error);
+          if (navigate) window.location.assign(returnTo ?? '/');
+        }
+      },
       getAccessToken: () => getAccessToken(),
       switchOrganization: (id) => switchToOrganization({ organizationId: id }),
     }),

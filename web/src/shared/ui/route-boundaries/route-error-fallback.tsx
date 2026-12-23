@@ -14,13 +14,12 @@ function describeError(error: unknown) {
         description: 'Kiểm tra kết nối mạng và thử lại.',
       };
     }
-    // An expired session redirects to sign-in on its own (shared/api onUnauthorized),
-    // so this mostly shows when the token is valid but rejected, e.g. no organization.
+    // The first 401 redirects to sign-in on its own, so this mostly shows when the API
+    // still rejects the new session, which is then ended (shared/api notifyUnauthorized).
     if (error.status === 401) {
       return {
         title: 'Phiên đăng nhập không hợp lệ',
-        description:
-          'Tài khoản chưa thuộc tổ chức nào hoặc phiên đã hết hạn. Hãy đăng xuất rồi đăng nhập lại.',
+        description: 'Không thể xác thực tài khoản của bạn. Hãy đăng nhập lại.',
       };
     }
     if (error.status === 403) {
@@ -60,6 +59,7 @@ export function RouteErrorFallback({ error, reset }: ErrorComponentProps) {
   }, [queryErrorResetBoundary]);
 
   const { title, description } = describeError(error);
+  const isUnauthorized = error instanceof ApiError && error.status === 401;
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
@@ -69,11 +69,17 @@ export function RouteErrorFallback({ error, reset }: ErrorComponentProps) {
       <div className="flex gap-2">
         <Button
           onClick={() => {
+            // The auth provider only notices the ended session on a reload; the route
+            // guard then opens sign-in.
+            if (isUnauthorized) {
+              window.location.reload();
+              return;
+            }
             reset();
             router.invalidate();
           }}
         >
-          Thử lại
+          {isUnauthorized ? 'Đăng nhập lại' : 'Thử lại'}
         </Button>
         <Button variant="outline" nativeButton={false} render={<Link to="/">Về trang chủ</Link>} />
       </div>
