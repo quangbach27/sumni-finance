@@ -123,8 +123,9 @@ resource "digitalocean_app" "this" {
     }
   }
 
-  # The Deploy DO Backend workflow owns the tag after creation; an apply must not roll it back.
+  # Any spec change redeploys the app, so an apply ignores the whole spec after creation: only the
+  # Deploy DO Backend workflow deploys. To change the spec from here, see "Good to know" in the README.
   lifecycle {
-    ignore_changes = [spec[0].service[0].image[0].tag]
+    ignore_changes = [spec]
   }
 }

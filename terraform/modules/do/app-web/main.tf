@@ -83,4 +83,9 @@ resource "digitalocean_app" "this" {
       }
     }
   }
+
+  # The Deploy DO Web workflow owns the branch after creation; an apply must not switch it back.
+  lifecycle {
+    ignore_changes = [spec[0].static_site[0].github[0].branch]
+  }
 }

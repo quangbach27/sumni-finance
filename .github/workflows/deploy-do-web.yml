@@ -6,8 +6,13 @@ on:
         description: "Environment to deploy to"
         type: choice
         options:
-          - do-prod
-        default: do-prod
+          - prod
+        default: prod
+      branch:
+        description: "Branch to deploy (its latest commit)"
+        type: string
+        required: true
+        default: develop
 
 # A deploy edits the live app spec, so only one may run at a time.
 concurrency:
@@ -24,18 +29,11 @@ jobs:
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
     steps:
-      # App Platform always builds the latest commit of its configured branch.
-      - name: Check the branch
-        env:
-          WEB_BRANCH: ${{ vars.WEB_BRANCH }}
-        run: |
-          if [ "$GITHUB_REF_NAME" != "$WEB_BRANCH" ]; then
-            echo "error: App Platform builds '$WEB_BRANCH', but this run is on '$GITHUB_REF_NAME'." >&2
-            exit 1
-          fi
-
-      - name: Checkout source code
+      # refs/heads/ accepts only a branch: App Platform cannot build a tag or a SHA.
+      - name: Checkout the branch to deploy
         uses: actions/checkout@v6
+        with:
+          ref: refs/heads/${{ inputs.branch }}
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -66,6 +64,7 @@ jobs:
     environment: ${{ inputs.environment }}
     env:
       DO_APP_ID: ${{ vars.DO_WEB_APP_ID }}
+      BRANCH: ${{ inputs.branch }}
     steps:
       - name: Checkout source code
         uses: actions/checkout@v6
@@ -81,4 +80,8 @@ jobs:
         run: deploy/do-app-deploy.sh web
 
       - name: Summary
-        run: echo "### Web deployed (${{ inputs.environment }})" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          {
+            echo "### Web deployed"
+            echo "Branch: \`$BRANCH\`"
+          } >> "$GITHUB_STEP_SUMMARY"

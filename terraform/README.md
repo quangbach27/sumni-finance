@@ -38,7 +38,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 6. Create the rest: `tf apply`. If DNS records fail with `Deadlock found when trying to get lock`, run `tf apply -parallelism=1`.
 7. DNS: copy the domain's current records (email MX, TXT) to `extra_records` of the `domain` module, turn DNSSEC off (App Platform does not support it), then point the registrar at `ns1`, `ns2` and `ns3.digitalocean.com`. The custom hostnames and certificates stay pending until this has spread (up to 72 hours). If you add CAA records, allow `letsencrypt.org` and `pki.goog`.
 8. In WorkOS, add `https://www.deadun.site` to the allowed origins. In the application's **Redirects** tab, set the default redirect URI to `https://www.deadun.site/callback` and the initiate login URI to `https://www.deadun.site/login` (used when sign-in starts outside the app, e.g. from an invitation email).
-9. Create the `do-prod` GitHub environment:
+9. Create the `prod` GitHub environment (repo Settings > Environments) and add these to it:
 
 | Kind | Name | Value |
 |---|---|---|
@@ -47,14 +47,13 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 | var | `DO_BACKEND_APP_ID` | `backend_app_id` output |
 | var | `DO_WEB_APP_ID` | `web_app_id` output |
 | var | `API_URL` | `api_url` output |
-| var | `WEB_BRANCH` | the `app-web` module's `github_branch` (default `develop`) |
 
 ## Deploying
 
-Both workflows are started by hand and run `deploy/do-app-deploy.sh`. Each deploys its own app, so they are independent; when the web needs an API change, deploy the backend first:
+Both workflows are started by hand (Actions > the workflow > Run workflow; leave "Use workflow from" on `main`) and run `deploy/do-app-deploy.sh`. Each deploys its own app, so they are independent; when the web needs an API change, deploy the backend first:
 
-- **Deploy DO Backend**: takes a published SHA. Roll back by deploying an older SHA.
-- **Deploy DO Web**: run it on `WEB_BRANCH`; App Platform builds that branch's latest commit. Roll back by reverting the commit and deploying again.
+- **Deploy DO Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. Roll back by deploying an older SHA.
+- **Deploy DO Web**: enter the branch (default `develop`); App Platform builds its latest commit. Roll back by reverting the commit and deploying again.
 
 ## Connecting to the database
 
@@ -82,12 +81,13 @@ Read them in the DigitalOcean control panel: the app's Runtime Logs for the back
 
 ## Good to know
 
-- **Image tag:** Terraform sets it only when it creates the backend app; afterwards the workflow owns it.
-- **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`, or the next apply puts the old one back. After changing it, deploy both the backend and the web.
+- **Backend app spec:** Terraform sets it only when it creates the app, so an apply never redeploys the backend. Later changes to it in Terraform (env vars, instance size, tokens, domain) are ignored without a warning. To apply one, set `ignore_changes` in `modules/do/app-backend/main.tf` to `[spec[0].service[0].image[0].tag]` for that apply (this redeploys the app), then put `[spec]` back.
+- **Web branch:** Terraform sets it only when it creates the web app; afterwards the workflow owns it.
+- **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`, or the next apply puts the old one back in the web app. After changing it, deploy both the backend and the web.
 - **Secret changes:** the backend reads the secret only at startup. After a change (including a database password reset), restart it from the control panel.
 - **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token and the GHCR token in plain text. `secret:read` covers every secret in the DigitalOcean team.
 - **GHCR token:** it must stay valid, because instances pull with it again when they restart.
-- **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them. Review the plan after the first workflow deploy before applying.
+- **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them in the web app or, while its spec is not ignored, the backend. Review the plan after the first workflow deploy before applying.
 - **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.
 - **Backend cannot reach the database:** the firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
 - **Deleting the VPC:** it must be empty first, so a `destroy` may need a second run.
