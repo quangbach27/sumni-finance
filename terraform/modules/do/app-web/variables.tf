@@ -50,7 +50,7 @@ variable "github_repo" {
 }
 
 variable "github_branch" {
-  description = "Branch the React site is built from."
+  description = "Branch the React site is built from, used only to create the app."
   type        = string
   default     = "develop"
 }
