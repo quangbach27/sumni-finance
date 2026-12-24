@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -10,19 +11,39 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	commonLog "github.com/quangbach27/golang-common/log"
 	workosSDK "github.com/workos/workos-go/v11"
 
 	"backend/internal"
 	"backend/internal/configs"
 	configsAuth "backend/internal/configs/auth"
+	"backend/internal/configs/logs"
 	"backend/internal/identity/adapters/workos"
 	"backend/internal/ledgers/adapters/bankverifier"
 )
 
 func main() {
-	commonLog.Init(slog.LevelInfo)
+	logHandler, shutdownLogs := logs.NewHandler(slog.LevelInfo)
+	slog.SetDefault(slog.New(logHandler))
 
+	err := run()
+	if err != nil {
+		slog.Error("backend stopped", "error", err)
+	}
+
+	// os.Exit skips defers, so send the queued logs first: they explain the failure.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if shutdownErr := shutdownLogs(ctx); shutdownErr != nil {
+		fmt.Fprintln(os.Stderr, shutdownErr)
+	}
+
+	if err != nil {
+		cancel()
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	config := configs.NewConfig()
 	slog.Info("starting backend", "env", config.App.Env, "port", config.App.Port)
 
@@ -30,39 +51,39 @@ func main() {
 	defer cancelStart()
 
 	if err := configs.LoadSecrets(startCtx, config); err != nil {
-		fatal("failed to load secrets", err)
+		return fmt.Errorf("failed to load secrets: %w", err)
 	}
 
 	pgxDb, err := newDbConn(startCtx, config.DB)
 	if err != nil {
-		fatal("failed to create db conn", err)
+		return fmt.Errorf("failed to create db conn: %w", err)
 	}
 
 	tokenVerifier, err := configsAuth.NewWorkOSVerifier(startCtx, config.Auth.ClientID, config.Auth.Issuer)
 	if err != nil {
-		fatal("failed to create workos verifier", err)
+		return fmt.Errorf("failed to create workos verifier: %w", err)
 	}
 	slog.Info("workos verifier ready", "issuer", tokenVerifier.Issuer())
 
 	if config.Auth.SecretKey == "" {
-		fatal("workos secret key is required", nil)
+		return errors.New("workos secret key is required")
 	}
 	// One WorkOS client (secret key, backend only) shared by the identity adapters.
 	workosClient := workosSDK.NewClient(config.Auth.SecretKey)
 
 	organizationsReadModel, err := workos.NewOrganizationsReadModel(workosClient)
 	if err != nil {
-		fatal("failed to create workos organizations read model", err)
+		return fmt.Errorf("failed to create workos organizations read model: %w", err)
 	}
 
 	invitationProvider, err := workos.NewInvitationProvider(workosClient)
 	if err != nil {
-		fatal("failed to create workos invitation provider", err)
+		return fmt.Errorf("failed to create workos invitation provider: %w", err)
 	}
 
 	memberProvider, err := workos.NewMemberProvider(workosClient)
 	if err != nil {
-		fatal("failed to create workos member provider", err)
+		return fmt.Errorf("failed to create workos member provider: %w", err)
 	}
 
 	svc, err := internal.New(
@@ -78,7 +99,7 @@ func main() {
 		},
 	)
 	if err != nil {
-		fatal("failed to create svc", err)
+		return fmt.Errorf("failed to create svc: %w", err)
 	}
 	slog.Info("service initialised")
 
@@ -87,14 +108,10 @@ func main() {
 
 	slog.Info("service listening", "port", config.App.Port)
 	if err = svc.Run(ctx); err != nil {
-		fatal("failed to run svc", err)
+		return fmt.Errorf("failed to run svc: %w", err)
 	}
-}
 
-// fatal logs err as structured JSON on stderr and exits, so the failure shows up in container logs.
-func fatal(msg string, err error) {
-	slog.Error(msg, "error", err)
-	os.Exit(1)
+	return nil
 }
 
 func newDbConn(ctx context.Context, dbConfig *configs.DBConfig) (*pgxpool.Pool, error) {

@@ -52,24 +52,59 @@ jobs:
             exit 1
           fi
 
+      # Pinned: without a version the action can fall back to an old doctl, which drops spec fields it
+      # does not know (such as the backend's vpc).
       - name: Install doctl
         uses: digitalocean/action-doctl@v2
         with:
+          version: 2.7.0
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
 
+      # Compares with the active deployment, not the app spec: after a failed deploy the spec already
+      # has the new tag. The app JSON holds (encrypted) secrets: never print it.
+      - name: Check if this version is already running
+        id: current
+        shell: bash # turns on pipefail
+        env:
+          AUTH_CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if doctl apps get "$DO_APP_ID" --output json |
+            jq -e --arg tag "$TAG" --arg client_id "$AUTH_CLIENT_ID" '
+              (if type == "array" then .[0] else . end)
+              | .pending_deployment == null and .in_progress_deployment == null
+                and any(.active_deployment.spec.services[]?;
+                  .name == "backend" and .image.tag == $tag
+                  and any(.envs[]?; .key == "AUTH_CLIENT_ID" and .value == $client_id))
+            ' > /dev/null &&
+            curl -fsS --max-time 10 --retry 2 "$API_URL/healthz" > /dev/null; then
+            echo "running=true" >> "$GITHUB_OUTPUT"
+            echo "$TAG is already running, skipping the deploy."
+          else
+            echo "running=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Deploy to App Platform
+        if: steps.current.outputs.running != 'true'
         env:
           AUTH_CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
         run: deploy/do-app-deploy.sh backend
 
       - name: Check the API
+        if: steps.current.outputs.running != 'true'
         env:
           API_URL: ${{ vars.API_URL }}
         run: curl -fsS --retry 10 --retry-delay 5 --retry-all-errors "$API_URL/healthz"
 
       - name: Summary
+        env:
+          ALREADY_RUNNING: ${{ steps.current.outputs.running }}
         run: |
           {
-            echo "### Backend deployed"
+            if [ "$ALREADY_RUNNING" = "true" ]; then
+              echo "### Backend already running, deploy skipped"
+            else
+              echo "### Backend deployed"
+            fi
             echo "Image tag: \`$TAG\`"
           } >> "$GITHUB_STEP_SUMMARY"

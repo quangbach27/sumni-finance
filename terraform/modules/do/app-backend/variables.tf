@@ -101,6 +101,31 @@ variable "auth_client_id" {
   }
 }
 
+# Logs
+
+variable "loki_url" {
+  description = "Loki push URL that receives the backend logs: https://<host>/loki/api/v1/push."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^https://.+/loki/api/v1/push$", var.loki_url))
+    error_message = "Use the full push URL: https://<host>/loki/api/v1/push."
+  }
+}
+
+variable "loki_user" {
+  description = "Loki basic auth user (Grafana Cloud: the numeric Loki user id)."
+  type        = string
+  sensitive   = true
+}
+
+variable "loki_password" {
+  description = "Loki basic auth password (Grafana Cloud: an access policy token with only logs:write)."
+  type        = string
+  sensitive   = true
+}
+
 # Network
 
 variable "vpc_id" {
@@ -108,11 +133,30 @@ variable "vpc_id" {
   type        = string
 }
 
-# Logs
+# Alerts
 
-variable "log_token" {
-  description = "Token of the Better Stack source that receives the backend logs. Null keeps them in DigitalOcean only."
+variable "alert_emails" {
+  description = "Addresses that receive the alerts. They must be members of the DigitalOcean team."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.alert_emails) > 0
+    error_message = "Set at least one address, so alerts still arrive if the Slack webhook breaks."
+  }
+}
+
+variable "slack_channel" {
+  description = "Slack channel that receives the alerts, e.g. #alerts. Must be the webhook's own channel."
+  type        = string
+}
+
+variable "slack_webhook_url" {
+  description = "Slack incoming webhook URL."
   type        = string
   sensitive   = true
-  default     = null
+
+  validation {
+    condition     = startswith(var.slack_webhook_url, "https://hooks.slack.com/")
+    error_message = "A Slack webhook URL starts with https://hooks.slack.com/."
+  }
 }

@@ -13,6 +13,7 @@ docs/api/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 crash.log
 
 # Database dumps (real data, never commit)
