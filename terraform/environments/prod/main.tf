@@ -20,6 +20,10 @@ module "database" {
   name          = local.name
   vpc_id        = module.vpc.id
   allowed_cidrs = [module.vpc.ip_range]
+
+  alert_emails      = var.alert_emails
+  slack_channel     = var.slack_channel
+  slack_webhook_url = var.slack_webhook_url
 }
 
 module "bastion" {
@@ -45,16 +49,22 @@ module "backend" {
   auth_client_id       = var.auth_client_id
   secret_name          = "${local.name}-backend"
   secrets_token        = var.secrets_token
+  alert_emails         = var.alert_emails
+  slack_channel        = var.slack_channel
+  slack_webhook_url    = var.slack_webhook_url
 }
 
 module "web" {
   source = "../../modules/do/app-web"
 
-  name           = "${local.name}-web"
-  root_domain    = local.domain
-  web_domain     = local.web_domain
-  api_url        = local.api_url
-  auth_client_id = var.auth_client_id
+  name              = "${local.name}-web"
+  root_domain       = local.domain
+  web_domain        = local.web_domain
+  api_url           = local.api_url
+  auth_client_id    = var.auth_client_id
+  alert_emails      = var.alert_emails
+  slack_channel     = var.slack_channel
+  slack_webhook_url = var.slack_webhook_url
 }
 
 module "domain" {

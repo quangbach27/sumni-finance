@@ -108,11 +108,30 @@ variable "vpc_id" {
   type        = string
 }
 
-# Logs
+# Alerts
 
-variable "log_token" {
-  description = "Token of the Better Stack source that receives the backend logs. Null keeps them in DigitalOcean only."
+variable "alert_emails" {
+  description = "Addresses that receive the alerts. They must be members of the DigitalOcean team."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.alert_emails) > 0
+    error_message = "Set at least one address, so alerts still arrive if the Slack webhook breaks."
+  }
+}
+
+variable "slack_channel" {
+  description = "Slack channel that receives the alerts, e.g. #alerts. Must be the webhook's own channel."
+  type        = string
+}
+
+variable "slack_webhook_url" {
+  description = "Slack incoming webhook URL."
   type        = string
   sensitive   = true
-  default     = null
+
+  validation {
+    condition     = startswith(var.slack_webhook_url, "https://hooks.slack.com/")
+    error_message = "A Slack webhook URL starts with https://hooks.slack.com/."
+  }
 }

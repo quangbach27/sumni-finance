@@ -1,7 +1,9 @@
 # Copy to terraform.tfvars (git-ignored). Pass the secrets in the environment instead:
-# TF_VAR_ghcr_credentials, TF_VAR_secrets_token.
+# TF_VAR_ghcr_credentials, TF_VAR_secrets_token, TF_VAR_slack_webhook_url.
 initial_image_tag         = "<published commit SHA>"
 auth_client_id            = "client_..."
 bastion_ssh_public_key    = "ssh-ed25519 AAAA... you@laptop"
 bastion_ssh_allowed_cidrs = ["203.0.113.7/32"] # your address: curl -4 ifconfig.me
+alert_emails              = ["you@example.com"] # members of the DigitalOcean team
+slack_channel             = "#alerts"           # the channel of the Slack webhook
 ghcr_credentials = "username:passoword"
