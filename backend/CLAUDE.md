@@ -11,6 +11,7 @@ internal/
   configs/
     configs.go                       env config
     auth/workos_verifier.go          verifies WorkOS access tokens (cached JWKS) -> auth.Session
+    logs/                            slog handler: JSON to stderr, plus Loki when LOKI_URL is set
     modules/modules.go               `Module` interface + module Name constants + EchoRouter
     modules/contracts/contracts.go   `Contracts` struct: one embedded client interface per module; Verify()
   shared/                            cross-module value types (Currency, Role, Resource, Action, ResourceScope)

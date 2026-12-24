@@ -124,6 +124,28 @@ resource "digitalocean_app" "this" {
         scope = "RUN_TIME"
         type  = "SECRET"
       }
+
+      # Not in the secret above, so that a failure to load it is also logged to Loki.
+      env {
+        key   = "LOKI_URL"
+        value = var.loki_url
+        scope = "RUN_TIME"
+        type  = "SECRET"
+      }
+
+      env {
+        key   = "LOKI_USER"
+        value = var.loki_user
+        scope = "RUN_TIME"
+        type  = "SECRET"
+      }
+
+      env {
+        key   = "LOKI_PASSWORD"
+        value = var.loki_password
+        scope = "RUN_TIME"
+        type  = "SECRET"
+      }
     }
 
     ingress {
@@ -142,7 +164,7 @@ resource "digitalocean_app" "this" {
 
   # Any spec change redeploys the app, so an apply ignores the whole spec after creation: only the
   # Deploy DO Backend workflow deploys. To change the spec from here, see "Good to know" in the README.
-  lifecycle {
-    ignore_changes = [spec]
-  }
+  # lifecycle {
+  #   ignore_changes = [spec]
+  # }
 }

@@ -28,7 +28,7 @@ variable "slack_channel" {
   type        = string
 }
 
-# Pass these three as TF_VAR_ghcr_credentials, TF_VAR_secrets_token and TF_VAR_slack_webhook_url.
+# Secrets: pass these as TF_VAR_<name> in the environment.
 
 variable "ghcr_credentials" {
   description = "<username>:<token> able to pull the image (classic PAT, read:packages only)."
@@ -44,6 +44,24 @@ variable "secrets_token" {
 
 variable "slack_webhook_url" {
   description = "Slack incoming webhook URL for the app alerts."
+  type        = string
+  sensitive   = true
+}
+
+variable "loki_url" {
+  description = "Loki push URL that receives the backend logs: https://<host>/loki/api/v1/push."
+  type        = string
+  sensitive   = true
+}
+
+variable "loki_user" {
+  description = "Loki basic auth user (Grafana Cloud: the numeric Loki user id)."
+  type        = string
+  sensitive   = true
+}
+
+variable "loki_password" {
+  description = "Loki basic auth password (Grafana Cloud: an access policy token with only logs:write)."
   type        = string
   sensitive   = true
 }
