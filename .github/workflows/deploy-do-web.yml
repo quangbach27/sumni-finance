@@ -25,15 +25,37 @@ permissions:
 jobs:
   # App Platform builds the site itself; this build only stops a broken commit from being deployed.
   check:
-    name: Lint and Build (${{ inputs.environment }})
+    name: Lint, Scan and Build (${{ inputs.environment }})
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      security-events: write # upload the scan report
     steps:
       # refs/heads/ accepts only a branch: App Platform cannot build a tag or a SHA.
       - name: Checkout the branch to deploy
         uses: actions/checkout@v6
+        id: checkout
         with:
           ref: refs/heads/${{ inputs.branch }}
+
+      # Before npm ci, so that only the source and the lockfile are scanned, not node_modules.
+      - name: Scan web code (Anchore)
+        uses: anchore/scan-action@v7
+        id: scan
+        with:
+          path: "web"
+          fail-build: false
+          severity-cutoff: high
+
+      # The deployed branch can differ from the one the workflow runs from.
+      - name: Upload web code scan SARIF report
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: web-code
+          ref: refs/heads/${{ inputs.branch }}
+          sha: ${{ steps.checkout.outputs.commit }}
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -69,9 +91,12 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v6
 
+      # Pinned: without a version the action can fall back to an old doctl, which drops spec fields it
+      # does not know (such as the backend's vpc).
       - name: Install doctl
         uses: digitalocean/action-doctl@v2
         with:
+          version: 2.20.0
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
 
       - name: Deploy to App Platform

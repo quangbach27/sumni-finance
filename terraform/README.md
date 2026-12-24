@@ -6,22 +6,23 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 |---|---|
 | Backend | App Platform app (`do/app-backend`) running the GHCR image, at `https://api.deadun.site` |
 | Web | Separate App Platform app (`do/app-web`): a static site built from `web/` in the GitHub repo, at `https://www.deadun.site` |
-| Network | One VPC (`do/vpc`, `10.120.0.0/20`) shared by the backend, the database and the bastion |
+| Network | One VPC (`do/vpc`, `10.100.0.0/20`) shared by the backend, the database and the bastion |
 | Database | Managed Postgres 18 (`do/database`), **private**: its firewall accepts only VPC addresses. DigitalOcean keeps a public hostname for it, but connections to that are refused |
 | Bastion | Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
 | Secrets | One DigitalOcean Secrets Manager secret holding `DB_*` and `AUTH_SECRET_KEY`, read by the backend at startup (`configs.LoadSecrets`) |
-| Logs | DigitalOcean control panel only. Better Stack forwarding is off (see [Logs](#logs)) |
+| Logs | DigitalOcean control panel only (see [Logs](#logs)) |
+| Alerts | App Platform alerts of both apps and usage alerts of the database, to Slack and email (see [Alerts](#alerts)) |
 | DNS | DigitalOcean zone (`do/domain`): CNAMEs for `www` and `api`, A/AAAA for the bare domain, which redirects to `www` |
 
 ## First-time setup
 
 1. Give the [DigitalOcean GitHub app](https://cloud.digitalocean.com/apps/github/install) access to the repo, signed in as the user and team that own `DIGITALOCEAN_TOKEN` (otherwise creating the web app fails with `GitHub user not authenticated`), and run **Backend Commit Stage** so the image exists in GHCR. Images older than the `DO_SECRET_NAME` support cannot start here.
 2. Create two DigitalOcean API tokens for the app and CI: one with only `secret:read` (`secrets_token`), one that can only read and update apps (for GitHub Actions). `ghcr_credentials` is `<user>:<classic PAT with read:packages>`.
-3. Configure Terraform. Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in, then:
+3. Create the Slack webhook (see [Alerts](#alerts)), then configure Terraform. Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in, then:
    ```sh
    tf() { terraform -chdir=terraform/environments/prod "$@"; }
    export DIGITALOCEAN_TOKEN=...                           # your own token, to create everything
-   export TF_VAR_ghcr_credentials=... TF_VAR_secrets_token=...
+   export TF_VAR_ghcr_credentials=... TF_VAR_secrets_token=... TF_VAR_slack_webhook_url=...
    tf init
    ```
 4. Create the network and the database: `tf apply -target=module.vpc -target=module.database`.
@@ -52,7 +53,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 
 Both workflows are started by hand (Actions > the workflow > Run workflow; leave "Use workflow from" on `main`) and run `deploy/do-app-deploy.sh`. Each deploys its own app, so they are independent; when the web needs an API change, deploy the backend first:
 
-- **Deploy DO Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. Roll back by deploying an older SHA.
+- **Deploy DO Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. Roll back by deploying an older SHA. The deploy is skipped if that tag and `AUTH_CLIENT_ID` are already running and healthy; to restart the backend, use the control panel.
 - **Deploy DO Web**: enter the branch (default `develop`); App Platform builds its latest commit. Roll back by reverting the commit and deploying again.
 
 ## Connecting to the database
@@ -77,18 +78,29 @@ psql "host=localhost port=5433 dbname=$(tf output -raw db_name) user=$(tf output
 
 Read them in the DigitalOcean control panel: the app's Runtime Logs for the backend, database > Logs for Postgres. There is no 5xx alert.
 
-`modules/betterstack/app-monitoring` (a Better Stack log source with a 5xx alert) is kept but unused: its provider requires DigitalOcean sources to be in the EU, and our Better Stack organization only offers `us`. To turn it on with an organization that has the EU region, add the `betterstack` provider and the module to `environments/prod`, and pass its `source_token` output to the backend module as `log_token`.
+## Alerts
+
+Both apps report started, live, cancelled and failed deployments, and failed domains. The backend also reports CPU or memory above 80% for 5 minutes. The database reports CPU or disk above 80%, or memory above 90%, for 5 minutes. Everything goes to `slack_channel` and `alert_emails`.
+
+- **Slack webhook:** create a Slack app with **Incoming Webhooks** turned on and add a webhook for the channel. A webhook belongs to one channel, so `slack_channel` must name the same one. Pass the URL as `TF_VAR_slack_webhook_url`; anyone who has it can post to the channel.
+- **Emails:** they must belong to members of the DigitalOcean team.
+- **Changing database alerts:** a normal apply; nothing restarts.
+- **Changing app alerts:** after the apps exist, an apply ignores changes to their alerts, webhook, channel and emails without a warning. To apply one (this redeploys both apps, and the web builds the latest commit of its branch):
+  1. Temporarily set `ignore_changes` to `[spec[0].service[0].image[0].tag]` in `modules/do/app-backend/main.tf`, and remove `spec[0].alert` from it in `modules/do/app-web/main.tf`.
+  2. Run `tf plan -target=module.backend -target=module.web -out=alerts.tfplan`. Stop if it replaces an app, removes the VPC or changes anything else you do not expect.
+  3. Run `tf apply alerts.tfplan`, then delete `environments/prod/alerts.tfplan`: it contains secrets.
+  4. Put both `ignore_changes` back.
 
 ## Good to know
 
-- **Backend app spec:** Terraform sets it only when it creates the app, so an apply never redeploys the backend. Later changes to it in Terraform (env vars, instance size, tokens, domain) are ignored without a warning. To apply one, set `ignore_changes` in `modules/do/app-backend/main.tf` to `[spec[0].service[0].image[0].tag]` for that apply (this redeploys the app), then put `[spec]` back.
-- **Web branch:** Terraform sets it only when it creates the web app; afterwards the workflow owns it.
+- **Backend app spec:** Terraform sets it only when it creates the app, so an apply never redeploys the backend. Later changes to it in Terraform (env vars, instance size, tokens, domain, alerts) are ignored without a warning. To apply one, set `ignore_changes` in `modules/do/app-backend/main.tf` to `[spec[0].service[0].image[0].tag]` for that apply (this redeploys the app), then put `[spec]` back.
+- **Web branch:** Terraform sets it only when it creates the web app; afterwards the workflow owns it. The web app's alerts are ignored after creation too (see [Alerts](#alerts)).
 - **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`, or the next apply puts the old one back in the web app. After changing it, deploy both the backend and the web.
 - **Secret changes:** the backend reads the secret only at startup. After a change (including a database password reset), restart it from the control panel.
-- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token and the GHCR token in plain text. `secret:read` covers every secret in the DigitalOcean team.
+- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token, the GHCR token and the Slack webhook URL in plain text. `secret:read` covers every secret in the DigitalOcean team.
 - **GHCR token:** it must stay valid, because instances pull with it again when they restart.
 - **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them in the web app or, while its spec is not ignored, the backend. Review the plan after the first workflow deploy before applying.
 - **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.
-- **Backend cannot reach the database:** the firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
+- **Backend cannot reach the database** (`failed to ping db: context deadline exceeded`): check that the app is still in the VPC (control panel: app > Networking > Private Network). If no VPC is shown, select it again with **Edit network**, which redeploys the app; `tf apply` does not repair this. A `doctl` older than 2.20.0 may drop the VPC when it updates the app, so check `doctl version` before running `deploy/do-app-deploy.sh` by hand. The firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
 - **Deleting the VPC:** it must be empty first, so a `destroy` may need a second run.
 - **Login domain:** `VITE_AUTH_API_HOSTNAME` is not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).

@@ -15,12 +15,24 @@ resource "digitalocean_app" "this" {
       type = "PRIMARY"
     }
 
-    alert {
-      rule = "DEPLOYMENT_FAILED"
-    }
-
-    alert {
-      rule = "DOMAIN_FAILED"
+    dynamic "alert" {
+      for_each = [
+        "DEPLOYMENT_STARTED",
+        "DEPLOYMENT_LIVE",
+        "DEPLOYMENT_CANCELED",
+        "DEPLOYMENT_FAILED",
+        "DOMAIN_FAILED",
+      ]
+      content {
+        rule = alert.value
+        destinations {
+          emails = var.alert_emails
+          slack_webhooks {
+            channel = var.slack_channel
+            url     = var.slack_webhook_url
+          }
+        }
+      }
     }
 
     service {
@@ -37,18 +49,6 @@ resource "digitalocean_app" "this" {
         registry_credentials = var.ghcr_credentials
       }
 
-      # stdout and stderr go to Better Stack ("logtail" is its former name).
-      dynamic "log_destination" {
-        # for_each rejects sensitive values; only whether a token is set is revealed.
-        for_each = nonsensitive(var.log_token == null) ? [] : [1]
-        content {
-          name = "better-stack"
-          logtail {
-            token = var.log_token
-          }
-        }
-      }
-
       # Migrations run at startup, before the server listens.
       health_check {
         http_path             = "/healthz"
@@ -56,6 +56,23 @@ resource "digitalocean_app" "this" {
         period_seconds        = 10
         timeout_seconds       = 5
         failure_threshold     = 6
+      }
+
+      dynamic "alert" {
+        for_each = ["CPU_UTILIZATION", "MEM_UTILIZATION"]
+        content {
+          rule     = alert.value
+          operator = "GREATER_THAN"
+          value    = 80 # percent
+          window   = "FIVE_MINUTES"
+          destinations {
+            emails = var.alert_emails
+            slack_webhooks {
+              channel = var.slack_channel
+              url     = var.slack_webhook_url
+            }
+          }
+        }
       }
 
       env {

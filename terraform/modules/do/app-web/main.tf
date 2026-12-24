@@ -16,12 +16,24 @@ resource "digitalocean_app" "this" {
       type = "ALIAS"
     }
 
-    alert {
-      rule = "DEPLOYMENT_FAILED"
-    }
-
-    alert {
-      rule = "DOMAIN_FAILED"
+    dynamic "alert" {
+      for_each = [
+        "DEPLOYMENT_STARTED",
+        "DEPLOYMENT_LIVE",
+        "DEPLOYMENT_CANCELED",
+        "DEPLOYMENT_FAILED",
+        "DOMAIN_FAILED",
+      ]
+      content {
+        rule = alert.value
+        destinations {
+          emails = var.alert_emails
+          slack_webhooks {
+            channel = var.slack_channel
+            url     = var.slack_webhook_url
+          }
+        }
+      }
     }
 
     static_site {
@@ -84,8 +96,13 @@ resource "digitalocean_app" "this" {
     }
   }
 
-  # The Deploy DO Web workflow owns the branch after creation; an apply must not switch it back.
+  # branch: the Deploy DO Web workflow owns it after creation; an apply must not switch it back.
+  # alert: the provider never reads the destinations back, so every apply would see a change and
+  # redeploy the app. To change the alerts, see "Alerts" in the README.
   lifecycle {
-    ignore_changes = [spec[0].static_site[0].github[0].branch]
+    ignore_changes = [
+      spec[0].static_site[0].github[0].branch,
+      spec[0].alert,
+    ]
   }
 }

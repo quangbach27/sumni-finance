@@ -32,3 +32,27 @@ resource "digitalocean_database_firewall" "this" {
     }
   }
 }
+
+# Managed Postgres normally uses much of its memory on the smallest size, hence the higher limit.
+resource "digitalocean_monitor_alert" "this" {
+  for_each = {
+    cpu    = { type = "v1/dbaas/alerts/cpu_alerts", percent = 80 }
+    memory = { type = "v1/dbaas/alerts/memory_utilization_alerts", percent = 90 }
+    disk   = { type = "v1/dbaas/alerts/disk_utilization_alerts", percent = 80 }
+  }
+
+  description = "${digitalocean_database_cluster.this.name}: ${each.key} above ${each.value.percent}%"
+  type        = each.value.type
+  compare     = "GreaterThan"
+  value       = each.value.percent
+  window      = "5m"
+  entities    = [digitalocean_database_cluster.this.id]
+
+  alerts {
+    email = var.alert_emails
+    slack {
+      channel = var.slack_channel
+      url     = var.slack_webhook_url
+    }
+  }
+}
