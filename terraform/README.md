@@ -10,7 +10,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 | Database | Managed Postgres 18 (`do/database`), **private**: its firewall accepts only VPC addresses. DigitalOcean keeps a public hostname for it, but connections to that are refused |
 | Bastion | Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
 | Secrets | One DigitalOcean Secrets Manager secret holding `DB_*` and `AUTH_SECRET_KEY`, read by the backend at startup (`configs.LoadSecrets`) |
-| Logs | DigitalOcean control panel only (see [Logs](#logs)) |
+| Logs | Backend: Loki and the DigitalOcean control panel. Database: control panel only (see [Logs](#logs)) |
 | Alerts | App Platform alerts of both apps and usage alerts of the database, to Slack and email (see [Alerts](#alerts)) |
 | DNS | DigitalOcean zone (`do/domain`): CNAMEs for `www` and `api`, A/AAAA for the bare domain, which redirects to `www` |
 
@@ -23,6 +23,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
    tf() { terraform -chdir=terraform/environments/prod "$@"; }
    export DIGITALOCEAN_TOKEN=...                           # your own token, to create everything
    export TF_VAR_ghcr_credentials=... TF_VAR_secrets_token=... TF_VAR_slack_webhook_url=...
+   export TF_VAR_loki_url=... TF_VAR_loki_user=... TF_VAR_loki_password=...   # see Logs
    tf init
    ```
 4. Create the network and the database: `tf apply -target=module.vpc -target=module.database`.
@@ -76,7 +77,11 @@ psql "host=localhost port=5433 dbname=$(tf output -raw db_name) user=$(tf output
 
 ## Logs
 
-Read them in the DigitalOcean control panel: the app's Runtime Logs for the backend, database > Logs for Postgres. There is no 5xx alert.
+The backend writes JSON logs to stderr and also ships them to Loki. Query them with `{service_name="sumni-finance-backend", env="prod"} | json`. The DigitalOcean control panel has them too (the app's Runtime Logs), and the Postgres logs (database > Logs). There is no 5xx alert.
+
+- **Credentials:** the app's `LOKI_URL` (full push URL, `https://<host>/loki/api/v1/push`), `LOKI_USER` and `LOKI_PASSWORD` env vars, from `TF_VAR_loki_*`. For Grafana Cloud, the user is the numeric Loki user id and the password an access policy token with only `logs:write`.
+- **Existing app:** an apply does not add or change these variables (see [Good to know](#good-to-know)). Set them in the control panel (app > `backend` component > Environment Variables, encrypted, run time), which redeploys the app. Deploys keep them.
+- **When Loki is unreachable:** the backend keeps running and drops the lines it cannot send. Look for `loki:` lines in the Runtime Logs, which always have everything.
 
 ## Alerts
 
@@ -97,7 +102,7 @@ Both apps report started, live, cancelled and failed deployments, and failed dom
 - **Web branch:** Terraform sets it only when it creates the web app; afterwards the workflow owns it. The web app's alerts are ignored after creation too (see [Alerts](#alerts)).
 - **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`, or the next apply puts the old one back in the web app. After changing it, deploy both the backend and the web.
 - **Secret changes:** the backend reads the secret only at startup. After a change (including a database password reset), restart it from the control panel.
-- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token, the GHCR token and the Slack webhook URL in plain text. `secret:read` covers every secret in the DigitalOcean team.
+- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token, the GHCR token, the Loki credentials and the Slack webhook URL in plain text. `secret:read` covers every secret in the DigitalOcean team.
 - **GHCR token:** it must stay valid, because instances pull with it again when they restart.
 - **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them in the web app or, while its spec is not ignored, the backend. Review the plan after the first workflow deploy before applying.
 - **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.

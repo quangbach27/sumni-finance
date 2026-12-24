@@ -49,6 +49,9 @@ module "backend" {
   auth_client_id       = var.auth_client_id
   secret_name          = "${local.name}-backend"
   secrets_token        = var.secrets_token
+  loki_url             = var.loki_url
+  loki_user            = var.loki_user
+  loki_password        = var.loki_password
   alert_emails         = var.alert_emails
   slack_channel        = var.slack_channel
   slack_webhook_url    = var.slack_webhook_url
