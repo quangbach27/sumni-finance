@@ -665,8 +665,8 @@ github.com/prometheus/procfs v0.1.3/go.mod h1:lV6e/gmhEcM9IjHGsFOCxxuZ+z1YqCvr4O
 github.com/prometheus/procfs v0.6.0/go.mod h1:cz+aTbrPOrUb4q7XlbU9ygM+/jj0fzG6c1xBZuNvfVA=
 github.com/prometheus/procfs v0.7.3 h1:4jVXhlkAyzOScmCkXBTOLRLTz8EeU+eyjrwB/EPq0VU=
 github.com/prometheus/procfs v0.7.3/go.mod h1:cz+aTbrPOrUb4q7XlbU9ygM+/jj0fzG6c1xBZuNvfVA=
-github.com/quangbach27/golang-common v0.0.9 h1:Sxn0413vtZOlpm6NVs9n8cs9g4a1doK2nPjdgIOc54Y=
-github.com/quangbach27/golang-common v0.0.9/go.mod h1:941IZ4UbOwpFkz62qOB7j873BkYrA6hkXuUpJ/C63NI=
+github.com/quangbach27/golang-common v0.0.10 h1:iFBOCrk5irloIxjihXKDjzto6SJ/OpRiRzVJDjauCRU=
+github.com/quangbach27/golang-common v0.0.10/go.mod h1:941IZ4UbOwpFkz62qOB7j873BkYrA6hkXuUpJ/C63NI=
 github.com/quasilyte/go-ruleguard v0.4.5 h1:AGY0tiOT5hJX9BTdx/xBdoCubQUAE2grkqY2lSwvZcA=
 github.com/quasilyte/go-ruleguard v0.4.5/go.mod h1:Vl05zJ538vcEEwu16V/Hdu7IYZWyKSwIy4c88Ro1kRE=
 github.com/quasilyte/go-ruleguard/dsl v0.3.23 h1:lxjt5B6ZCiBeeNO8/oQsegE6fLeCzuMRoVWSkXC4uvY=
