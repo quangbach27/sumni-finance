@@ -6,7 +6,7 @@
 # Env: DO_APP_ID (of the app being deployed), AUTH_CLIENT_ID, TAG (image tag, backend only) and
 # BRANCH (branch to build, web only). In CI, the first two are variables of the GitHub environment
 # and the last two are inputs of the workflow.
-# Needs an authenticated doctl (2.20.0 or later: old versions silently drop spec fields they do not
+# Needs an authenticated doctl (2.7.0 or later: old versions silently drop spec fields they do not
 # know, such as vpc), and jq. The spec holds (encrypted) secrets: never print it.
 set -euo pipefail
 
@@ -27,7 +27,7 @@ JQ_SET_ENV='
   # Without its VPC the backend cannot reach the database.
   def require_vpc:
     if (.vpc.id // "") != "" then .
-    else error("no vpc in the app spec: doctl is too old (use 2.20.0 or later), or the app is detached from its VPC (control panel: app > Networking > Edit network)") end;
+    else error("no vpc in the app spec: doctl is too old (use 2.7.0 or later), or the app is detached from its VPC (control panel: app > Networking > Edit network)") end;
 '
 
 UPDATE_ARGS=(--wait)

@@ -57,6 +57,7 @@ jobs:
       - name: Install doctl
         uses: digitalocean/action-doctl@v2
         with:
+          version: 2.7.0
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
 
       # Compares with the active deployment, not the app spec: after a failed deploy the spec already
