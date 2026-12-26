@@ -58,6 +58,8 @@ func ResetLedgerPeriods(t *testing.T) {
 
 func StartServer(ctx context.Context) {
 	config := configs.NewConfig()
+	// All tests share one client IP and would hit the limit.
+	config.App.RateLimitPerSecond = 0
 
 	log.Init(slog.LevelInfo)
 	BaseURL = fmt.Sprintf("http://localhost:%d", config.App.Port)

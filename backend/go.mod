@@ -11,7 +11,7 @@ require (
 	github.com/lestrrat-go/httprc/v3 v3.0.6
 	github.com/lestrrat-go/jwx/v3 v3.5.2
 	github.com/oapi-codegen/runtime v1.10.0
-	github.com/quangbach27/golang-common v0.0.10
+	github.com/quangbach27/golang-common v0.0.11
 	github.com/shopspring/decimal v1.6.0
 	github.com/stretchr/testify v1.12.1
 	github.com/workos/workos-go/v11 v11.1.0

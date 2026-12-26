@@ -18,6 +18,14 @@ output "nameservers" {
   value = module.domain.nameservers
 }
 
+output "cloudflare_nameservers" {
+  value = one(module.cloudflare[*].nameservers)
+}
+
+output "cloudflare_worker_name" {
+  value = one(module.cloudflare[*].worker_name)
+}
+
 output "db_cluster_id" {
   value = module.database.cluster_id
 }
@@ -38,10 +46,11 @@ output "db_username" {
   value = module.database.username
 }
 
-output "bastion_ip" {
-  value = module.bastion.public_ip
-}
+# Uncomment together with module.bastion.
+# output "bastion_ip" {
+#   value = module.bastion.public_ip
+# }
 
-output "bastion_user" {
-  value = module.bastion.ssh_user
-}
+# output "bastion_user" {
+#   value = module.bastion.ssh_user
+# }

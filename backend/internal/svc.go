@@ -108,6 +108,13 @@ func newEchoServer(
 		func(c *commonHttp.EchoServerConfig) {
 			c.Port = config.App.Port
 			c.AllowedOrigins = config.App.CorsAllowedOrigins
+			c.ClientIPHeader = config.App.ClientIPHeader
+			c.OriginSecret = config.App.OriginSecret
+			c.RateLimitPerSecond = float64(config.App.RateLimitPerSecond)
+			// A burst without a rate is rejected, and a rate of 0 means no rate limiting.
+			if config.App.RateLimitPerSecond != 0 {
+				c.RateLimitBurst = config.App.RateLimitBurst
+			}
 			c.AuthConfig = commonHttp.AuthConfig{
 				PublicPaths:    []string{"/healthz"},
 				PublicPrefixes: []string{"/public/"},

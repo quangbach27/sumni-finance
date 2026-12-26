@@ -14,6 +14,17 @@ type AppConfig struct {
 	Port               int
 	Env                string
 	CorsAllowedOrigins []string
+	// RateLimitPerSecond is the sustained request rate allowed per client IP, counted per
+	// instance. 0 turns rate limiting off.
+	RateLimitPerSecond int
+	// RateLimitBurst is how many requests a client can send at once.
+	RateLimitBurst int
+	// ClientIPHeader names the header holding the client IP. Set it only behind a proxy that
+	// overwrites the header. Empty means the peer address.
+	ClientIPHeader string
+	// OriginSecret is sent by the proxy in front of the API; requests without it get a 403.
+	// Empty turns the check off.
+	OriginSecret string
 }
 
 type DBConfig struct {
@@ -62,6 +73,10 @@ func NewConfig() *Config {
 			Port:               getIntEnv("PORT", 4000),
 			Env:                getEnv("APP_ENV", "dev"),
 			CorsAllowedOrigins: parseOrigins(corsOrigins),
+			RateLimitPerSecond: getIntEnv("RATE_LIMIT_PER_SECOND", 20),
+			RateLimitBurst:     getIntEnv("RATE_LIMIT_BURST", 60),
+			ClientIPHeader:     getEnv("CLIENT_IP_HEADER", ""),
+			OriginSecret:       getEnv("ORIGIN_SECRET", ""),
 		},
 		DB: &DBConfig{
 			Username: getEnv("DB_USERNAME", "user"),
