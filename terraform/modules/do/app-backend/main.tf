@@ -97,6 +97,38 @@ resource "digitalocean_app" "this" {
       }
 
       env {
+        key   = "RATE_LIMIT_PER_SECOND"
+        value = tostring(var.rate_limit_per_second)
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      env {
+        key   = "RATE_LIMIT_BURST"
+        value = tostring(var.rate_limit_burst)
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      env {
+        key   = "CLIENT_IP_HEADER"
+        value = var.client_ip_header
+        scope = "RUN_TIME"
+        type  = "GENERAL"
+      }
+
+      # Left out when empty: the backend then does not check it.
+      dynamic "env" {
+        for_each = nonsensitive(var.origin_secret != "") ? [1] : []
+        content {
+          key   = "ORIGIN_SECRET"
+          value = var.origin_secret
+          scope = "RUN_TIME"
+          type  = "SECRET"
+        }
+      }
+
+      env {
         key   = "AUTH_CLIENT_ID"
         value = var.auth_client_id
         scope = "RUN_TIME"
@@ -164,7 +196,7 @@ resource "digitalocean_app" "this" {
 
   # Any spec change redeploys the app, so an apply ignores the whole spec after creation: only the
   # Deploy DO Backend workflow deploys. To change the spec from here, see "Good to know" in the README.
-  # lifecycle {
-  #   ignore_changes = [spec]
-  # }
+  lifecycle {
+    ignore_changes = [spec]
+  }
 }

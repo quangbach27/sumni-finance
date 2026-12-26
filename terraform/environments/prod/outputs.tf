@@ -18,6 +18,14 @@ output "nameservers" {
   value = module.domain.nameservers
 }
 
+output "cloudflare_nameservers" {
+  value = one(module.cloudflare[*].nameservers)
+}
+
+output "cloudflare_worker_name" {
+  value = one(module.cloudflare[*].worker_name)
+}
+
 output "db_cluster_id" {
   value = module.database.cluster_id
 }

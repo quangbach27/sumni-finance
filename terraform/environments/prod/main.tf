@@ -52,6 +52,8 @@ module "backend" {
   loki_url             = var.loki_url
   loki_user            = var.loki_user
   loki_password        = var.loki_password
+  client_ip_header     = var.api_through_cloudflare ? "X-Client-IP" : "do-connecting-ip"
+  origin_secret        = var.api_through_cloudflare ? var.origin_secret : ""
   alert_emails         = var.alert_emails
   slack_channel        = var.slack_channel
   slack_webhook_url    = var.slack_webhook_url
@@ -68,6 +70,20 @@ module "web" {
   alert_emails      = var.alert_emails
   slack_channel     = var.slack_channel
   slack_webhook_url = var.slack_webhook_url
+}
+
+# Replaces module.domain once the registrar points at Cloudflare. See "Cloudflare" in the README.
+module "cloudflare" {
+  source = "../../modules/cloudflare"
+  count  = var.cloudflare_account_id == "" ? 0 : 1
+
+  name               = local.name
+  account_id         = var.cloudflare_account_id
+  domain             = local.domain
+  cname_targets      = { www = module.web.default_hostname }
+  api_origin_host    = module.backend.default_hostname
+  origin_secret      = var.origin_secret
+  api_through_worker = var.api_through_cloudflare
 }
 
 module "domain" {

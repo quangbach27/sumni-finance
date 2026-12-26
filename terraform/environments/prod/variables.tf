@@ -28,6 +28,23 @@ variable "slack_channel" {
   type        = string
 }
 
+variable "cloudflare_account_id" {
+  description = "Cloudflare account id. Empty: Cloudflare is not used."
+  type        = string
+  default     = ""
+}
+
+variable "api_through_cloudflare" {
+  description = "Send the API through the Cloudflare Worker. Set it only once the Cloudflare zone is active."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.api_through_cloudflare || var.cloudflare_account_id != ""
+    error_message = "api_through_cloudflare needs cloudflare_account_id."
+  }
+}
+
 # Secrets: pass these as TF_VAR_<name> in the environment.
 
 variable "ghcr_credentials" {
@@ -64,4 +81,11 @@ variable "loki_password" {
   description = "Loki basic auth password (Grafana Cloud: an access policy token with only logs:write)."
   type        = string
   sensitive   = true
+}
+
+variable "origin_secret" {
+  description = "Shared by the Cloudflare Worker and the backend (ORIGIN_SECRET). Needed once cloudflare_account_id is set."
+  type        = string
+  sensitive   = true
+  default     = ""
 }

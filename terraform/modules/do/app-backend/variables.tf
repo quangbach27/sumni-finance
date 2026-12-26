@@ -101,6 +101,33 @@ variable "auth_client_id" {
   }
 }
 
+# Abuse protection
+
+variable "rate_limit_per_second" {
+  description = "Sustained requests per second allowed per client IP, counted per instance. 0 turns rate limiting off."
+  type        = number
+  default     = 20
+}
+
+variable "rate_limit_burst" {
+  description = "Requests a client IP can send at once."
+  type        = number
+  default     = 60
+}
+
+variable "client_ip_header" {
+  description = "Header holding the client IP. App Platform sets do-connecting-ip."
+  type        = string
+  default     = "do-connecting-ip"
+}
+
+variable "origin_secret" {
+  description = "Secret the proxy in front of the API sends in X-Origin-Secret. Empty turns the check off."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 # Logs
 
 variable "loki_url" {

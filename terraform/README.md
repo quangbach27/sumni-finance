@@ -13,6 +13,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 | Logs | Backend: Loki and the DigitalOcean control panel. Database: control panel only (see [Logs](#logs)) |
 | Alerts | App Platform alerts of both apps and usage alerts of the database, to Slack and email (see [Alerts](#alerts)) |
 | DNS | DigitalOcean zone (`do/domain`): CNAMEs for `www` and `api`, A/AAAA for the bare domain, which redirects to `www` |
+| API protection | Rate limit, body limit and timeouts in the backend. Optionally Cloudflare in front of the API (`cloudflare`, off by default, see [Cloudflare](#cloudflare)) |
 
 ## First-time setup
 
@@ -57,6 +58,16 @@ Both workflows are started by hand (Actions > the workflow > Run workflow; leave
 - **Deploy DO Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. Roll back by deploying an older SHA. The deploy is skipped if that tag and `AUTH_CLIENT_ID` are already running and healthy; to restart the backend, use the control panel.
 - **Deploy DO Web**: enter the branch (default `develop`); App Platform builds its latest commit. Roll back by reverting the commit and deploying again.
 
+### Applying backend spec changes
+
+This redeploys the backend.
+
+1. Comment out the `lifecycle` block in `modules/do/app-backend/main.tf`.
+2. Set `initial_image_tag` in `terraform.tfvars` to the SHA that should be running. Terraform now controls the tag too: an old value rolls the backend back.
+3. Run `tf plan -target=module.backend -out=backend.tfplan`. The app must be updated in place; changes to secrets and alerts are expected. Stop if it replaces the app, removes the VPC or changes the tag unexpectedly.
+4. Run `tf apply backend.tfplan`, then delete `environments/prod/backend.tfplan`: it contains secrets.
+5. Put the `lifecycle` block back. Without it, later applies may redeploy the backend or roll back its image.
+
 ## Connecting to the database
 
 The database cannot be reached from a laptop directly. Tunnel through the bastion:
@@ -83,6 +94,37 @@ The backend writes JSON logs to stderr and also ships them to Loki. Query them w
 - **Existing app:** an apply does not add or change these variables (see [Good to know](#good-to-know)). Set them in the control panel (app > `backend` component > Environment Variables, encrypted, run time), which redeploys the app. Deploys keep them.
 - **When Loki is unreachable:** the backend keeps running and drops the lines it cannot send. Look for `loki:` lines in the Runtime Logs, which always have everything.
 
+## API protection
+
+The backend limits each client IP to `RATE_LIMIT_PER_SECOND` (20) with bursts of `RATE_LIMIT_BURST` (60), answered with 429, and bodies to 1 MiB (413). Limits are counted per instance. `/healthz` is exempt.
+
+- **`CLIENT_IP_HEADER` must be set** (`do-connecting-ip`, or `X-Client-IP` behind Cloudflare). Without it the backend sees only the ingress address, so all users share one limit.
+- **Existing app:** a normal apply does not add these variables. Add them with a [backend spec apply](#applying-backend-spec-changes), which can deploy the first image with rate limiting at the same time.
+- **During a flood, without Cloudflare:** turn on **Enhanced threat protection** (app > Settings) and check web login, API calls and `/healthz`, since it may challenge them. Turn it off afterwards.
+
+## Cloudflare
+
+`browser -> WAF and rate limit -> Worker on api.deadun.site -> <app>.ondigitalocean.app`
+
+The WAF blocks every API path except `/api/*`, `/public/*` (webhooks) and `/healthz`: any other new path must be added to `api_paths` in `modules/cloudflare/main.tf`, which the rate limit uses too. The Worker adds `X-Client-IP` and `X-Origin-Secret`; the backend answers 403 to requests without the secret, so nobody can go around Cloudflare. `www` and the bare domain are not proxied. Keep **Bot Fight Mode** off: on the Free plan it cannot be limited to some paths and may challenge API calls. Workers Free allows 100,000 requests a day.
+
+### Moving to Cloudflare
+
+Review `tf plan` before each apply.
+
+1. In Cloudflare, use any account (do not add the domain by hand) and open **Compute > Workers & Pages** once to choose the account's `workers.dev` subdomain. Create an API token (User settings > API tokens, from scratch) with Edit on: Workers Scripts (account); Zone, Zone Settings, DNS, Zone WAF, SSL and Certificates, Workers Routes (all zones of the account, since this one does not exist yet). Export it as `CLOUDFLARE_API_TOKEN`. In `terraform.tfvars`, set `cloudflare_account_id` and `origin_secret` (from `openssl rand -hex 32`).
+2. Compare all current DNS records (email MX and TXT, WorkOS) with `extra_records` of the `cloudflare` module, and add the missing ones. Run `tf init`, then `tf apply -target=module.cloudflare`. Nothing changes for users. The target includes the two apps it depends on: stop if the plan changes them.
+3. Check that DNSSEC is off, then set the `cloudflare_nameservers` output at the registrar. Wait until the zone is active, then about a day more, since resolvers may cache the old nameservers.
+4. Test the Worker: `curl -i https://<cloudflare_worker_name output>.<account subdomain>.workers.dev/api/v1/organizations` answers 401 (from the backend).
+5. Set `api_through_cloudflare = true` and run `tf apply -target=module.cloudflare`, with `ignore_changes` of the backend still active. The API is unreachable until its certificate is ready. If the apply fails because the hostname already has a DNS record, run it again.
+6. At least 35 minutes later, do a [backend spec apply](#applying-backend-spec-changes): it sets `CLIENT_IP_HEADER=X-Client-IP` and `ORIGIN_SECRET` together. Not sooner: the old DNS record is cached for up to 30 minutes, and clients that still use it would get 403. Until then all users share one rate limit.
+7. Check that `https://api.deadun.site/.env` is blocked, `https://<app>.ondigitalocean.app/api/v1/organizations` answers 403, and the web app works.
+8. After a few days, remove `api.deadun.site` from the backend app (control panel: app > Networking > Domains), and `module.domain` and the `domain` block of `app-backend` from Terraform. App Platform cannot renew its certificate for a domain behind another CDN.
+
+**Rollback (before step 8):** set `api_through_cloudflare = false` and do a [backend spec apply](#applying-backend-spec-changes) first, which removes `ORIGIN_SECRET`. Once it is live, put `ignore_changes` back and run `tf apply -target=module.cloudflare`.
+
+**Rotating the secret:** remove `ORIGIN_SECRET` from the app in the control panel, change `origin_secret` and run `tf apply -target=module.cloudflare`, then set the new value on the app (encrypted).
+
 ## Alerts
 
 Both apps report started, live, cancelled and failed deployments, and failed domains. The backend also reports CPU or memory above 80% for 5 minutes. The database reports CPU or disk above 80%, or memory above 90%, for 5 minutes. Everything goes to `slack_channel` and `alert_emails`.
@@ -98,7 +140,7 @@ Both apps report started, live, cancelled and failed deployments, and failed dom
 
 ## Good to know
 
-- **Backend app spec:** Terraform sets it only when it creates the app, so an apply never redeploys the backend. Later changes to it in Terraform (env vars, instance size, tokens, domain, alerts) are ignored without a warning. To apply one, set `ignore_changes` in `modules/do/app-backend/main.tf` to `[spec[0].service[0].image[0].tag]` for that apply (this redeploys the app), then put `[spec]` back.
+- **Backend app spec:** Terraform sets it only when it creates the app, so a normal apply never redeploys the backend. Later changes to it in Terraform (env vars, instance size, tokens, domain, alerts) are ignored without a warning. To apply one, see [Applying backend spec changes](#applying-backend-spec-changes).
 - **Web branch:** Terraform sets it only when it creates the web app; afterwards the workflow owns it. The web app's alerts are ignored after creation too (see [Alerts](#alerts)).
 - **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`, or the next apply puts the old one back in the web app. After changing it, deploy both the backend and the web.
 - **Secret changes:** the backend reads the secret only at startup. After a change (including a database password reset), restart it from the control panel.
