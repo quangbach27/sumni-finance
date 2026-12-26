@@ -8,7 +8,7 @@ Modules in `terraform/modules/do`, wired together in `terraform/environments/pro
 | Web | Separate App Platform app (`do/app-web`): a static site built from `web/` in the GitHub repo, at `https://www.deadun.site` |
 | Network | One VPC (`do/vpc`, `10.100.0.0/20`) shared by the backend, the database and the bastion |
 | Database | Managed Postgres 18 (`do/database`), **private**: its firewall accepts only VPC addresses. DigitalOcean keeps a public hostname for it, but connections to that are refused |
-| Bastion | Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
+| Bastion | Off by default (see [Connecting to the database](#connecting-to-the-database)). Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
 | Secrets | One DigitalOcean Secrets Manager secret holding `DB_*` and `AUTH_SECRET_KEY`, read by the backend at startup (`configs.LoadSecrets`) |
 | Logs | Backend: Loki and the DigitalOcean control panel. Database: control panel only (see [Logs](#logs)) |
 | Alerts | App Platform alerts of both apps and usage alerts of the database, to Slack and email (see [Alerts](#alerts)) |
@@ -70,7 +70,17 @@ This redeploys the backend.
 
 ## Connecting to the database
 
-The database cannot be reached from a laptop directly. Tunnel through the bastion:
+The database cannot be reached from a laptop directly, only through a tunnel over the bastion. The bastion is off by default: its code is commented out in `environments/prod`. Always keep `-target`, so nothing else changes.
+
+**Turn it on:**
+
+1. Uncomment `module "bastion"` in `main.tf`, and `bastion_ip` and `bastion_user` in `outputs.tf`.
+2. Set `bastion_ssh_allowed_cidrs` in `terraform.tfvars` to your current address (`curl -4 ifconfig.me`, plus `/32`).
+3. Run `tf init`, then `tf apply -target=module.bastion` (3 to add). Wait a few minutes for its first start. It gets a new address each time.
+
+**Turn it off when finished:** comment the same blocks out again and run `tf apply -target=module.bastion` (3 to destroy). It holds no data.
+
+**Open the tunnel:**
 
 ```sh
 tf() { terraform -chdir=terraform/environments/prod "$@"; }

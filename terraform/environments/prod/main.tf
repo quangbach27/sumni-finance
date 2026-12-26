@@ -26,15 +26,16 @@ module "database" {
   slack_webhook_url = var.slack_webhook_url
 }
 
-module "bastion" {
-  source = "../../modules/do/bastion"
-
-  name              = local.name
-  vpc_id            = module.vpc.id
-  vpc_ip_range      = module.vpc.ip_range
-  ssh_public_key    = var.bastion_ssh_public_key
-  ssh_allowed_cidrs = var.bastion_ssh_allowed_cidrs
-}
+# Off by default. To use it, see "Connecting to the database" in the README.
+# module "bastion" {
+#   source = "../../modules/do/bastion"
+#
+#   name              = local.name
+#   vpc_id            = module.vpc.id
+#   vpc_ip_range      = module.vpc.ip_range
+#   ssh_public_key    = var.bastion_ssh_public_key
+#   ssh_allowed_cidrs = var.bastion_ssh_allowed_cidrs
+# }
 
 module "backend" {
   source = "../../modules/do/app-backend"

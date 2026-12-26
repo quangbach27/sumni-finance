@@ -46,10 +46,11 @@ output "db_username" {
   value = module.database.username
 }
 
-output "bastion_ip" {
-  value = module.bastion.public_ip
-}
+# Uncomment together with module.bastion.
+# output "bastion_ip" {
+#   value = module.bastion.public_ip
+# }
 
-output "bastion_user" {
-  value = module.bastion.ssh_user
-}
+# output "bastion_user" {
+#   value = module.bastion.ssh_user
+# }
