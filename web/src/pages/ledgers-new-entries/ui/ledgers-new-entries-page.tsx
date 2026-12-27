@@ -2,11 +2,13 @@ import { useState } from 'react';
 
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeftIcon, LockIcon, PlusIcon } from 'lucide-react';
+import { ArrowLeftIcon, BookOpenIcon, ListTreeIcon, LockIcon, PlusIcon } from 'lucide-react';
 
 import { categoryQueries, ledgerEntryQueries, ledgerQueries } from '@/entities/ledgers';
 
+import { useIsMobile } from '@/shared/lib/hooks/use-mobile';
 import { getErrorMessage } from '@/shared/model/error-message';
+import { ContentLayout } from '@/shared/ui/layout/content-layout';
 import { Button } from '@/shared/ui/shadcn/button';
 import {
   Empty,
@@ -19,15 +21,16 @@ import {
 import { toast } from '@/shared/ui/shadcn/toast';
 
 import { usePostLedgerEntries } from '../api/use-post-ledger-entries';
+import { getSaveTargetLabel } from '../lib/fund-source-label';
 import { isRowEmpty } from '../model/draft-row';
 import { type EntryRowSchema, entryRowSchema } from '../model/schema';
 import { useEntriesDraft } from '../model/use-entries-draft';
 
-import { BalanceSummary, CompactBalanceSummary } from './balance-summary';
+import { CompactBalanceSummary } from './balance-summary';
 import { ConfirmSaveDialog } from './confirm-save-dialog';
 import { DiscardDraftDialog } from './discard-draft-dialog';
 import { EntriesGrid } from './entries-grid';
-import { FundSourceSelect } from './fund-source-select';
+import { FundSourceBar } from './fund-source-bar';
 
 const route = getRouteApi('/_app/ledgers_/$uuid/entries/new');
 
@@ -35,6 +38,7 @@ const route = getRouteApi('/_app/ledgers_/$uuid/entries/new');
 export function LedgersNewEntriesPage() {
   const { uuid: periodUuid } = route.useParams();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const { data: period } = useSuspenseQuery(ledgerQueries.detail(periodUuid));
   const { data: categories } = useSuspenseQuery(categoryQueries.list());
   const [fundSourceUuid, setFundSourceUuid] = useState(
@@ -152,7 +156,42 @@ export function LedgersNewEntriesPage() {
   };
 
   return (
-    <section className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col md:gap-5 md:p-6">
+    <ContentLayout
+      // Fills the content area, so the grid can take the height left between header and footer.
+      className="flex min-h-0 flex-1 flex-col p-0 md:gap-5 md:p-6"
+      title="Ghi bút toán"
+      // On mobile these are in the title bar: the layout's bottom bar would cover the save footer.
+      additionalActions={
+        !isMobile && (
+          <>
+            <Button
+              variant="outline"
+              size="lg"
+              nativeButton={false}
+              render={<Link to="/ledgers/categories" />}
+            >
+              <ListTreeIcon data-icon="inline-start" />
+              Danh mục
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              nativeButton={false}
+              render={
+                <Link
+                  to="/ledgers/$uuid/entries"
+                  params={{ uuid: periodUuid }}
+                  search={{ fundSourceUuid }}
+                />
+              }
+            >
+              <BookOpenIcon data-icon="inline-start" />
+              Xem bút toán
+            </Button>
+          </>
+        )
+      }
+    >
       {/* Mobile title bar */}
       <div className="relative flex h-14 shrink-0 items-center justify-center border-b px-4 md:hidden">
         <Button
@@ -166,18 +205,41 @@ export function LedgersNewEntriesPage() {
           <ArrowLeftIcon />
         </Button>
         <h1 className="text-lg font-bold">Ghi bút toán</h1>
+        <div className="absolute right-2 flex">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Danh mục"
+            nativeButton={false}
+            render={<Link to="/ledgers/categories" />}
+          >
+            <ListTreeIcon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Xem bút toán"
+            nativeButton={false}
+            render={
+              <Link
+                to="/ledgers/$uuid/entries"
+                params={{ uuid: periodUuid }}
+                search={{ fundSourceUuid }}
+              />
+            }
+          >
+            <BookOpenIcon />
+          </Button>
+        </div>
       </div>
 
-      <div className="flex shrink-0 flex-col gap-4 border-b p-4 md:flex-row md:items-end md:justify-between md:gap-6 md:border-0 md:p-0">
-        <div className="flex flex-col gap-4">
-          <h1 className="hidden text-4xl font-bold md:block">Ghi bút toán</h1>
-          <FundSourceSelect
-            periodUuid={periodUuid}
-            value={fundSourceUuid}
-            onChange={setFundSourceUuid}
-          />
-        </div>
-        <BalanceSummary className="hidden md:flex" {...balances} />
+      <div className="shrink-0 p-4 md:p-0">
+        <FundSourceBar
+          periodUuid={periodUuid}
+          fundSourceUuid={fundSourceUuid}
+          onFundSourceChange={setFundSourceUuid}
+          {...balances}
+        />
       </div>
 
       <EntriesGrid
@@ -198,7 +260,7 @@ export function LedgersNewEntriesPage() {
           <PlusIcon data-icon="inline-start" />
           Thêm 10 dòng
         </Button>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="outline"
             size="lg"
@@ -210,11 +272,14 @@ export function LedgersNewEntriesPage() {
           </Button>
           <Button
             size="lg"
-            className="max-md:h-12 max-md:flex-1 max-md:text-base"
+            className="min-w-0 shrink max-md:h-12 max-md:flex-1 max-md:text-base"
             disabled={filledRows.length === 0 || isPending}
             onClick={handleSave}
           >
-            Lưu {filledRows.length} bút toán
+            <span className="truncate">
+              Lưu {filledRows.length} bút toán
+              {fundSource && ` vào ${getSaveTargetLabel(fundSource)}`}
+            </span>
           </Button>
         </div>
       </div>
@@ -233,6 +298,6 @@ export function LedgersNewEntriesPage() {
         fundSourceName={fundSource?.name}
         {...balances}
       />
-    </section>
+    </ContentLayout>
   );
 }

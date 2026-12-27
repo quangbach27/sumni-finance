@@ -40,7 +40,15 @@ export function ContentLayout({
       {showMobileBar && (
         <>
           <ScrollRevealBarSpacer />
-          <ScrollRevealBar className="flex gap-3 *:flex-1">{additionalActions}</ScrollRevealBar>
+          {/* Three or more buttons don't fit side by side on a phone, so they stack icon over label. */}
+          <ScrollRevealBar
+            className={cn(
+              'flex gap-3 *:flex-1',
+              'has-[>:nth-child(3)]:gap-2 has-[>:nth-child(3)]:*:h-12 has-[>:nth-child(3)]:*:flex-col has-[>:nth-child(3)]:*:gap-1 has-[>:nth-child(3)]:*:text-xs',
+            )}
+          >
+            {additionalActions}
+          </ScrollRevealBar>
         </>
       )}
     </section>
