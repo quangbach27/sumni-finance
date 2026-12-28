@@ -2,7 +2,12 @@ import { fromIsoDate, todayInAppZone } from '@/shared/lib/iso-date';
 import type { DateRange } from '@/shared/ui/date-range-picker';
 import { rangeLabel, rangeShortLabel } from '@/shared/ui/date-range-picker/lib';
 
-export type FilterOption = { value: string; label: string };
+export type FilterOption = {
+  value: string;
+  label: string;
+  /** Shown after the label in the desktop dropdown. */
+  count?: number;
+};
 
 export type FilterConfig =
   | {
@@ -12,7 +17,15 @@ export type FilterConfig =
       /** Shown but not usable, e.g. while the API has no search param. */
       disabled?: boolean;
     }
-  | { type: 'select'; key: string; label: string; options: FilterOption[] }
+  | {
+      type: 'select';
+      key: string;
+      label: string;
+      options: FilterOption[];
+      /** The option that clears the filter; "Tất cả" by default. */
+      allLabel?: string;
+      allCount?: number;
+    }
   /** Stored as `fromDate` / `toDate` (`yyyy-MM-dd`). */
   | { type: 'dateRange'; label?: string };
 

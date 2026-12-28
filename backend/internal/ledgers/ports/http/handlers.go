@@ -820,6 +820,38 @@ func (h *Handlers) UpdateMember(ctx context.Context, request UpdateMemberRequest
 	return UpdateMember204Response{}, nil
 }
 
+func (h *Handlers) ActivateMember(ctx context.Context, request ActivateMemberRequestObject) (ActivateMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.commandHandlers.ActivateMember(ctx, commands.ActivateMember{
+		Session:    session,
+		MemberUUID: request.MemberUuid,
+	}); err != nil {
+		return nil, err
+	}
+
+	return ActivateMember204Response{}, nil
+}
+
+func (h *Handlers) DeactivateMember(ctx context.Context, request DeactivateMemberRequestObject) (DeactivateMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.commandHandlers.DeactivateMember(ctx, commands.DeactivateMember{
+		Session:    session,
+		MemberUUID: request.MemberUuid,
+	}); err != nil {
+		return nil, err
+	}
+
+	return DeactivateMember204Response{}, nil
+}
+
 func (h *Handlers) ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error) {
 	session, err := sessionFromRequest(ctx)
 	if err != nil {
@@ -883,10 +915,11 @@ func (h *Handlers) ListMemberGroups(ctx context.Context, request ListMemberGroup
 	items := make([]MemberGroupListItem, 0, len(groups))
 	for _, g := range groups {
 		items = append(items, MemberGroupListItem{
-			Uuid:        models.MemberGroupUUID{UUID: common.MustUUIDFromString(g.UUID)},
-			GroupType:   g.GroupType,
-			DisplayName: g.DisplayName,
-			MemberCount: g.MemberCount,
+			Uuid:             models.MemberGroupUUID{UUID: common.MustUUIDFromString(g.UUID)},
+			GroupType:        g.GroupType,
+			DisplayName:      g.DisplayName,
+			MemberCount:      g.MemberCount,
+			TotalMemberCount: g.TotalMemberCount,
 		})
 	}
 

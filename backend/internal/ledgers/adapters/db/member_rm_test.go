@@ -144,13 +144,13 @@ func TestMemberReadModel_ListMemberGroups(t *testing.T) {
 	add(orgID, inactive, false)
 	add(otherOrgID, foreign, true)
 
-	t.Run("sorted groups of the org with their active members counted", func(t *testing.T) {
+	t.Run("sorted groups of the org with their active and total members counted", func(t *testing.T) {
 		groups, err := readModel.ListMemberGroups(ctx, orgID)
 		require.NoError(t, err)
 		assert.Equal(t, []queries.MemberGroup{
-			{UUID: inactive.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "campus B", MemberCount: 0},
-			{UUID: empty.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "Đà Nẵng", MemberCount: 0},
-			{UUID: finance.UUID().String(), GroupType: models.MemberGroupTypeDepartment, DisplayName: "Finance", MemberCount: 2},
+			{UUID: inactive.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "campus B", MemberCount: 0, TotalMemberCount: 1},
+			{UUID: empty.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "Đà Nẵng", MemberCount: 0, TotalMemberCount: 0},
+			{UUID: finance.UUID().String(), GroupType: models.MemberGroupTypeDepartment, DisplayName: "Finance", MemberCount: 2, TotalMemberCount: 3},
 		}, groups)
 	})
 

@@ -112,6 +112,29 @@ func updateMember(
 	return resp
 }
 
+// setMemberActive calls the activate or the deactivate endpoint.
+func setMemberActive(
+	t *testing.T,
+	clients *utils.TestClients,
+	id models.MemberUUID,
+	active bool,
+	editors ...ledgersClients.RequestEditorFn,
+) (int, *ledgersClients.ErrorResponse, []byte) {
+	t.Helper()
+
+	if active {
+		resp, err := clients.Ledgers.ActivateMemberWithResponse(context.Background(), id, editors...)
+		require.NoError(t, err)
+
+		return resp.StatusCode(), resp.JSON404, resp.Body
+	}
+
+	resp, err := clients.Ledgers.DeactivateMemberWithResponse(context.Background(), id, editors...)
+	require.NoError(t, err)
+
+	return resp.StatusCode(), resp.JSON404, resp.Body
+}
+
 func updateMemberGroup(
 	t *testing.T,
 	clients *utils.TestClients,
@@ -340,6 +363,31 @@ func TestMembers(t *testing.T) {
 		requireSlug(t, resp.StatusCode(), resp.JSON404, resp.Body, http.StatusNotFound, "member-not-found")
 		assert.Equal(t, before, readStoredMember(t, id))
 	})
+
+	t.Run("deactivate and activate change only the active flag and can be repeated", func(t *testing.T) {
+		want := readStoredMember(t, id)
+
+		for _, active := range []bool{false, false, true, true} {
+			status, _, body := setMemberActive(t, clients, id, active, utils.AuthEditorFn(token))
+			require.Equal(t, http.StatusNoContent, status, "body: %s", string(body))
+			want.Active = active
+			require.Equal(t, want, readStoredMember(t, id))
+		}
+	})
+
+	t.Run("an unknown member and another org's member can't be activated or deactivated", func(t *testing.T) {
+		before := readStoredMember(t, id)
+
+		for _, active := range []bool{false, true} {
+			status, errResp, body := setMemberActive(t, clients, models.MemberUUID{UUID: common.NewUUIDv7()}, active, utils.AuthEditorFn(token))
+			requireSlug(t, status, errResp, body, http.StatusNotFound, "member-not-found")
+
+			status, errResp, body = setMemberActive(t, clients, id, active, utils.AuthEditorFn(otherToken))
+			requireSlug(t, status, errResp, body, http.StatusNotFound, "member-not-found")
+		}
+
+		assert.Equal(t, before, readStoredMember(t, id))
+	})
 }
 
 func TestMembers_Permissions(t *testing.T) {
@@ -355,7 +403,7 @@ func TestMembers_Permissions(t *testing.T) {
 	require.Equal(t, http.StatusCreated, created.StatusCode(), "body: %s", string(created.Body))
 	member := created.JSON201.MemberUuids[0]
 
-	// statuses calls the four endpoints with valid requests.
+	// statuses calls the six write endpoints with valid requests.
 	statuses := func(t *testing.T, editors ...ledgersClients.RequestEditorFn) []int {
 		t.Helper()
 
@@ -372,17 +420,23 @@ func TestMembers_Permissions(t *testing.T) {
 		memberUpdate, err := clients.Ledgers.UpdateMemberWithResponse(ctx, member, ledgersClients.UpdateMemberRequest{FullName: new("X")}, editors...)
 		require.NoError(t, err)
 
-		return []int{groups.StatusCode(), groupUpdate.StatusCode(), newMember.StatusCode(), memberUpdate.StatusCode()}
+		activated, _, _ := setMemberActive(t, clients, member, true, editors...)
+		deactivated, _, _ := setMemberActive(t, clients, member, false, editors...)
+
+		return []int{
+			groups.StatusCode(), groupUpdate.StatusCode(), newMember.StatusCode(), memberUpdate.StatusCode(),
+			activated, deactivated,
+		}
 	}
 
 	for _, role := range []shared.Role{shared.RoleOfficeAccountant, shared.RoleOfficeViewer} {
 		t.Run(role.String()+" is forbidden", func(t *testing.T) {
-			assert.Equal(t, []int{403, 403, 403, 403}, statuses(t, utils.AuthEditorFn(newOrgRoleToken(orgID, role))))
+			assert.Equal(t, []int{403, 403, 403, 403, 403, 403}, statuses(t, utils.AuthEditorFn(newOrgRoleToken(orgID, role))))
 		})
 	}
 
 	t.Run("no token is unauthorized", func(t *testing.T) {
-		assert.Equal(t, []int{401, 401, 401, 401}, statuses(t))
+		assert.Equal(t, []int{401, 401, 401, 401, 401, 401}, statuses(t))
 	})
 }
 
@@ -406,9 +460,8 @@ func TestListMembers(t *testing.T) {
 	create(first, "Trần Bình", nil)
 	an := create(second, "Lê An", nil)
 
-	// There is no endpoint to deactivate a member yet.
-	_, err := utils.DB.Exec(ctx, "UPDATE ledgers.members SET active = false WHERE uuid = $1", an)
-	require.NoError(t, err)
+	status, _, body := setMemberActive(t, clients, an, false, utils.AuthEditorFn(token))
+	require.Equal(t, http.StatusNoContent, status, "body: %s", string(body))
 
 	list := func(t *testing.T, token string, params ledgersClients.ListMembersParams) *ledgersClients.ListMembersClientResponse {
 		t.Helper()
@@ -494,10 +547,14 @@ func TestListMemberGroups(t *testing.T) {
 
 	second := createMemberGroup(t, clients, token, "Campus B")
 	first := createMemberGroup(t, clients, token, "Campus A")
-	for _, name := range []string{"An", "Bình"} {
-		resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: first, FullName: name})
-		require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
-	}
+	members := createMembers(t, clients, token,
+		ledgersClients.MemberInput{MemberGroupUuid: first, FullName: "An"},
+		ledgersClients.MemberInput{MemberGroupUuid: first, FullName: "Bình"},
+		ledgersClients.MemberInput{MemberGroupUuid: first, FullName: "Chi"},
+	)
+	require.Equal(t, http.StatusCreated, members.StatusCode(), "body: %s", string(members.Body))
+	status, _, body := setMemberActive(t, clients, members.JSON201.MemberUuids[2], false, utils.AuthEditorFn(token))
+	require.Equal(t, http.StatusNoContent, status, "body: %s", string(body))
 
 	list := func(t *testing.T, editors ...ledgersClients.RequestEditorFn) *ledgersClients.ListMemberGroupsClientResponse {
 		t.Helper()
@@ -513,8 +570,8 @@ func TestListMemberGroups(t *testing.T) {
 			resp := list(t, utils.AuthEditorFn(newOrgRoleToken(orgID, role)))
 			require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
 			assert.Equal(t, ledgersClients.ListMemberGroupsResponse{Items: []ledgersClients.MemberGroupListItem{
-				{Uuid: first, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus A", MemberCount: 2},
-				{Uuid: second, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus B", MemberCount: 0},
+				{Uuid: first, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus A", MemberCount: 2, TotalMemberCount: 3},
+				{Uuid: second, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus B", MemberCount: 0, TotalMemberCount: 0},
 			}}, *resp.JSON200)
 		})
 	}

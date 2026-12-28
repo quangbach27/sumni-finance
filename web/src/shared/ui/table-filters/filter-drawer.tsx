@@ -186,26 +186,27 @@ export function FilterDrawer({ activeCount }: FilterDrawerProps) {
                             });
                           }}
                         >
-                          {[{ value: ALL_VALUE, label: ALL_LABEL }, ...filter.options].map(
-                            (option) => (
-                              <ToggleGroupItem
-                                key={option.value}
-                                value={option.value}
-                                className="border-border bg-background hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary h-10 touch-manipulation rounded-full border px-4 text-sm transition-colors duration-100 aria-pressed:font-semibold"
-                              >
-                                {/* The hidden bold copy reserves the pressed width, so a tap never re-wraps the row. */}
-                                <span className="grid">
-                                  <span
-                                    aria-hidden
-                                    className="invisible col-start-1 row-start-1 font-semibold"
-                                  >
-                                    {option.label}
-                                  </span>
-                                  <span className="col-start-1 row-start-1">{option.label}</span>
+                          {[
+                            { value: ALL_VALUE, label: filter.allLabel ?? ALL_LABEL },
+                            ...filter.options,
+                          ].map((option) => (
+                            <ToggleGroupItem
+                              key={option.value}
+                              value={option.value}
+                              className="border-border bg-background hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary h-10 touch-manipulation rounded-full border px-4 text-sm transition-colors duration-100 aria-pressed:font-semibold"
+                            >
+                              {/* The hidden bold copy reserves the pressed width, so a tap never re-wraps the row. */}
+                              <span className="grid">
+                                <span
+                                  aria-hidden
+                                  className="invisible col-start-1 row-start-1 font-semibold"
+                                >
+                                  {option.label}
                                 </span>
-                              </ToggleGroupItem>
-                            ),
-                          )}
+                                <span className="col-start-1 row-start-1">{option.label}</span>
+                              </span>
+                            </ToggleGroupItem>
+                          ))}
                         </ToggleGroup>
                       </section>
                     );

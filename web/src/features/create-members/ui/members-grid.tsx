@@ -18,7 +18,7 @@ import {
   keyColumn,
 } from 'react-datasheet-grid';
 
-import { memberGroupQueries, type MemberGroupType } from '@/entities/ledgers';
+import { memberGroupQueries, type MemberGroupType } from '@/entities/members';
 
 import {
   RowErrorsContext,

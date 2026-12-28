@@ -405,8 +405,11 @@ type MemberGroupListItem struct {
 	GroupType   MemberGroupType `json:"group_type"`
 
 	// MemberCount Number of active members in the group.
-	MemberCount int             `json:"member_count"`
-	Uuid        MemberGroupUUID `json:"uuid"`
+	MemberCount int `json:"member_count"`
+
+	// TotalMemberCount Number of members in the group, active and inactive.
+	TotalMemberCount int             `json:"total_member_count"`
+	Uuid             MemberGroupUUID `json:"uuid"`
 }
 
 // MemberGroupRef defines model for MemberGroupRef.
@@ -727,6 +730,12 @@ type ServerInterface interface {
 	// UpdateMember Update a member
 	// (PATCH /api/v1/members/{member_uuid})
 	UpdateMember(ctx *echo.Context, memberUuid MemberUUID) error
+	// ActivateMember Activate a member
+	// (POST /api/v1/members/{member_uuid}/activate)
+	ActivateMember(ctx *echo.Context, memberUuid MemberUUID) error
+	// DeactivateMember Deactivate a member
+	// (POST /api/v1/members/{member_uuid}/deactivate)
+	DeactivateMember(ctx *echo.Context, memberUuid MemberUUID) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -1207,6 +1216,38 @@ func (w *ServerInterfaceWrapper) UpdateMember(ctx *echo.Context) error {
 	return err
 }
 
+// ActivateMember converts echo context to params.
+func (w *ServerInterfaceWrapper) ActivateMember(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "member_uuid" -------------
+	var memberUuid MemberUUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_uuid", ctx.Param("member_uuid"), &memberUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ActivateMember(ctx, memberUuid)
+	return err
+}
+
+// DeactivateMember converts echo context to params.
+func (w *ServerInterfaceWrapper) DeactivateMember(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "member_uuid" -------------
+	var memberUuid MemberUUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_uuid", ctx.Param("member_uuid"), &memberUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeactivateMember(ctx, memberUuid)
+	return err
+}
+
 // This is a simple interface which specifies echo.Route addition functions which
 // are present on both echo.Echo and echo.Group, since we want to allow using
 // either of them for path registration
@@ -1281,6 +1322,8 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/api/v1/members", wrapper.ListMembers, options.OperationMiddlewares["listMembers"]...)
 	router.POST(options.BaseURL+"/api/v1/members", wrapper.CreateMembers, options.OperationMiddlewares["createMembers"]...)
 	router.PATCH(options.BaseURL+"/api/v1/members/:member_uuid", wrapper.UpdateMember, options.OperationMiddlewares["updateMember"]...)
+	router.POST(options.BaseURL+"/api/v1/members/:member_uuid/activate", wrapper.ActivateMember, options.OperationMiddlewares["activateMember"]...)
+	router.POST(options.BaseURL+"/api/v1/members/:member_uuid/deactivate", wrapper.DeactivateMember, options.OperationMiddlewares["deactivateMember"]...)
 
 }
 
@@ -3397,6 +3440,182 @@ func (response UpdateMember500JSONResponse) VisitUpdateMemberResponse(w http.Res
 	return err
 }
 
+type ActivateMemberRequestObject struct {
+	MemberUuid MemberUUID `json:"member_uuid"`
+}
+
+type ActivateMemberResponseObject interface {
+	VisitActivateMemberResponse(w http.ResponseWriter) error
+}
+
+type ActivateMember204Response struct {
+}
+
+func (response ActivateMember204Response) VisitActivateMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ActivateMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ActivateMember400JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ActivateMember401JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ActivateMember403JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ActivateMember404JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ActivateMember500JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMemberRequestObject struct {
+	MemberUuid MemberUUID `json:"member_uuid"`
+}
+
+type DeactivateMemberResponseObject interface {
+	VisitDeactivateMemberResponse(w http.ResponseWriter) error
+}
+
+type DeactivateMember204Response struct {
+}
+
+func (response DeactivateMember204Response) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeactivateMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeactivateMember400JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeactivateMember401JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeactivateMember403JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeactivateMember404JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response DeactivateMember500JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListCategories List all categories
@@ -3480,6 +3699,12 @@ type StrictServerInterface interface {
 	// UpdateMember Update a member
 	// (PATCH /api/v1/members/{member_uuid})
 	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
+	// ActivateMember Activate a member
+	// (POST /api/v1/members/{member_uuid}/activate)
+	ActivateMember(ctx context.Context, request ActivateMemberRequestObject) (ActivateMemberResponseObject, error)
+	// DeactivateMember Deactivate a member
+	// (POST /api/v1/members/{member_uuid}/deactivate)
+	DeactivateMember(ctx context.Context, request DeactivateMemberRequestObject) (DeactivateMemberResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx *echo.Context, request any) (any, error)
@@ -4421,6 +4646,56 @@ func (sh *strictHandler) UpdateMember(ctx *echo.Context, memberUuid MemberUUID) 
 		return err
 	} else if validResponse, ok := response.(UpdateMemberResponseObject); ok {
 		return validResponse.VisitUpdateMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ActivateMember operation middleware
+func (sh *strictHandler) ActivateMember(ctx *echo.Context, memberUuid MemberUUID) error {
+	var request ActivateMemberRequestObject
+
+	request.MemberUuid = memberUuid
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ActivateMember(ctx.Request().Context(), request.(ActivateMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActivateMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ActivateMemberResponseObject); ok {
+		return validResponse.VisitActivateMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// DeactivateMember operation middleware
+func (sh *strictHandler) DeactivateMember(ctx *echo.Context, memberUuid MemberUUID) error {
+	var request DeactivateMemberRequestObject
+
+	request.MemberUuid = memberUuid
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeactivateMember(ctx.Request().Context(), request.(DeactivateMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeactivateMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(DeactivateMemberResponseObject); ok {
+		return validResponse.VisitDeactivateMemberResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

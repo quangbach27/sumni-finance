@@ -94,19 +94,19 @@ WHERE m.org_id = @org_id
     ) > 0
   );
 
--- Only active members are counted. The active filter is in the join, so groups
--- without active members are kept with a count of 0.
+-- member_count counts active members only, total_member_count all of them. Groups
+-- without members are kept with counts of 0.
 -- name: ListMemberGroups :many
 SELECT
     g.uuid,
     g.group_type,
     g.display_name,
-    count(m.uuid) AS member_count
+    count(m.uuid) FILTER (WHERE m.active) AS member_count,
+    count(m.uuid) AS total_member_count
 FROM ledgers.member_groups g
 LEFT JOIN ledgers.members m
   ON m.org_id = g.org_id
   AND m.member_group_uuid = g.uuid
-  AND m.active
 WHERE g.org_id = @org_id
 GROUP BY g.uuid
 ORDER BY lower(unaccent(g.display_name)), g.uuid;

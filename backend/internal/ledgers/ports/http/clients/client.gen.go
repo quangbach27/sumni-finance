@@ -407,8 +407,11 @@ type MemberGroupListItem struct {
 	GroupType   MemberGroupType `json:"group_type"`
 
 	// MemberCount Number of active members in the group.
-	MemberCount int             `json:"member_count"`
-	Uuid        MemberGroupUUID `json:"uuid"`
+	MemberCount int `json:"member_count"`
+
+	// TotalMemberCount Number of members in the group, active and inactive.
+	TotalMemberCount int             `json:"total_member_count"`
+	Uuid             MemberGroupUUID `json:"uuid"`
 }
 
 // MemberGroupRef defines model for MemberGroupRef.
@@ -947,7 +950,7 @@ type ClientInterface interface {
 
 	// ListMemberGroups List member groups
 	//
-	// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+	// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
 	//
 	// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
 	ListMemberGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1030,6 +1033,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
 	UpdateMember(ctx context.Context, memberUuid MemberUUID, body UpdateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateMember Activate a member
+	//
+	// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+	ActivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeactivateMember Deactivate a member
+	//
+	// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+	DeactivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListCategories List all categories
@@ -1549,7 +1566,7 @@ func (c *Client) ReconcileFundSourceStatements(ctx context.Context, ledgerPeriod
 
 // ListMemberGroups List member groups
 //
-// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
 //
 // Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
 func (c *Client) ListMemberGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1723,6 +1740,40 @@ func (c *Client) UpdateMemberWithBody(ctx context.Context, memberUuid MemberUUID
 // Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
 func (c *Client) UpdateMember(ctx context.Context, memberUuid MemberUUID, body UpdateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMemberRequest(c.Server, memberUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateMember Activate a member
+//
+// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+func (c *Client) ActivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateMemberRequest(c.Server, memberUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeactivateMember Deactivate a member
+//
+// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+func (c *Client) DeactivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeactivateMemberRequest(c.Server, memberUuid)
 	if err != nil {
 		return nil, err
 	}
@@ -2972,6 +3023,74 @@ func NewUpdateMemberRequestWithBody(server string, memberUuid MemberUUID, conten
 	return req, nil
 }
 
+// NewActivateMemberRequest constructs an http.Request for the ActivateMember method
+func NewActivateMemberRequest(server string, memberUuid MemberUUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_uuid", memberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members/%s/activate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeactivateMemberRequest constructs an http.Request for the DeactivateMember method
+func NewDeactivateMemberRequest(server string, memberUuid MemberUUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_uuid", memberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members/%s/deactivate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -3269,7 +3388,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMemberGroupsWithResponse List member groups
 	//
-	// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+	// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -3356,6 +3475,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
 	UpdateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, body UpdateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemberClientResponse, error)
+
+	// ActivateMemberWithResponse Activate a member
+	//
+	// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+	ActivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*ActivateMemberClientResponse, error)
+
+	// DeactivateMemberWithResponse Deactivate a member
+	//
+	// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+	DeactivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*DeactivateMemberClientResponse, error)
 }
 
 type ListCategoriesClientResponse struct {
@@ -5158,6 +5295,144 @@ func (r UpdateMemberClientResponse) ContentType() string {
 	return ""
 }
 
+type ActivateMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeactivateMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeactivateMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeactivateMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeactivateMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeactivateMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListCategoriesWithResponse List all categories
 //
 // Categories are shared by all ledger periods. Each category comes with its sub-categories.
@@ -5585,7 +5860,7 @@ func (c *ClientWithResponses) ReconcileFundSourceStatementsWithResponse(ctx cont
 
 // ListMemberGroupsWithResponse List member groups
 //
-// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -5731,6 +6006,36 @@ func (c *ClientWithResponses) UpdateMemberWithResponse(ctx context.Context, memb
 		return nil, err
 	}
 	return ParseUpdateMemberClientResponse(rsp)
+}
+
+// ActivateMemberWithResponse Activate a member
+//
+// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+func (c *ClientWithResponses) ActivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*ActivateMemberClientResponse, error) {
+	rsp, err := c.ActivateMember(ctx, memberUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateMemberClientResponse(rsp)
+}
+
+// DeactivateMemberWithResponse Deactivate a member
+//
+// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+func (c *ClientWithResponses) DeactivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*DeactivateMemberClientResponse, error) {
+	rsp, err := c.DeactivateMember(ctx, memberUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeactivateMemberClientResponse(rsp)
 }
 
 // ParseListCategoriesClientResponse parses an HTTP response from a ListCategoriesWithResponse call
@@ -7104,6 +7409,120 @@ func ParseUpdateMemberClientResponse(rsp *http.Response) (*UpdateMemberClientRes
 	}
 
 	response := &UpdateMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseActivateMemberClientResponse parses an HTTP response from a ActivateMemberWithResponse call
+func ParseActivateMemberClientResponse(rsp *http.Response) (*ActivateMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeactivateMemberClientResponse parses an HTTP response from a DeactivateMemberWithResponse call
+func ParseDeactivateMemberClientResponse(rsp *http.Response) (*DeactivateMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeactivateMemberClientResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

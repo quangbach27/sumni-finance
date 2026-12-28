@@ -357,7 +357,7 @@ export interface paths {
         };
         /**
          * List member groups
-         * @description All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+         * @description All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
          */
         get: operations["listMemberGroups"];
         put?: never;
@@ -434,6 +434,46 @@ export interface paths {
          * @description Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
          */
         patch: operations["updateMember"];
+        trace?: never;
+    };
+    "/api/v1/members/{member_uuid}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate a member
+         * @description Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+         */
+        post: operations["activateMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_uuid}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate a member
+         * @description Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+         */
+        post: operations["deactivateMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -791,6 +831,8 @@ export interface components {
             display_name: string;
             /** @description Number of active members in the group. */
             member_count: number;
+            /** @description Number of members in the group, active and inactive. */
+            total_member_count: number;
         };
         ListMemberGroupsResponse: {
             items: components["schemas"]["MemberGroupListItem"][];
@@ -1629,6 +1671,56 @@ export interface operations {
         };
         responses: {
             /** @description Member updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    activateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_uuid: components["schemas"]["MemberUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member is active */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    deactivateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_uuid: components["schemas"]["MemberUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member is inactive */
             204: {
                 headers: {
                     [name: string]: unknown;

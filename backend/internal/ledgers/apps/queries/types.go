@@ -147,10 +147,11 @@ type Member struct {
 }
 
 type MemberGroup struct {
-	UUID        string
-	GroupType   models.MemberGroupType
-	DisplayName string
-	MemberCount int // active members only
+	UUID             string
+	GroupType        models.MemberGroupType
+	DisplayName      string
+	MemberCount      int // active members only
+	TotalMemberCount int // active and inactive members
 }
 
 // MemberGroupRef is the group a member belongs to.

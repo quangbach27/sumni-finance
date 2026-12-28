@@ -88,10 +88,11 @@ func (r *MemberReadModel) ListMemberGroups(ctx context.Context, orgID string) ([
 	groups := make([]queries.MemberGroup, 0, len(rows))
 	for _, row := range rows {
 		groups = append(groups, queries.MemberGroup{
-			UUID:        row.Uuid.String(),
-			GroupType:   row.GroupType,
-			DisplayName: row.DisplayName,
-			MemberCount: int(row.MemberCount),
+			UUID:             row.Uuid.String(),
+			GroupType:        row.GroupType,
+			DisplayName:      row.DisplayName,
+			MemberCount:      int(row.MemberCount),
+			TotalMemberCount: int(row.TotalMemberCount),
 		})
 	}
 

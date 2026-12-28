@@ -1,4 +1,4 @@
-import type { MemberGroup } from '@/entities/ledgers';
+import type { MemberGroup } from '@/entities/members';
 
 import { normalizeText } from '@/shared/lib/normalize-text';
 

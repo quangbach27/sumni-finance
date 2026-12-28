@@ -10,5 +10,6 @@ export function mapMemberGroup(dto: MemberGroupDto): MemberGroup {
     groupType: dto.group_type,
     displayName: dto.display_name,
     memberCount: dto.member_count,
+    totalMemberCount: dto.total_member_count,
   };
 }

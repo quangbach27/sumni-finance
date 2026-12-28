@@ -716,8 +716,8 @@ paths:
       operationId: listMemberGroups
       summary: List member groups
       description: >
-        All member groups of the caller's org with their number of active members,
-        sorted by display name (ignoring case and accents). Needs `member_group`
+        All member groups of the caller's org with their number of active members and
+        of all members, sorted by display name (ignoring case and accents). Needs `member_group`
         read, which every role has.
       responses:
         "200":
@@ -912,6 +912,62 @@ paths:
       responses:
         "204":
           description: Member updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members/{member_uuid}/activate:
+    post:
+      tags: [members]
+      operationId: activateMember
+      summary: Activate a member
+      description: >
+        Marks a member active; succeeds when the member already is. Fails with 404
+        `member-not-found`. Needs `member` update.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      responses:
+        "204":
+          description: Member is active
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members/{member_uuid}/deactivate:
+    post:
+      tags: [members]
+      operationId: deactivateMember
+      summary: Deactivate a member
+      description: >
+        Marks a member inactive; succeeds when the member already is. Fails with 404
+        `member-not-found`. Needs `member` update.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      responses:
+        "204":
+          description: Member is inactive
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1695,7 +1751,7 @@ components:
 
     MemberGroupListItem:
       type: object
-      required: [uuid, group_type, display_name, member_count]
+      required: [uuid, group_type, display_name, member_count, total_member_count]
       properties:
         uuid:
           $ref: "#/components/schemas/MemberGroupUUID"
@@ -1706,6 +1762,9 @@ components:
         member_count:
           type: integer
           description: Number of active members in the group.
+        total_member_count:
+          type: integer
+          description: Number of members in the group, active and inactive.
 
     ListMemberGroupsResponse:
       type: object

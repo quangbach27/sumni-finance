@@ -14,7 +14,7 @@ type ListMemberGroups struct {
 }
 
 // ListMemberGroups returns all groups of the org, sorted by display name, each
-// with its number of active members.
+// with its number of active members and of all members.
 func (h *Handlers) ListMemberGroups(ctx context.Context, query ListMemberGroups) ([]MemberGroup, error) {
 	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
 		Session:  query.Session,

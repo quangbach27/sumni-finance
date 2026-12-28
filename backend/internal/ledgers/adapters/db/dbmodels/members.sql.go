@@ -100,26 +100,27 @@ SELECT
     g.uuid,
     g.group_type,
     g.display_name,
-    count(m.uuid) AS member_count
+    count(m.uuid) FILTER (WHERE m.active) AS member_count,
+    count(m.uuid) AS total_member_count
 FROM ledgers.member_groups g
 LEFT JOIN ledgers.members m
   ON m.org_id = g.org_id
   AND m.member_group_uuid = g.uuid
-  AND m.active
 WHERE g.org_id = $1
 GROUP BY g.uuid
 ORDER BY lower(unaccent(g.display_name)), g.uuid
 `
 
 type ListMemberGroupsRow struct {
-	Uuid        models.MemberGroupUUID
-	GroupType   models.MemberGroupType
-	DisplayName string
-	MemberCount int64
+	Uuid             models.MemberGroupUUID
+	GroupType        models.MemberGroupType
+	DisplayName      string
+	MemberCount      int64
+	TotalMemberCount int64
 }
 
-// Only active members are counted. The active filter is in the join, so groups
-// without active members are kept with a count of 0.
+// member_count counts active members only, total_member_count all of them. Groups
+// without members are kept with counts of 0.
 func (q *Queries) ListMemberGroups(ctx context.Context, orgID string) ([]ListMemberGroupsRow, error) {
 	rows, err := q.db.Query(ctx, listMemberGroups, orgID)
 	if err != nil {
@@ -134,6 +135,7 @@ func (q *Queries) ListMemberGroups(ctx context.Context, orgID string) ([]ListMem
 			&i.GroupType,
 			&i.DisplayName,
 			&i.MemberCount,
+			&i.TotalMemberCount,
 		); err != nil {
 			return nil, err
 		}
