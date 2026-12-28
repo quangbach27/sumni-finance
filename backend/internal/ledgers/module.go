@@ -97,7 +97,12 @@ func (m *Module) Init(ctx context.Context) error {
 		return err
 	}
 
-	commandHandlers, err := commands.NewHandlers(m.contracts, fsRepo, periodRepo, periodRepo, categoryRepo, fsFactory)
+	memberRepo, err := db.NewMemberRepository(m.pgxDb)
+	if err != nil {
+		return err
+	}
+
+	commandHandlers, err := commands.NewHandlers(m.contracts, fsRepo, periodRepo, periodRepo, categoryRepo, memberRepo, fsFactory)
 	if err != nil {
 		return err
 	}

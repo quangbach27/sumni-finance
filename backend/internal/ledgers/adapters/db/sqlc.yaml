@@ -121,6 +121,26 @@ sql:
               type: "LedgerEntryUUID"
               pointer: true
 
+          - column: "ledgers.member_groups.uuid"
+            go_type:
+              import: "backend/internal/ledgers/apps/models"
+              type: "MemberGroupUUID"
+
+          - column: "ledgers.member_groups.group_type"
+            go_type:
+              import: "backend/internal/ledgers/apps/models"
+              type: "MemberGroupType"
+
+          - column: "ledgers.members.uuid"
+            go_type:
+              import: "backend/internal/ledgers/apps/models"
+              type: "MemberUUID"
+
+          - column: "ledgers.members.member_group_uuid"
+            go_type:
+              import: "backend/internal/ledgers/apps/models"
+              type: "MemberGroupUUID"
+
           # Common type overrides
           - db_type: "timestamptz"
             nullable: true

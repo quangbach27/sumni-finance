@@ -717,3 +717,97 @@ func toOpenAPIUUID(id *string) *openapi_types.UUID {
 
 	return &u
 }
+
+func (h *Handlers) CreateMemberGroups(ctx context.Context, request CreateMemberGroupsRequestObject) (CreateMemberGroupsResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	groups := make([]commands.MemberGroupInput, 0, len(request.Body.Groups))
+	for _, g := range request.Body.Groups {
+		groups = append(groups, commands.MemberGroupInput{GroupType: g.GroupType, DisplayName: g.DisplayName})
+	}
+
+	groupUUIDs, err := h.commandHandlers.CreateMemberGroups(ctx, commands.CreateMemberGroups{
+		Session: session,
+		Groups:  groups,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return CreateMemberGroups201JSONResponse{MemberGroupUuids: groupUUIDs}, nil
+}
+
+func (h *Handlers) UpdateMemberGroup(ctx context.Context, request UpdateMemberGroupRequestObject) (UpdateMemberGroupResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	if err := h.commandHandlers.UpdateMemberGroup(ctx, commands.UpdateMemberGroup{
+		Session:         session,
+		MemberGroupUUID: request.MemberGroupUuid,
+		GroupType:       request.Body.GroupType,
+		DisplayName:     request.Body.DisplayName,
+	}); err != nil {
+		return nil, err
+	}
+
+	return UpdateMemberGroup204Response{}, nil
+}
+
+func (h *Handlers) CreateMember(ctx context.Context, request CreateMemberRequestObject) (CreateMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	memberUUID, err := h.commandHandlers.CreateMember(ctx, commands.CreateMember{
+		Session:         session,
+		MemberGroupUUID: request.Body.MemberGroupUuid,
+		FullName:        request.Body.FullName,
+		Nickname:        request.Body.Nickname,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return CreateMember201JSONResponse{MemberUuid: memberUUID}, nil
+}
+
+func (h *Handlers) UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	if err := h.commandHandlers.UpdateMember(ctx, commands.UpdateMember{
+		Session:         session,
+		MemberUUID:      request.MemberUuid,
+		MemberGroupUUID: request.Body.MemberGroupUuid,
+		FullName:        request.Body.FullName,
+		Nickname:        request.Body.Nickname,
+	}); err != nil {
+		return nil, err
+	}
+
+	return UpdateMember204Response{}, nil
+}

@@ -8,6 +8,8 @@ tags:
   - name: ledger-periods
   - name: categories
   - name: ledger-entries
+  - name: member-groups
+  - name: members
 
 paths:
   /api/v1/fund-sources:
@@ -705,6 +707,139 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/member-groups:
+    post:
+      tags: [member-groups]
+      operationId: createMemberGroups
+      summary: Create member groups
+      description: >
+        Creates all groups or none. Fails with 400 `member-groups-required` when the
+        list is empty, or `invalid-member-groups` with one detail per problem whose
+        `entity_id` is the index of the group. Needs `member_group` create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMemberGroupsRequest"
+      responses:
+        "201":
+          description: Member groups created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMemberGroupsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/member-groups/{member_group_uuid}:
+    patch:
+      tags: [member-groups]
+      operationId: updateMemberGroup
+      summary: Update a member group
+      description: >
+        Changes only the fields that are sent. Fails with 400 `invalid-member-group`
+        (`display-name-required`, `group-type-required`) or 404
+        `member-group-not-found`. Needs `member_group` update.
+      parameters:
+        - name: member_group_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberGroupUUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMemberGroupRequest"
+      responses:
+        "204":
+          description: Member group updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members:
+    post:
+      tags: [members]
+      operationId: createMember
+      summary: Create a member
+      description: >
+        Adds an active member to an existing group. Fails with 400 `invalid-member`
+        (`full-name-required`, `member-group-required`) or `member-group-not-found`.
+        Needs `member` create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMemberRequest"
+      responses:
+        "201":
+          description: Member created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMemberResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members/{member_uuid}:
+    patch:
+      tags: [members]
+      operationId: updateMember
+      summary: Update a member
+      description: >
+        Changes only the fields that are sent. Fails with 400 `invalid-member`
+        (`full-name-required`, `member-group-required`) or `member-group-not-found`
+        (the new group does not exist), or 404 `member-not-found`. Needs `member`
+        update.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMemberRequest"
+      responses:
+        "204":
+          description: Member updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -1419,6 +1554,94 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/ReconcileStatementInput"
+
+    MemberGroupUUID:
+      type: string
+      format: uuid
+      x-go-type: models.MemberGroupUUID
+      x-go-type-import:
+        path: backend/internal/ledgers/apps/models
+
+    MemberUUID:
+      type: string
+      format: uuid
+      x-go-type: models.MemberUUID
+      x-go-type-import:
+        path: backend/internal/ledgers/apps/models
+
+    MemberGroupType:
+      type: string
+      enum: [campus, department]
+      x-go-type: models.MemberGroupType
+      x-go-type-import:
+        path: backend/internal/ledgers/apps/models
+
+    MemberGroupInput:
+      type: object
+      required: [group_type, display_name]
+      properties:
+        group_type:
+          $ref: "#/components/schemas/MemberGroupType"
+        display_name:
+          type: string
+
+    CreateMemberGroupsRequest:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberGroupInput"
+
+    CreateMemberGroupsResponse:
+      type: object
+      required: [member_group_uuids]
+      properties:
+        member_group_uuids:
+          description: In the order of the request groups.
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberGroupUUID"
+
+    UpdateMemberGroupRequest:
+      description: A field that is not sent stays unchanged.
+      type: object
+      properties:
+        group_type:
+          $ref: "#/components/schemas/MemberGroupType"
+        display_name:
+          type: string
+
+    CreateMemberRequest:
+      type: object
+      required: [member_group_uuid, full_name]
+      properties:
+        member_group_uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        full_name:
+          type: string
+        nickname:
+          type: string
+
+    CreateMemberResponse:
+      type: object
+      required: [member_uuid]
+      properties:
+        member_uuid:
+          $ref: "#/components/schemas/MemberUUID"
+
+    UpdateMemberRequest:
+      description: A field that is not sent stays unchanged.
+      type: object
+      properties:
+        member_group_uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        full_name:
+          type: string
+        nickname:
+          description: An empty string removes the nickname.
+          type: string
 
     ErrorDetail:
       type: object

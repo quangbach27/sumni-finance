@@ -72,7 +72,7 @@ export interface components {
         /** Format: uuid */
         AccessGrantUUID: string;
         /** @enum {string} */
-        Resource: "ledger_period" | "ledger_entry" | "fund_source" | "access_grant" | "ledger_category";
+        Resource: "ledger_period" | "ledger_entry" | "fund_source" | "access_grant" | "ledger_category" | "member" | "member_group";
         /** @enum {string} */
         Action: "read" | "create" | "update" | "delete";
         /** @enum {string} */

@@ -93,3 +93,21 @@ type LedgersLedgerPeriodReport struct {
 	Snapshot  models.ReportSnapshot
 	CreatedAt time.Time
 }
+
+type LedgersMember struct {
+	Uuid            models.MemberUUID
+	OrgID           string
+	MemberGroupUuid models.MemberGroupUUID
+	FullName        string
+	Nickname        *string
+	Active          bool
+	CreatedAt       time.Time
+}
+
+type LedgersMemberGroup struct {
+	Uuid        models.MemberGroupUUID
+	OrgID       string
+	GroupType   models.MemberGroupType
+	DisplayName string
+	CreatedAt   time.Time
+}
