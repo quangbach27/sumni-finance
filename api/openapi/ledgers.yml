@@ -711,6 +711,27 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 
   /api/v1/member-groups:
+    get:
+      tags: [member-groups]
+      operationId: listMemberGroups
+      summary: List member groups
+      description: >
+        All member groups of the caller's org with their number of active members,
+        sorted by display name (ignoring case and accents). Needs `member_group`
+        read, which every role has.
+      responses:
+        "200":
+          description: Member groups with their member counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMemberGroupsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
     post:
       tags: [member-groups]
       operationId: createMemberGroups
@@ -777,6 +798,63 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 
   /api/v1/members:
+    get:
+      tags: [members]
+      operationId: listMembers
+      summary: List members
+      description: >
+        Members of the caller's org, sorted by full name (ignoring case and
+        accents). Filters are combined. Needs `member` read, which every role has.
+      parameters:
+        - name: member_group_uuid
+          in: query
+          required: false
+          explode: false
+          description: Only members of this group.
+          schema:
+            $ref: "#/components/schemas/MemberGroupUUID"
+        - name: active
+          in: query
+          required: false
+          description: Only active or only inactive members; omit for both.
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          required: false
+          description: Text contained in the full name or nickname, ignoring case and accents.
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: A page of members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMembersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
     post:
       tags: [members]
       operationId: createMember
@@ -1612,6 +1690,66 @@ components:
           $ref: "#/components/schemas/MemberGroupType"
         display_name:
           type: string
+
+    MemberGroupListItem:
+      type: object
+      required: [uuid, group_type, display_name, member_count]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        group_type:
+          $ref: "#/components/schemas/MemberGroupType"
+        display_name:
+          type: string
+        member_count:
+          type: integer
+          description: Number of active members in the group.
+
+    ListMemberGroupsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberGroupListItem"
+
+    MemberGroupRef:
+      type: object
+      required: [uuid, group_type, display_name]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        group_type:
+          $ref: "#/components/schemas/MemberGroupType"
+        display_name:
+          type: string
+
+    MemberListItem:
+      type: object
+      required: [uuid, full_name, active, member_group]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberUUID"
+        full_name:
+          type: string
+        nickname:
+          type: string
+        active:
+          type: boolean
+        member_group:
+          $ref: "#/components/schemas/MemberGroupRef"
+
+    ListMembersResponse:
+      type: object
+      required: [items, page_info]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberListItem"
+        page_info:
+          $ref: "#/components/schemas/PageInfo"
 
     CreateMemberRequest:
       type: object

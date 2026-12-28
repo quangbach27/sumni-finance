@@ -355,7 +355,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List member groups
+         * @description All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+         */
+        get: operations["listMemberGroups"];
         put?: never;
         /**
          * Create member groups
@@ -395,7 +399,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List members
+         * @description Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+         */
+        get: operations["listMembers"];
         put?: never;
         /**
          * Create a member
@@ -776,6 +784,32 @@ export interface components {
         UpdateMemberGroupRequest: {
             group_type?: components["schemas"]["MemberGroupType"];
             display_name?: string;
+        };
+        MemberGroupListItem: {
+            uuid: components["schemas"]["MemberGroupUUID"];
+            group_type: components["schemas"]["MemberGroupType"];
+            display_name: string;
+            /** @description Number of active members in the group. */
+            member_count: number;
+        };
+        ListMemberGroupsResponse: {
+            items: components["schemas"]["MemberGroupListItem"][];
+        };
+        MemberGroupRef: {
+            uuid: components["schemas"]["MemberGroupUUID"];
+            group_type: components["schemas"]["MemberGroupType"];
+            display_name: string;
+        };
+        MemberListItem: {
+            uuid: components["schemas"]["MemberUUID"];
+            full_name: string;
+            nickname?: string;
+            active: boolean;
+            member_group: components["schemas"]["MemberGroupRef"];
+        };
+        ListMembersResponse: {
+            items: components["schemas"]["MemberListItem"][];
+            page_info: components["schemas"]["PageInfo"];
         };
         CreateMemberRequest: {
             member_group_uuid: components["schemas"]["MemberGroupUUID"];
@@ -1434,6 +1468,29 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
+    listMemberGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member groups with their member counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMemberGroupsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
     createMemberGroups: {
         parameters: {
             query?: never;
@@ -1488,6 +1545,39 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listMembers: {
+        parameters: {
+            query?: {
+                /** @description Only members of this group. */
+                member_group_uuid?: components["schemas"]["MemberGroupUUID"];
+                /** @description Only active or only inactive members; omit for both. */
+                active?: boolean;
+                /** @description Text contained in the full name or nickname, ignoring case and accents. */
+                search?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMembersResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["InternalServerError"];
         };
     };

@@ -1,0 +1,162 @@
+//go:build integration
+
+package db_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	ledgerdb "backend/internal/ledgers/adapters/db"
+	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/apps/queries"
+	"backend/internal/shared"
+)
+
+func TestMemberReadModel_ListMembers(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	orgID := "org_member_rm_" + uuid.NewString()
+	otherOrgID := orgID + "_other"
+
+	repo, err := ledgerdb.NewMemberRepository(pgxDb)
+	require.NoError(t, err)
+	readModel, err := ledgerdb.NewMemberReadModel(pgxDb)
+	require.NoError(t, err)
+
+	campus := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Campus A")
+	finance := newGroup(t, groupID(), models.MemberGroupTypeDepartment, "Finance")
+	foreign := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Other org")
+	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*models.MemberGroup{campus, finance}))
+	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*models.MemberGroup{foreign}))
+
+	add := func(org string, group *models.MemberGroup, name string, nickname *string) models.MemberUUID {
+		m := newMember(t, memberID(), group.UUID(), name, nickname)
+		require.NoError(t, repo.CreateMember(ctx, org, m))
+		return m.UUID()
+	}
+
+	// Inserted out of order, so the sort is visible.
+	add(orgID, finance, "Trần Bình", new("Benny 100%"))
+	add(orgID, campus, "Nguyễn Văn Đức", new("Dan"))
+	an := add(orgID, campus, "ân lê", nil)
+	add(orgID, finance, "Duc Pham", nil)
+	add(otherOrgID, foreign, "Nguyễn Văn Đức", new("Dan"))
+	require.NoError(t, repo.UpdateMember(ctx, orgID, an, models.MemberUpdate{Active: new(false)}))
+
+	firstPage, err := shared.NewPageRequest(1, 100)
+	require.NoError(t, err)
+
+	list := func(t *testing.T, q queries.ListMembers) ([]string, shared.PageInfo) {
+		t.Helper()
+
+		if q.Page == (shared.PageRequest{}) {
+			q.Page = firstPage
+		}
+		result, err := readModel.ListMembers(ctx, orgID, q)
+		require.NoError(t, err)
+
+		names := make([]string, 0, len(result.Items))
+		for _, m := range result.Items {
+			names = append(names, m.FullName)
+		}
+
+		return names, result.Page
+	}
+
+	const anName, ducName, binhName, phamName = "ân lê", "Nguyễn Văn Đức", "Trần Bình", "Duc Pham"
+	campusID, financeID, foreignID := campus.UUID(), finance.UUID(), foreign.UUID()
+
+	cases := []struct {
+		name  string
+		query queries.ListMembers
+		want  []string
+	}{
+		{"all, sorted ignoring case and accents", queries.ListMembers{}, []string{anName, phamName, ducName, binhName}},
+		{"group", queries.ListMembers{MemberGroupUUID: &campusID}, []string{anName, ducName}},
+		{"group of another org", queries.ListMembers{MemberGroupUUID: &foreignID}, []string{}},
+		{"active", queries.ListMembers{Active: new(true)}, []string{phamName, ducName, binhName}},
+		{"inactive", queries.ListMembers{Active: new(false)}, []string{anName}},
+		{"search without accents", queries.ListMembers{Search: new("nguyen van duc")}, []string{ducName}},
+		{"search matches plain and accented names", queries.ListMembers{Search: new("duc")}, []string{phamName, ducName}},
+		{"accented uppercase search matches plain names", queries.ListMembers{Search: new("ĐỨC")}, []string{phamName, ducName}},
+		{"decomposed accents in the search", queries.ListMembers{Search: new("bi\u0300nh")}, []string{binhName}},
+		{"search by nickname", queries.ListMembers{Search: new("dan")}, []string{ducName}},
+		{"search does not match across name and nickname", queries.ListMembers{Search: new("duc dan")}, []string{}},
+		{"percent is plain text", queries.ListMembers{Search: new("%")}, []string{binhName}},
+		{"underscore is plain text", queries.ListMembers{Search: new("_")}, []string{}},
+		{"filters are combined", queries.ListMembers{MemberGroupUUID: &financeID, Active: new(true), Search: new("duc")}, []string{phamName}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			names, page := list(t, tc.query)
+			assert.Equal(t, tc.want, names)
+			assert.Equal(t, len(tc.want), page.TotalCount)
+		})
+	}
+
+	t.Run("pages", func(t *testing.T) {
+		for page, want := range map[int][]string{1: {anName, phamName, ducName}, 2: {binhName}, 3: {}} {
+			req, err := shared.NewPageRequest(page, 3)
+			require.NoError(t, err)
+
+			names, info := list(t, queries.ListMembers{Page: req})
+			assert.Equal(t, want, names)
+			assert.Equal(t, shared.PageInfo{Page: page, PageSize: 3, TotalCount: 4}, info)
+		}
+	})
+}
+
+func TestMemberReadModel_ListMemberGroups(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	orgID := "org_member_groups_rm_" + uuid.NewString()
+	otherOrgID := orgID + "_other"
+
+	repo, err := ledgerdb.NewMemberRepository(pgxDb)
+	require.NoError(t, err)
+	readModel, err := ledgerdb.NewMemberReadModel(pgxDb)
+	require.NoError(t, err)
+
+	// Created out of order, so the sort is visible.
+	finance := newGroup(t, groupID(), models.MemberGroupTypeDepartment, "Finance")
+	empty := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Đà Nẵng")
+	inactive := newGroup(t, groupID(), models.MemberGroupTypeCampus, "campus B")
+	foreign := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Other org")
+	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*models.MemberGroup{finance, empty, inactive}))
+	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*models.MemberGroup{foreign}))
+
+	add := func(org string, group *models.MemberGroup, active bool) {
+		m := newMember(t, memberID(), group.UUID(), "An", nil)
+		require.NoError(t, repo.CreateMember(ctx, org, m))
+		if !active {
+			require.NoError(t, repo.UpdateMember(ctx, org, m.UUID(), models.MemberUpdate{Active: new(false)}))
+		}
+	}
+	add(orgID, finance, true)
+	add(orgID, finance, true)
+	add(orgID, finance, false)
+	add(orgID, inactive, false)
+	add(otherOrgID, foreign, true)
+
+	t.Run("sorted groups of the org with their active members counted", func(t *testing.T) {
+		groups, err := readModel.ListMemberGroups(ctx, orgID)
+		require.NoError(t, err)
+		assert.Equal(t, []queries.MemberGroup{
+			{UUID: inactive.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "campus B", MemberCount: 0},
+			{UUID: empty.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "Đà Nẵng", MemberCount: 0},
+			{UUID: finance.UUID().String(), GroupType: models.MemberGroupTypeDepartment, DisplayName: "Finance", MemberCount: 2},
+		}, groups)
+	})
+
+	t.Run("an org without groups gets an empty list", func(t *testing.T) {
+		groups, err := readModel.ListMemberGroups(ctx, orgID+"_none")
+		require.NoError(t, err)
+		assert.Equal(t, []queries.MemberGroup{}, groups)
+	})
+}

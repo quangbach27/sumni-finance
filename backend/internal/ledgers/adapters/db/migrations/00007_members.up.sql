@@ -1,5 +1,8 @@
 BEGIN;
 
+-- Used by the accent-insensitive member search.
+CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public;
+
 -- group_type has no check on purpose: the allowed values change often and are
 -- validated by the backend (models.MemberGroupType).
 CREATE TABLE ledgers.member_groups (

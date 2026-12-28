@@ -132,7 +132,12 @@ func (m *Module) Init(ctx context.Context) error {
 		return err
 	}
 
-	queryHandlers, err := queries.NewHandlers(m.contracts, fsReadModel, periodReadModel, statementReadModel, categoryReadModel, entryReadModel)
+	memberReadModel, err := db.NewMemberReadModel(m.pgxDb)
+	if err != nil {
+		return err
+	}
+
+	queryHandlers, err := queries.NewHandlers(m.contracts, fsReadModel, periodReadModel, statementReadModel, categoryReadModel, entryReadModel, memberReadModel)
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	"backend/internal/ledgers/apps/models"
 	"backend/internal/ledgers/domain"
 )
 
@@ -135,4 +136,26 @@ type LedgerEntryFundSource struct {
 type CategoryRef struct {
 	UUID string
 	Name string
+}
+
+type Member struct {
+	UUID     string
+	FullName string
+	Nickname *string
+	Active   bool
+	Group    MemberGroupRef
+}
+
+type MemberGroup struct {
+	UUID        string
+	GroupType   models.MemberGroupType
+	DisplayName string
+	MemberCount int // active members only
+}
+
+// MemberGroupRef is the group a member belongs to.
+type MemberGroupRef struct {
+	UUID        string
+	GroupType   models.MemberGroupType
+	DisplayName string
 }

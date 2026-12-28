@@ -7,10 +7,45 @@ package dbmodels
 
 import (
 	"context"
+	"time"
 
 	"backend/internal/ledgers/apps/models"
 	golang_common "github.com/quangbach27/golang-common"
 )
+
+const countMembers = `-- name: CountMembers :one
+SELECT count(*)
+FROM ledgers.members m
+WHERE m.org_id = $1
+  AND ($2::uuid IS NULL OR m.member_group_uuid = $2::uuid)
+  AND ($3::boolean IS NULL OR m.active = $3::boolean)
+  AND (
+    $4::text IS NULL
+    OR strpos(
+      lower(unaccent(concat_ws(E'\n', m.full_name, m.nickname))),
+      lower(unaccent($4::text))
+    ) > 0
+  )
+`
+
+type CountMembersParams struct {
+	OrgID           string
+	MemberGroupUuid *golang_common.UUID
+	Active          *bool
+	Search          *string
+}
+
+func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMembers,
+		arg.OrgID,
+		arg.MemberGroupUuid,
+		arg.Active,
+		arg.Search,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const createMember = `-- name: CreateMember :exec
 INSERT INTO ledgers.members (
@@ -82,6 +117,139 @@ func (q *Queries) CreateMemberGroup(ctx context.Context, arg CreateMemberGroupPa
 		arg.DisplayName,
 	)
 	return err
+}
+
+const listMemberGroups = `-- name: ListMemberGroups :many
+SELECT
+    g.uuid,
+    g.group_type,
+    g.display_name,
+    count(m.uuid) AS member_count
+FROM ledgers.member_groups g
+LEFT JOIN ledgers.members m
+  ON m.org_id = g.org_id
+  AND m.member_group_uuid = g.uuid
+  AND m.active
+WHERE g.org_id = $1
+GROUP BY g.uuid
+ORDER BY lower(unaccent(g.display_name)), g.uuid
+`
+
+type ListMemberGroupsRow struct {
+	Uuid        models.MemberGroupUUID
+	GroupType   models.MemberGroupType
+	DisplayName string
+	MemberCount int64
+}
+
+// Only active members are counted. The active filter is in the join, so groups
+// without active members are kept with a count of 0.
+func (q *Queries) ListMemberGroups(ctx context.Context, orgID string) ([]ListMemberGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listMemberGroups, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMemberGroupsRow{}
+	for rows.Next() {
+		var i ListMemberGroupsRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.GroupType,
+			&i.DisplayName,
+			&i.MemberCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMembers = `-- name: ListMembers :many
+SELECT
+    m.uuid, m.org_id, m.member_group_uuid, m.full_name, m.nickname, m.active, m.created_at,
+    g.group_type,
+    g.display_name AS group_display_name
+FROM ledgers.members m
+JOIN ledgers.member_groups g ON g.uuid = m.member_group_uuid
+WHERE m.org_id = $1
+  AND ($2::uuid IS NULL OR m.member_group_uuid = $2::uuid)
+  AND ($3::boolean IS NULL OR m.active = $3::boolean)
+  AND (
+    $4::text IS NULL
+    OR strpos(
+      lower(unaccent(concat_ws(E'\n', m.full_name, m.nickname))),
+      lower(unaccent($4::text))
+    ) > 0
+  )
+ORDER BY lower(unaccent(m.full_name)), m.uuid
+LIMIT $6
+OFFSET $5
+`
+
+type ListMembersParams struct {
+	OrgID           string
+	MemberGroupUuid *golang_common.UUID
+	Active          *bool
+	Search          *string
+	PageOffset      int32
+	PageLimit       int32
+}
+
+type ListMembersRow struct {
+	Uuid             models.MemberUUID
+	OrgID            string
+	MemberGroupUuid  models.MemberGroupUUID
+	FullName         string
+	Nickname         *string
+	Active           bool
+	CreatedAt        time.Time
+	GroupType        models.MemberGroupType
+	GroupDisplayName string
+}
+
+// Search ignores case and accents. strpos instead of LIKE, so % and _ in the
+// search are plain text. The newline keeps a search from matching across the full
+// name and the nickname. Keep the filters identical in CountMembers.
+func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]ListMembersRow, error) {
+	rows, err := q.db.Query(ctx, listMembers,
+		arg.OrgID,
+		arg.MemberGroupUuid,
+		arg.Active,
+		arg.Search,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMembersRow{}
+	for rows.Next() {
+		var i ListMembersRow
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.OrgID,
+			&i.MemberGroupUuid,
+			&i.FullName,
+			&i.Nickname,
+			&i.Active,
+			&i.CreatedAt,
+			&i.GroupType,
+			&i.GroupDisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateMember = `-- name: UpdateMember :execrows

@@ -32,7 +32,7 @@ type storedMember struct {
 	Active    bool
 }
 
-// Members have no GET endpoint yet, so the tests read the stored rows.
+// The write tests check the stored rows directly, so they do not depend on the list query.
 func readStoredGroup(t *testing.T, id models.MemberGroupUUID) storedGroup {
 	t.Helper()
 
@@ -337,5 +337,149 @@ func TestMembers_Permissions(t *testing.T) {
 
 	t.Run("no token is unauthorized", func(t *testing.T) {
 		assert.Equal(t, []int{401, 401, 401, 401}, statuses(t))
+	})
+}
+
+func TestListMembers(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	clients := utils.NewTestClients(t)
+	orgID := "org-" + common.NewUUIDv7().String()
+	token := newOrgUserToken(orgID)
+
+	first := createMemberGroup(t, clients, token, "Campus A")
+	second := createMemberGroup(t, clients, token, "Campus B")
+
+	create := func(group models.MemberGroupUUID, name string, nickname *string) models.MemberUUID {
+		resp := createMember(t, clients, token, ledgersClients.CreateMemberRequest{MemberGroupUuid: group, FullName: name, Nickname: nickname})
+		require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
+		return resp.JSON201.MemberUuid
+	}
+	duc := create(first, "Nguyễn Văn Đức", new("Dan"))
+	create(first, "Trần Bình", nil)
+	an := create(second, "Lê An", nil)
+
+	// There is no endpoint to deactivate a member yet.
+	_, err := utils.DB.Exec(ctx, "UPDATE ledgers.members SET active = false WHERE uuid = $1", an)
+	require.NoError(t, err)
+
+	list := func(t *testing.T, token string, params ledgersClients.ListMembersParams) *ledgersClients.ListMembersClientResponse {
+		t.Helper()
+
+		resp, err := clients.Ledgers.ListMembersWithResponse(ctx, &params, utils.AuthEditorFn(token))
+		require.NoError(t, err)
+
+		return resp
+	}
+
+	t.Run("an item carries the member and its group", func(t *testing.T) {
+		resp := list(t, token, ledgersClients.ListMembersParams{Search: new("  van duc ")})
+		require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
+		assert.Equal(t, ledgersClients.ListMembersResponse{
+			Items: []ledgersClients.MemberListItem{{
+				Uuid: duc, FullName: "Nguyễn Văn Đức", Nickname: new("Dan"), Active: true,
+				MemberGroup: ledgersClients.MemberGroupRef{Uuid: first, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus A"},
+			}},
+			PageInfo: ledgersClients.PageInfo{Page: 1, PageSize: 20, TotalCount: 1},
+		}, *resp.JSON200)
+	})
+
+	cases := []struct {
+		name   string
+		params ledgersClients.ListMembersParams
+		want   []string
+		total  int
+	}{
+		{"no filter", ledgersClients.ListMembersParams{}, []string{"Lê An", "Nguyễn Văn Đức", "Trần Bình"}, 3},
+		{"group", ledgersClients.ListMembersParams{MemberGroupUuid: &first}, []string{"Nguyễn Văn Đức", "Trần Bình"}, 2},
+		{"active", ledgersClients.ListMembersParams{Active: new(true)}, []string{"Nguyễn Văn Đức", "Trần Bình"}, 2},
+		{"inactive", ledgersClients.ListMembersParams{Active: new(false)}, []string{"Lê An"}, 1},
+		{"blank search", ledgersClients.ListMembersParams{Search: new(" ")}, []string{"Lê An", "Nguyễn Văn Đức", "Trần Bình"}, 3},
+		{"second page", ledgersClients.ListMembersParams{Page: new(2), PageSize: new(2)}, []string{"Trần Bình"}, 3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := list(t, token, tc.params)
+			require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
+
+			names := make([]string, 0, len(resp.JSON200.Items))
+			for _, m := range resp.JSON200.Items {
+				names = append(names, m.FullName)
+			}
+			assert.Equal(t, tc.want, names)
+			assert.Equal(t, tc.total, resp.JSON200.PageInfo.TotalCount)
+		})
+	}
+
+	t.Run("invalid pagination is rejected", func(t *testing.T) {
+		for _, params := range []ledgersClients.ListMembersParams{{Page: new(-1)}, {PageSize: new(101)}} {
+			resp := list(t, token, params)
+			requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "invalid-pagination")
+		}
+	})
+
+	t.Run("every role can list, only its own org", func(t *testing.T) {
+		for _, role := range []shared.Role{shared.RoleOfficeAccountant, shared.RoleOfficeViewer} {
+			resp := list(t, newOrgRoleToken(orgID, role), ledgersClients.ListMembersParams{})
+			require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
+			assert.Len(t, resp.JSON200.Items, 3)
+		}
+
+		resp := list(t, newUserToken(), ledgersClients.ListMembersParams{})
+		require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
+		assert.Empty(t, resp.JSON200.Items)
+	})
+
+	t.Run("no token is unauthorized", func(t *testing.T) {
+		resp, err := clients.Ledgers.ListMembersWithResponse(ctx, &ledgersClients.ListMembersParams{})
+		require.NoError(t, err)
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode())
+	})
+}
+
+func TestListMemberGroups(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	clients := utils.NewTestClients(t)
+	orgID := "org-" + common.NewUUIDv7().String()
+	token := newOrgUserToken(orgID)
+
+	second := createMemberGroup(t, clients, token, "Campus B")
+	first := createMemberGroup(t, clients, token, "Campus A")
+	for _, name := range []string{"An", "Bình"} {
+		resp := createMember(t, clients, token, ledgersClients.CreateMemberRequest{MemberGroupUuid: first, FullName: name})
+		require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
+	}
+
+	list := func(t *testing.T, editors ...ledgersClients.RequestEditorFn) *ledgersClients.ListMemberGroupsClientResponse {
+		t.Helper()
+
+		resp, err := clients.Ledgers.ListMemberGroupsWithResponse(ctx, editors...)
+		require.NoError(t, err)
+
+		return resp
+	}
+
+	for _, role := range []shared.Role{shared.RoleOfficeAdmin, shared.RoleOfficeAccountant, shared.RoleOfficeViewer} {
+		t.Run(role.String()+" lists the groups with their member counts", func(t *testing.T) {
+			resp := list(t, utils.AuthEditorFn(newOrgRoleToken(orgID, role)))
+			require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
+			assert.Equal(t, ledgersClients.ListMemberGroupsResponse{Items: []ledgersClients.MemberGroupListItem{
+				{Uuid: first, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus A", MemberCount: 2},
+				{Uuid: second, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus B", MemberCount: 0},
+			}}, *resp.JSON200)
+		})
+	}
+
+	t.Run("another org does not see the groups", func(t *testing.T) {
+		resp := list(t, utils.AuthEditorFn(newUserToken()))
+		require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
+		assert.Empty(t, resp.JSON200.Items)
+	})
+
+	t.Run("no token is unauthorized", func(t *testing.T) {
+		assert.Equal(t, http.StatusUnauthorized, list(t).StatusCode())
 	})
 }

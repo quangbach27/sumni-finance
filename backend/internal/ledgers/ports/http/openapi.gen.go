@@ -383,10 +383,38 @@ type ListLedgerPeriodsResponse struct {
 	PageInfo PageInfo       `json:"page_info"`
 }
 
+// ListMemberGroupsResponse defines model for ListMemberGroupsResponse.
+type ListMemberGroupsResponse struct {
+	Items []MemberGroupListItem `json:"items"`
+}
+
+// ListMembersResponse defines model for ListMembersResponse.
+type ListMembersResponse struct {
+	Items    []MemberListItem `json:"items"`
+	PageInfo PageInfo         `json:"page_info"`
+}
+
 // MemberGroupInput defines model for MemberGroupInput.
 type MemberGroupInput struct {
 	DisplayName string          `json:"display_name"`
 	GroupType   MemberGroupType `json:"group_type"`
+}
+
+// MemberGroupListItem defines model for MemberGroupListItem.
+type MemberGroupListItem struct {
+	DisplayName string          `json:"display_name"`
+	GroupType   MemberGroupType `json:"group_type"`
+
+	// MemberCount Number of active members in the group.
+	MemberCount int             `json:"member_count"`
+	Uuid        MemberGroupUUID `json:"uuid"`
+}
+
+// MemberGroupRef defines model for MemberGroupRef.
+type MemberGroupRef struct {
+	DisplayName string          `json:"display_name"`
+	GroupType   MemberGroupType `json:"group_type"`
+	Uuid        MemberGroupUUID `json:"uuid"`
 }
 
 // MemberGroupType defines model for MemberGroupType.
@@ -394,6 +422,15 @@ type MemberGroupType = models.MemberGroupType
 
 // MemberGroupUUID defines model for MemberGroupUUID.
 type MemberGroupUUID = models.MemberGroupUUID
+
+// MemberListItem defines model for MemberListItem.
+type MemberListItem struct {
+	Active      bool           `json:"active"`
+	FullName    string         `json:"full_name"`
+	MemberGroup MemberGroupRef `json:"member_group"`
+	Nickname    *string        `json:"nickname,omitempty"`
+	Uuid        MemberUUID     `json:"uuid"`
+}
 
 // MemberUUID defines model for MemberUUID.
 type MemberUUID = models.MemberUUID
@@ -551,6 +588,20 @@ type ListLedgerPeriodsParams struct {
 	Status   *LedgerStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
+// ListMembersParams defines parameters for ListMembers.
+type ListMembersParams struct {
+	// MemberGroupUuid Only members of this group.
+	MemberGroupUuid *MemberGroupUUID `form:"member_group_uuid,omitempty" json:"member_group_uuid,omitempty"`
+
+	// Active Only active or only inactive members; omit for both.
+	Active *bool `form:"active,omitempty" json:"active,omitempty"`
+
+	// Search Text contained in the full name or nickname, ignoring case and accents.
+	Search   *string `form:"search,omitempty" json:"search,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
 // UpsertCategoriesJSONRequestBody defines body for UpsertCategories for application/json ContentType.
 type UpsertCategoriesJSONRequestBody = UpsertCategoriesRequest
 
@@ -652,12 +703,18 @@ type ServerInterface interface {
 	// ReconcileFundSourceStatements Reconcile fund source statements
 	// (POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile)
 	ReconcileFundSourceStatements(ctx *echo.Context, ledgerPeriodUuid LedgerPeriodUUID) error
+	// ListMemberGroups List member groups
+	// (GET /api/v1/member-groups)
+	ListMemberGroups(ctx *echo.Context) error
 	// CreateMemberGroups Create member groups
 	// (POST /api/v1/member-groups)
 	CreateMemberGroups(ctx *echo.Context) error
 	// UpdateMemberGroup Update a member group
 	// (PATCH /api/v1/member-groups/{member_group_uuid})
 	UpdateMemberGroup(ctx *echo.Context, memberGroupUuid MemberGroupUUID) error
+	// ListMembers List members
+	// (GET /api/v1/members)
+	ListMembers(ctx *echo.Context, params ListMembersParams) error
 	// CreateMember Create a member
 	// (POST /api/v1/members)
 	CreateMember(ctx *echo.Context) error
@@ -1039,6 +1096,15 @@ func (w *ServerInterfaceWrapper) ReconcileFundSourceStatements(ctx *echo.Context
 	return err
 }
 
+// ListMemberGroups converts echo context to params.
+func (w *ServerInterfaceWrapper) ListMemberGroups(ctx *echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListMemberGroups(ctx)
+	return err
+}
+
 // CreateMemberGroups converts echo context to params.
 func (w *ServerInterfaceWrapper) CreateMemberGroups(ctx *echo.Context) error {
 	var err error
@@ -1061,6 +1127,52 @@ func (w *ServerInterfaceWrapper) UpdateMemberGroup(ctx *echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.UpdateMemberGroup(ctx, memberGroupUuid)
+	return err
+}
+
+// ListMembers converts echo context to params.
+func (w *ServerInterfaceWrapper) ListMembers(ctx *echo.Context) error {
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMembersParams
+	// ------------- Optional query parameter "member_group_uuid" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "member_group_uuid", ctx.QueryParams(), &params.MemberGroupUuid, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_group_uuid: %s", err))
+	}
+
+	// ------------- Optional query parameter "active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "active", ctx.QueryParams(), &params.Active, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter active: %s", err))
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", ctx.QueryParams(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter search: %s", err))
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", ctx.QueryParams(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter page: %s", err))
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", ctx.QueryParams(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter page_size: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListMembers(ctx, params)
 	return err
 }
 
@@ -1157,8 +1269,10 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/api/v1/ledger-periods/:ledger_period_uuid/statements", wrapper.ListFundSourceStatements, options.OperationMiddlewares["listFundSourceStatements"]...)
 	router.POST(options.BaseURL+"/api/v1/ledger-periods/:ledger_period_uuid/statements/reconcile", wrapper.ReconcileFundSourceStatements, options.OperationMiddlewares["reconcileFundSourceStatements"]...)
 	router.POST(options.BaseURL+"/api/v1/ledger-periods/:ledger_period_uuid/reconcile", wrapper.ReconcileLedgerPeriod, options.OperationMiddlewares["reconcileLedgerPeriod"]...)
+	router.GET(options.BaseURL+"/api/v1/member-groups", wrapper.ListMemberGroups, options.OperationMiddlewares["listMemberGroups"]...)
 	router.POST(options.BaseURL+"/api/v1/member-groups", wrapper.CreateMemberGroups, options.OperationMiddlewares["createMemberGroups"]...)
 	router.PATCH(options.BaseURL+"/api/v1/member-groups/:member_group_uuid", wrapper.UpdateMemberGroup, options.OperationMiddlewares["updateMemberGroup"]...)
+	router.GET(options.BaseURL+"/api/v1/members", wrapper.ListMembers, options.OperationMiddlewares["listMembers"]...)
 	router.POST(options.BaseURL+"/api/v1/members", wrapper.CreateMember, options.OperationMiddlewares["createMember"]...)
 	router.PATCH(options.BaseURL+"/api/v1/members/:member_uuid", wrapper.UpdateMember, options.OperationMiddlewares["updateMember"]...)
 
@@ -2794,6 +2908,71 @@ func (response ReconcileFundSourceStatements500JSONResponse) VisitReconcileFundS
 	return err
 }
 
+type ListMemberGroupsRequestObject struct {
+}
+
+type ListMemberGroupsResponseObject interface {
+	VisitListMemberGroupsResponse(w http.ResponseWriter) error
+}
+
+type ListMemberGroups200JSONResponse ListMemberGroupsResponse
+
+func (response ListMemberGroups200JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberGroups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMemberGroups401JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberGroups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListMemberGroups403JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberGroups500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ListMemberGroups500JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateMemberGroupsRequestObject struct {
 	Body *CreateMemberGroupsJSONRequestBody
 }
@@ -2952,6 +3131,86 @@ type UpdateMemberGroup500JSONResponse struct {
 }
 
 func (response UpdateMemberGroup500JSONResponse) VisitUpdateMemberGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembersRequestObject struct {
+	Params ListMembersParams
+}
+
+type ListMembersResponseObject interface {
+	VisitListMembersResponse(w http.ResponseWriter) error
+}
+
+type ListMembers200JSONResponse ListMembersResponse
+
+func (response ListMembers200JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListMembers400JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMembers401JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListMembers403JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ListMembers500JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3197,12 +3456,18 @@ type StrictServerInterface interface {
 	// ReconcileFundSourceStatements Reconcile fund source statements
 	// (POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile)
 	ReconcileFundSourceStatements(ctx context.Context, request ReconcileFundSourceStatementsRequestObject) (ReconcileFundSourceStatementsResponseObject, error)
+	// ListMemberGroups List member groups
+	// (GET /api/v1/member-groups)
+	ListMemberGroups(ctx context.Context, request ListMemberGroupsRequestObject) (ListMemberGroupsResponseObject, error)
 	// CreateMemberGroups Create member groups
 	// (POST /api/v1/member-groups)
 	CreateMemberGroups(ctx context.Context, request CreateMemberGroupsRequestObject) (CreateMemberGroupsResponseObject, error)
 	// UpdateMemberGroup Update a member group
 	// (PATCH /api/v1/member-groups/{member_group_uuid})
 	UpdateMemberGroup(ctx context.Context, request UpdateMemberGroupRequestObject) (UpdateMemberGroupResponseObject, error)
+	// ListMembers List members
+	// (GET /api/v1/members)
+	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
 	// CreateMember Create a member
 	// (POST /api/v1/members)
 	CreateMember(ctx context.Context, request CreateMemberRequestObject) (CreateMemberResponseObject, error)
@@ -3920,6 +4185,29 @@ func (sh *strictHandler) ReconcileFundSourceStatements(ctx *echo.Context, ledger
 	return nil
 }
 
+// ListMemberGroups operation middleware
+func (sh *strictHandler) ListMemberGroups(ctx *echo.Context) error {
+	var request ListMemberGroupsRequestObject
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMemberGroups(ctx.Request().Context(), request.(ListMemberGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMemberGroups")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListMemberGroupsResponseObject); ok {
+		return validResponse.VisitListMemberGroupsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // CreateMemberGroups operation middleware
 func (sh *strictHandler) CreateMemberGroups(ctx *echo.Context) error {
 	var request CreateMemberGroupsRequestObject
@@ -4008,6 +4296,31 @@ func (sh *strictHandler) UpdateMemberGroup(ctx *echo.Context, memberGroupUuid Me
 		return err
 	} else if validResponse, ok := response.(UpdateMemberGroupResponseObject); ok {
 		return validResponse.VisitUpdateMemberGroupResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ListMembers operation middleware
+func (sh *strictHandler) ListMembers(ctx *echo.Context, params ListMembersParams) error {
+	var request ListMembersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMembers(ctx.Request().Context(), request.(ListMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMembers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListMembersResponseObject); ok {
+		return validResponse.VisitListMembersResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

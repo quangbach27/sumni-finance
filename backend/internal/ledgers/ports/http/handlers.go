@@ -9,6 +9,7 @@ import (
 	"github.com/quangbach27/golang-common/http/auth"
 
 	"backend/internal/ledgers/apps/commands"
+	"backend/internal/ledgers/apps/models"
 	"backend/internal/ledgers/apps/queries"
 	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
@@ -810,4 +811,77 @@ func (h *Handlers) UpdateMember(ctx context.Context, request UpdateMemberRequest
 	}
 
 	return UpdateMember204Response{}, nil
+}
+
+func (h *Handlers) ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	params := request.Params
+
+	page, err := shared.NewPageRequest(utils.SafeDeref(params.Page, 0), utils.SafeDeref(params.PageSize, 0))
+	if err != nil {
+		return nil, err
+	}
+
+	result, err := h.queryHandlers.ListMembers(ctx, queries.ListMembers{
+		Session:         session,
+		MemberGroupUUID: params.MemberGroupUuid,
+		Active:          params.Active,
+		Search:          params.Search,
+		Page:            page,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]MemberListItem, 0, len(result.Items))
+	for _, m := range result.Items {
+		items = append(items, MemberListItem{
+			Uuid:     models.MemberUUID{UUID: common.MustUUIDFromString(m.UUID)},
+			FullName: m.FullName,
+			Nickname: m.Nickname,
+			Active:   m.Active,
+			MemberGroup: MemberGroupRef{
+				Uuid:        models.MemberGroupUUID{UUID: common.MustUUIDFromString(m.Group.UUID)},
+				GroupType:   m.Group.GroupType,
+				DisplayName: m.Group.DisplayName,
+			},
+		})
+	}
+
+	return ListMembers200JSONResponse{
+		Items: items,
+		PageInfo: PageInfo{
+			Page:       result.Page.Page,
+			PageSize:   result.Page.PageSize,
+			TotalCount: result.Page.TotalCount,
+		},
+	}, nil
+}
+
+func (h *Handlers) ListMemberGroups(ctx context.Context, request ListMemberGroupsRequestObject) (ListMemberGroupsResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	groups, err := h.queryHandlers.ListMemberGroups(ctx, queries.ListMemberGroups{Session: session})
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]MemberGroupListItem, 0, len(groups))
+	for _, g := range groups {
+		items = append(items, MemberGroupListItem{
+			Uuid:        models.MemberGroupUUID{UUID: common.MustUUIDFromString(g.UUID)},
+			GroupType:   g.GroupType,
+			DisplayName: g.DisplayName,
+			MemberCount: g.MemberCount,
+		})
+	}
+
+	return ListMemberGroups200JSONResponse{Items: items}, nil
 }

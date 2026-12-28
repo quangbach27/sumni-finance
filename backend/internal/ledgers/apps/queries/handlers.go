@@ -35,6 +35,11 @@ type CategoryReadModel interface {
 	ListCategories(ctx context.Context, orgID string) ([]Category, error)
 }
 
+type MemberReadModel interface {
+	ListMembers(ctx context.Context, orgID string, query ListMembers) (shared.PagedResult[Member], error)
+	ListMemberGroups(ctx context.Context, orgID string) ([]MemberGroup, error)
+}
+
 // ModulesContract is the part of the module contracts that ledgers uses.
 type ModulesContract interface {
 	Authorize(ctx context.Context, req client.AuthorizeRequest) (client.AuthorizeResponse, error)
@@ -47,6 +52,7 @@ type Handlers struct {
 	statementReadModel FundSourceStatementReadModel
 	categoryReadModel  CategoryReadModel
 	entryReadModel     LedgerEntryReadModel
+	memberReadModel    MemberReadModel
 }
 
 func NewHandlers(
@@ -56,6 +62,7 @@ func NewHandlers(
 	statementReadModel FundSourceStatementReadModel,
 	categoryReadModel CategoryReadModel,
 	entryReadModel LedgerEntryReadModel,
+	memberReadModel MemberReadModel,
 ) (*Handlers, error) {
 	var errs []error
 
@@ -83,6 +90,10 @@ func NewHandlers(
 		errs = append(errs, errors.New("ledger entry read model can't be nil"))
 	}
 
+	if memberReadModel == nil {
+		errs = append(errs, errors.New("member read model can't be nil"))
+	}
+
 	if len(errs) != 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -94,5 +105,6 @@ func NewHandlers(
 		statementReadModel: statementReadModel,
 		categoryReadModel:  categoryReadModel,
 		entryReadModel:     entryReadModel,
+		memberReadModel:    memberReadModel,
 	}, nil
 }

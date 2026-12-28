@@ -385,10 +385,38 @@ type ListLedgerPeriodsResponse struct {
 	PageInfo PageInfo       `json:"page_info"`
 }
 
+// ListMemberGroupsResponse defines model for ListMemberGroupsResponse.
+type ListMemberGroupsResponse struct {
+	Items []MemberGroupListItem `json:"items"`
+}
+
+// ListMembersResponse defines model for ListMembersResponse.
+type ListMembersResponse struct {
+	Items    []MemberListItem `json:"items"`
+	PageInfo PageInfo         `json:"page_info"`
+}
+
 // MemberGroupInput defines model for MemberGroupInput.
 type MemberGroupInput struct {
 	DisplayName string          `json:"display_name"`
 	GroupType   MemberGroupType `json:"group_type"`
+}
+
+// MemberGroupListItem defines model for MemberGroupListItem.
+type MemberGroupListItem struct {
+	DisplayName string          `json:"display_name"`
+	GroupType   MemberGroupType `json:"group_type"`
+
+	// MemberCount Number of active members in the group.
+	MemberCount int             `json:"member_count"`
+	Uuid        MemberGroupUUID `json:"uuid"`
+}
+
+// MemberGroupRef defines model for MemberGroupRef.
+type MemberGroupRef struct {
+	DisplayName string          `json:"display_name"`
+	GroupType   MemberGroupType `json:"group_type"`
+	Uuid        MemberGroupUUID `json:"uuid"`
 }
 
 // MemberGroupType defines model for MemberGroupType.
@@ -396,6 +424,15 @@ type MemberGroupType = models.MemberGroupType
 
 // MemberGroupUUID defines model for MemberGroupUUID.
 type MemberGroupUUID = models.MemberGroupUUID
+
+// MemberListItem defines model for MemberListItem.
+type MemberListItem struct {
+	Active      bool           `json:"active"`
+	FullName    string         `json:"full_name"`
+	MemberGroup MemberGroupRef `json:"member_group"`
+	Nickname    *string        `json:"nickname,omitempty"`
+	Uuid        MemberUUID     `json:"uuid"`
+}
 
 // MemberUUID defines model for MemberUUID.
 type MemberUUID = models.MemberUUID
@@ -551,6 +588,20 @@ type ListLedgerPeriodsParams struct {
 	Page     *int          `form:"page,omitempty" json:"page,omitempty"`
 	PageSize *int          `form:"page_size,omitempty" json:"page_size,omitempty"`
 	Status   *LedgerStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListMembersParams defines parameters for ListMembers.
+type ListMembersParams struct {
+	// MemberGroupUuid Only members of this group.
+	MemberGroupUuid *MemberGroupUUID `form:"member_group_uuid,omitempty" json:"member_group_uuid,omitempty"`
+
+	// Active Only active or only inactive members; omit for both.
+	Active *bool `form:"active,omitempty" json:"active,omitempty"`
+
+	// Search Text contained in the full name or nickname, ignoring case and accents.
+	Search   *string `form:"search,omitempty" json:"search,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
 }
 
 // UpsertCategoriesJSONRequestBody defines body for UpsertCategories for application/json ContentType.
@@ -888,6 +939,13 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile (the `ReconcileFundSourceStatements` operationId).
 	ReconcileFundSourceStatements(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, body ReconcileFundSourceStatementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMemberGroups List member groups
+	//
+	// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+	//
+	// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+	ListMemberGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateMemberGroupsWithBody Create member groups
 	//
 	// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
@@ -923,6 +981,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
 	UpdateMemberGroup(ctx context.Context, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMembers List members
+	//
+	// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+	//
+	// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateMemberWithBody Create a member
 	//
@@ -1476,6 +1541,23 @@ func (c *Client) ReconcileFundSourceStatements(ctx context.Context, ledgerPeriod
 	return c.Client.Do(req)
 }
 
+// ListMemberGroups List member groups
+//
+// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+//
+// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+func (c *Client) ListMemberGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMemberGroupsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CreateMemberGroupsWithBody Create member groups
 //
 // Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
@@ -1542,6 +1624,23 @@ func (c *Client) UpdateMemberGroupWithBody(ctx context.Context, memberGroupUuid 
 // Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
 func (c *Client) UpdateMemberGroup(ctx context.Context, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMemberGroupRequest(c.Server, memberGroupUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMembers List members
+//
+// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+//
+// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+func (c *Client) ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMembersRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2564,6 +2663,33 @@ func NewReconcileFundSourceStatementsRequestWithBody(server string, ledgerPeriod
 	return req, nil
 }
 
+// NewListMemberGroupsRequest constructs an http.Request for the ListMemberGroups method
+func NewListMemberGroupsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/member-groups")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateMemberGroupsRequest calls the generic CreateMemberGroups builder with application/json body
 func NewCreateMemberGroupsRequest(server string, body CreateMemberGroupsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2647,6 +2773,108 @@ func NewUpdateMemberGroupRequestWithBody(server string, memberGroupUuid MemberGr
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMembersRequest constructs an http.Request for the ListMembers method
+func NewListMembersRequest(server string, params *ListMembersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.MemberGroupUuid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "member_group_uuid", *params.MemberGroupUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Active != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "active", *params.Active, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_size", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -3033,6 +3261,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile (the `ReconcileFundSourceStatements` operationId).
 	ReconcileFundSourceStatementsWithResponse(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, body ReconcileFundSourceStatementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReconcileFundSourceStatementsClientResponse, error)
 
+	// ListMemberGroupsWithResponse List member groups
+	//
+	// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+	ListMemberGroupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemberGroupsClientResponse, error)
+
 	// CreateMemberGroupsWithBodyWithResponse Create member groups
 	//
 	// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
@@ -3068,6 +3305,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
 	UpdateMemberGroupWithResponse(ctx context.Context, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemberGroupClientResponse, error)
+
+	// ListMembersWithResponse List members
+	//
+	// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersClientResponse, error)
 
 	// CreateMemberWithBodyWithResponse Create a member
 	//
@@ -4499,6 +4745,68 @@ func (r ReconcileFundSourceStatementsClientResponse) ContentType() string {
 	return ""
 }
 
+type ListMemberGroupsClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListMemberGroupsResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON200() *ListMemberGroupsResponse {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMemberGroupsClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMemberGroupsClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMemberGroupsClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMemberGroupsClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CreateMemberGroupsClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -4631,6 +4939,75 @@ func (r UpdateMemberGroupClientResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMemberGroupClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMembersClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListMembersResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMembersClientResponse) GetJSON200() *ListMembersResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListMembersClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMembersClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListMembersClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListMembersClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMembersClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMembersClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMembersClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMembersClientResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5200,6 +5577,21 @@ func (c *ClientWithResponses) ReconcileFundSourceStatementsWithResponse(ctx cont
 	return ParseReconcileFundSourceStatementsClientResponse(rsp)
 }
 
+// ListMemberGroupsWithResponse List member groups
+//
+// All member groups of the caller's org with their number of active members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+func (c *ClientWithResponses) ListMemberGroupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemberGroupsClientResponse, error) {
+	rsp, err := c.ListMemberGroups(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMemberGroupsClientResponse(rsp)
+}
+
 // CreateMemberGroupsWithBodyWithResponse Create member groups
 //
 // Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
@@ -5258,6 +5650,21 @@ func (c *ClientWithResponses) UpdateMemberGroupWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseUpdateMemberGroupClientResponse(rsp)
+}
+
+// ListMembersWithResponse List members
+//
+// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+func (c *ClientWithResponses) ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersClientResponse, error) {
+	rsp, err := c.ListMembers(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMembersClientResponse(rsp)
 }
 
 // CreateMemberWithBodyWithResponse Create a member
@@ -6416,6 +6823,53 @@ func ParseReconcileFundSourceStatementsClientResponse(rsp *http.Response) (*Reco
 	return response, nil
 }
 
+// ParseListMemberGroupsClientResponse parses an HTTP response from a ListMemberGroupsWithResponse call
+func ParseListMemberGroupsClientResponse(rsp *http.Response) (*ListMemberGroupsClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMemberGroupsClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListMemberGroupsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCreateMemberGroupsClientResponse parses an HTTP response from a CreateMemberGroupsWithResponse call
 func ParseCreateMemberGroupsClientResponse(rsp *http.Response) (*CreateMemberGroupsClientResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -6514,6 +6968,60 @@ func ParseUpdateMemberGroupClientResponse(rsp *http.Response) (*UpdateMemberGrou
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMembersClientResponse parses an HTTP response from a ListMembersWithResponse call
+func ParseListMembersClientResponse(rsp *http.Response) (*ListMembersClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMembersClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListMembersResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError
