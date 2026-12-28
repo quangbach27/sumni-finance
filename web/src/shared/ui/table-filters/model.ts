@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { fromIsoDate, todayInAppZone } from '@/shared/lib/iso-date';
 import type { DateRange } from '@/shared/ui/date-range-picker';
 import { rangeLabel, rangeShortLabel } from '@/shared/ui/date-range-picker/lib';
@@ -7,6 +9,13 @@ export type FilterOption = {
   label: string;
   /** Shown after the label in the desktop dropdown. */
   count?: number;
+};
+
+export type CustomFilterProps = {
+  value: string | undefined;
+  onChange: (value: string) => void;
+  /** For the trigger: the bar draws the border and the clear button around it. */
+  className: string;
 };
 
 export type FilterConfig =
@@ -25,6 +34,13 @@ export type FilterConfig =
       /** The option that clears the filter; "Tất cả" by default. */
       allLabel?: string;
       allCount?: number;
+    }
+  /** A control supplied by the feature, e.g. a picker that loads its own options. */
+  | {
+      type: 'custom';
+      key: string;
+      label: string;
+      render: (props: CustomFilterProps) => ReactNode;
     }
   /** Stored as `fromDate` / `toDate` (`yyyy-MM-dd`). */
   | { type: 'dateRange'; label?: string };
@@ -157,6 +173,17 @@ export function getFilterChips(config: FilterConfig[], filters: ActiveFilters): 
           },
         ];
       }
+      case 'custom':
+        if (!getString(filters, filter.key)) return [];
+        // Only the control itself knows the value's label.
+        return [
+          {
+            id: filter.key,
+            label: filter.label,
+            shortLabel: filter.label,
+            clear: { [filter.key]: null },
+          },
+        ];
       case 'dateRange': {
         const range = getDateRange(filters);
         if (!range) return [];

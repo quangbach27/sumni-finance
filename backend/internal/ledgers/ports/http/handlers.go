@@ -9,7 +9,6 @@ import (
 	"github.com/quangbach27/golang-common/http/auth"
 
 	"backend/internal/ledgers/apps/commands"
-	"backend/internal/ledgers/apps/models"
 	"backend/internal/ledgers/apps/queries"
 	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
@@ -138,6 +137,7 @@ func (h *Handlers) PostLedgerEntries(ctx context.Context, request PostLedgerEntr
 			Description:  e.Description,
 			OccurredAt:   e.OccurredAt,
 			CategoryUUID: e.CategoryUuid,
+			MemberUUID:   e.MemberUuid,
 		})
 	}
 
@@ -589,6 +589,7 @@ func (h *Handlers) ListLedgerEntries(ctx context.Context, request ListLedgerEntr
 		LedgerPeriodUUID: params.LedgerPeriodUuid,
 		FundSourceUUID:   params.FundSourceUuid,
 		CategoryUUID:     params.CategoryUuid,
+		MemberUUID:       params.MemberUuid,
 		FromDate:         params.FromDate,
 		ToDate:           params.ToDate,
 		Page:             page,
@@ -668,6 +669,7 @@ func (h *Handlers) UpdateLedgerEntry(ctx context.Context, request UpdateLedgerEn
 		LedgerEntryUUID: domain.LedgerEntryUUID{UUID: common.UUID(request.LedgerEntryUuid)},
 		Description:     request.Body.Description,
 		CategoryUUID:    request.Body.CategoryUuid,
+		MemberUUID:      request.Body.MemberUuid,
 	}); err != nil {
 		return nil, err
 	}
@@ -703,6 +705,13 @@ func toAPILedgerEntry(e queries.LedgerEntryListItem) LedgerEntryListItem {
 	item.FundSource.Name = e.FundSource.Name
 	item.FundSource.BankCode = e.FundSource.BankCode
 	item.FundSource.AccountNumber = e.FundSource.AccountNumber
+
+	if e.Member != nil {
+		item.Member = &LedgerEntryMemberRef{
+			Uuid:     domain.MemberUUID{UUID: common.MustUUIDFromString(e.Member.UUID)},
+			FullName: e.Member.FullName,
+		}
+	}
 
 	item.ReversedByEntryUuid = toOpenAPIUUID(e.ReversedByEntryUUID)
 
@@ -852,6 +861,34 @@ func (h *Handlers) DeactivateMember(ctx context.Context, request DeactivateMembe
 	return DeactivateMember204Response{}, nil
 }
 
+func (h *Handlers) GetMember(ctx context.Context, request GetMemberRequestObject) (GetMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	member, err := h.queryHandlers.GetMember(ctx, queries.GetMember{Session: session, MemberUUID: request.MemberUuid})
+	if err != nil {
+		return nil, err
+	}
+
+	return GetMember200JSONResponse{Member: toAPIMember(member)}, nil
+}
+
+func toAPIMember(m queries.Member) MemberListItem {
+	return MemberListItem{
+		Uuid:     domain.MemberUUID{UUID: common.MustUUIDFromString(m.UUID)},
+		FullName: m.FullName,
+		Nickname: m.Nickname,
+		Active:   m.Active,
+		MemberGroup: MemberGroupRef{
+			Uuid:        domain.MemberGroupUUID{UUID: common.MustUUIDFromString(m.Group.UUID)},
+			GroupType:   m.Group.GroupType,
+			DisplayName: m.Group.DisplayName,
+		},
+	}
+}
+
 func (h *Handlers) ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error) {
 	session, err := sessionFromRequest(ctx)
 	if err != nil {
@@ -878,17 +915,7 @@ func (h *Handlers) ListMembers(ctx context.Context, request ListMembersRequestOb
 
 	items := make([]MemberListItem, 0, len(result.Items))
 	for _, m := range result.Items {
-		items = append(items, MemberListItem{
-			Uuid:     models.MemberUUID{UUID: common.MustUUIDFromString(m.UUID)},
-			FullName: m.FullName,
-			Nickname: m.Nickname,
-			Active:   m.Active,
-			MemberGroup: MemberGroupRef{
-				Uuid:        models.MemberGroupUUID{UUID: common.MustUUIDFromString(m.Group.UUID)},
-				GroupType:   m.Group.GroupType,
-				DisplayName: m.Group.DisplayName,
-			},
-		})
+		items = append(items, toAPIMember(m))
 	}
 
 	return ListMembers200JSONResponse{
@@ -915,7 +942,7 @@ func (h *Handlers) ListMemberGroups(ctx context.Context, request ListMemberGroup
 	items := make([]MemberGroupListItem, 0, len(groups))
 	for _, g := range groups {
 		items = append(items, MemberGroupListItem{
-			Uuid:             models.MemberGroupUUID{UUID: common.MustUUIDFromString(g.UUID)},
+			Uuid:             domain.MemberGroupUUID{UUID: common.MustUUIDFromString(g.UUID)},
 			GroupType:        g.GroupType,
 			DisplayName:      g.DisplayName,
 			MemberCount:      g.MemberCount,

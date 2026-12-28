@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { MemberName } from '@/entities/identities';
 import type { LedgerEntry } from '@/entities/ledgers';
+import { MemberLabel } from '@/entities/members';
 
 import { formatDate, formatDateTime } from '@/shared/lib/format-date';
 
@@ -27,6 +28,9 @@ export function EntryDetailFields({ entry, fundSourceLabel, description }: Entry
       <DetailItem label="Danh mục">{entry.category?.name ?? '—'}</DetailItem>
       <DetailItem label="Thẻ">
         {entry.tag ? <TagChip name={entry.tag.name} className="text-sm leading-6" /> : '—'}
+      </DetailItem>
+      <DetailItem label="Thành viên">
+        {entry.member ? <MemberLabel member={entry.member} /> : '—'}
       </DetailItem>
       <DetailItem label="Ngày phát sinh">{formatDate(entry.occurredAt)}</DetailItem>
       <DetailItem label="Người ghi">

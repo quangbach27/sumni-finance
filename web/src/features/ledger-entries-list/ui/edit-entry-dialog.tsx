@@ -7,11 +7,13 @@ import { useForm, useWatch } from 'react-hook-form';
 
 import { MemberName } from '@/entities/identities';
 import { categoryQueries, type LedgerEntry } from '@/entities/ledgers';
+import { MemberCombobox, MemberLabel } from '@/entities/members';
 
 import { formatDate, formatDateTime } from '@/shared/lib/format-date';
 import { getErrorMessage } from '@/shared/model/error-message';
 import { FormField } from '@/shared/ui/form-field';
 import { Button } from '@/shared/ui/shadcn/button';
+import { ComboboxTrigger } from '@/shared/ui/shadcn/combobox';
 import {
   Dialog,
   DialogClose,
@@ -92,6 +94,7 @@ function EditEntryForm({ entry, fundSourceLabel, onDone }: EditEntryFormProps) {
       description: entry.description,
       categoryUuid: entry.category?.uuid ?? '',
       tagUuid: entry.tag?.uuid ?? null,
+      member: entry.member ?? null,
     },
     mode: 'onChange',
   });
@@ -105,13 +108,14 @@ function EditEntryForm({ entry, fundSourceLabel, onDone }: EditEntryFormProps) {
       ?.subCategories.map(({ uuid, name }) => ({ value: uuid, label: name })) ?? []),
   ];
 
-  const handleFormSubmit = handleSubmit(async ({ description, categoryUuid, tagUuid }) => {
+  const handleFormSubmit = handleSubmit(async ({ description, categoryUuid, tagUuid, member }) => {
     try {
       // A tag is a sub-category; the API takes the most specific one.
       await mutateAsync({
         entryUuid: entry.uuid,
         description,
         categoryUuid: tagUuid ?? categoryUuid,
+        memberUuid: member?.uuid ?? null,
       });
     } catch (error) {
       toast.add({
@@ -220,6 +224,31 @@ function EditEntryForm({ entry, fundSourceLabel, onDone }: EditEntryFormProps) {
                   ))}
                 </SelectContent>
               </Select>
+            )}
+          />
+
+          <FormField
+            control={control}
+            name="member"
+            label="Thành viên"
+            render={({ id, value, onChange }) => (
+              <MemberCombobox
+                value={value}
+                onChange={onChange}
+                clearLabel="Bỏ gán"
+                disabled={isPending}
+              >
+                <ComboboxTrigger
+                  id={id}
+                  className="border-input focus-visible:border-ring focus-visible:ring-ring/50 dark:bg-input/30 flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 text-sm outline-none focus-visible:ring-3 disabled:opacity-50"
+                >
+                  {value ? (
+                    <MemberLabel member={value} />
+                  ) : (
+                    <span className="text-muted-foreground">Không có</span>
+                  )}
+                </ComboboxTrigger>
+              </MemberCombobox>
             )}
           />
         </div>

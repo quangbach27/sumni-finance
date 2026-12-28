@@ -22,6 +22,7 @@ type LedgerEntryInput struct {
 	Description  string
 	OccurredAt   time.Time
 	CategoryUUID domain.CategoryUUID
+	MemberUUID   *domain.MemberUUID // optional
 }
 
 type PostLedgerEntries struct {
@@ -139,6 +140,7 @@ func buildLedgerEntries(cmd PostLedgerEntries, createdBy string) ([]*domain.Ledg
 			in.Description,
 			in.OccurredAt,
 			in.CategoryUUID,
+			in.MemberUUID,
 			createdBy,
 		)
 		if err != nil {

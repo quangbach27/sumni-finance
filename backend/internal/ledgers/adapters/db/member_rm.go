@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	common "github.com/quangbach27/golang-common"
 
 	"backend/internal/ledgers/adapters/db/dbmodels"
 	"backend/internal/ledgers/apps/queries"
+	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
 )
 
@@ -63,20 +65,39 @@ func (r *MemberReadModel) ListMembers(
 
 	items := make([]queries.Member, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, queries.Member{
-			UUID:     row.Uuid.String(),
-			FullName: row.FullName,
-			Nickname: row.Nickname,
-			Active:   row.Active,
-			Group: queries.MemberGroupRef{
-				UUID:        row.MemberGroupUuid.String(),
-				GroupType:   row.GroupType,
-				DisplayName: row.GroupDisplayName,
-			},
-		})
+		items = append(items, toMember(dbmodels.GetMemberRow(row)))
 	}
 
 	return shared.NewPagedResult(items, query.Page, int(total)), nil
+}
+
+func (r *MemberReadModel) GetMember(ctx context.Context, orgID string, memberUUID domain.MemberUUID) (queries.Member, error) {
+	row, err := dbmodels.New(r.db).GetMember(ctx, dbmodels.GetMemberParams{OrgID: orgID, Uuid: memberUUID})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return queries.Member{}, common.NewNotFoundError("member-not-found", "member %s was not found", memberUUID.String())
+		}
+
+		return queries.Member{}, fmt.Errorf("get member: %w", err)
+	}
+
+	return toMember(row), nil
+}
+
+// toMember maps a get row. sqlc emits one struct per query and ListMembersRow has
+// identical fields, so list rows are converted to it.
+func toMember(row dbmodels.GetMemberRow) queries.Member {
+	return queries.Member{
+		UUID:     row.Uuid.String(),
+		FullName: row.FullName,
+		Nickname: row.Nickname,
+		Active:   row.Active,
+		Group: queries.MemberGroupRef{
+			UUID:        row.MemberGroupUuid.String(),
+			GroupType:   row.GroupType,
+			DisplayName: row.GroupDisplayName,
+		},
+	}
 }
 
 func (r *MemberReadModel) ListMemberGroups(ctx context.Context, orgID string) ([]queries.MemberGroup, error) {

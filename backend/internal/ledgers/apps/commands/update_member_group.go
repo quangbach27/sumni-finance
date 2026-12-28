@@ -8,16 +8,16 @@ import (
 	"github.com/quangbach27/golang-common/log"
 
 	"backend/internal/authorization/ports/module/client"
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
 )
 
 // UpdateMemberGroup holds the optional changes to a group: a nil field is unchanged.
 type UpdateMemberGroup struct {
 	Session         *auth.Session
-	MemberGroupUUID models.MemberGroupUUID
+	MemberGroupUUID domain.MemberGroupUUID
 
-	GroupType   *models.MemberGroupType
+	GroupType   *domain.MemberGroupType
 	DisplayName *string
 }
 
@@ -51,14 +51,14 @@ func (h *Handlers) UpdateMemberGroup(ctx context.Context, cmd UpdateMemberGroup)
 }
 
 // buildMemberGroupUpdate trims and validates the fields that are set. Failures are collected.
-func buildMemberGroupUpdate(cmd UpdateMemberGroup) (models.MemberGroupUpdate, error) {
+func buildMemberGroupUpdate(cmd UpdateMemberGroup) (domain.MemberGroupUpdate, error) {
 	var details []common.ErrorDetails
 
 	add := func(slug, msg string) {
 		details = append(details, common.ErrorDetails{EntityType: "member-group", ErrorSlug: slug, Message: msg})
 	}
 
-	update := models.MemberGroupUpdate{GroupType: cmd.GroupType, DisplayName: trimSet(cmd.DisplayName)}
+	update := domain.MemberGroupUpdate{GroupType: cmd.GroupType, DisplayName: trimSet(cmd.DisplayName)}
 
 	if update.GroupType != nil && update.GroupType.IsZero() {
 		add("group-type-required", "group type is required")
@@ -68,7 +68,7 @@ func buildMemberGroupUpdate(cmd UpdateMemberGroup) (models.MemberGroupUpdate, er
 	}
 
 	if len(details) > 0 {
-		return models.MemberGroupUpdate{}, common.NewInvalidInputError("invalid-member-group", "invalid member group").WithDetails(details)
+		return domain.MemberGroupUpdate{}, common.NewInvalidInputError("invalid-member-group", "invalid member group").WithDetails(details)
 	}
 
 	return update, nil

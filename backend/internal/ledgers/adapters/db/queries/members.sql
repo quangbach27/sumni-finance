@@ -80,6 +80,22 @@ ORDER BY lower(unaccent(m.full_name)), m.uuid
 LIMIT @page_limit
 OFFSET @page_offset;
 
+-- name: GetMember :one
+SELECT
+    m.*,
+    g.group_type,
+    g.display_name AS group_display_name
+FROM ledgers.members m
+JOIN ledgers.member_groups g ON g.uuid = m.member_group_uuid
+WHERE m.org_id = @org_id
+  AND m.uuid = @uuid;
+
+-- name: ListMemberActiveStates :many
+SELECT uuid, active
+FROM ledgers.members
+WHERE org_id = @org_id
+  AND uuid = ANY(@uuids::uuid[]);
+
 -- name: CountMembers :one
 SELECT count(*)
 FROM ledgers.members m

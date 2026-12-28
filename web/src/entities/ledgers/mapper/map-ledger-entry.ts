@@ -29,6 +29,7 @@ export function mapLedgerEntry(dto: LedgerEntryDto): LedgerEntry {
     balanceAfter: Number(dto.balance_after),
     category: dto.category,
     tag: dto.tag,
+    member: dto.member && { uuid: dto.member.uuid, fullName: dto.member.full_name },
     status: dto.status,
     kind: dto.kind,
     createdAt: new Date(dto.created_at),

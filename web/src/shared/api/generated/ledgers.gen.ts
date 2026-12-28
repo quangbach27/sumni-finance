@@ -78,7 +78,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a ledger entry
-         * @description Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+         * @description Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
          */
         patch: operations["updateLedgerEntry"];
         trace?: never;
@@ -178,7 +178,7 @@ export interface paths {
         put?: never;
         /**
          * Post ledger entries
-         * @description Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+         * @description Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
          */
         post: operations["postLedgerEntries"];
         delete?: never;
@@ -423,7 +423,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get a member
+         * @description One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+         */
+        get: operations["getMember"];
         put?: never;
         post?: never;
         delete?: never;
@@ -534,6 +538,10 @@ export interface components {
             uuid: components["schemas"]["CategoryUUID"];
             name: string;
         };
+        LedgerEntryMemberRef: {
+            uuid: components["schemas"]["MemberUUID"];
+            full_name: string;
+        };
         /** @enum {string} */
         LedgerEntryDirection: "inflow" | "outflow";
         /** @enum {string} */
@@ -566,6 +574,8 @@ export interface components {
             category?: components["schemas"]["LedgerEntryCategoryRef"];
             /** @description The sub-category, when the entry has one. */
             tag?: components["schemas"]["LedgerEntryCategoryRef"];
+            /** @description The member the entry is assigned to, when it has one. */
+            member?: components["schemas"]["LedgerEntryMemberRef"];
             status: components["schemas"]["LedgerEntryStatus"];
             kind: components["schemas"]["LedgerEntryKind"];
             /** Format: date-time */
@@ -670,6 +680,8 @@ export interface components {
             description: string;
             /** @description The most specific category of the entry, i.e. the sub-category (tag) when one is chosen. */
             category_uuid: components["schemas"]["CategoryUUID"];
+            /** @description The member of the entry; omit to remove it. */
+            member_uuid?: components["schemas"]["MemberUUID"];
         };
         VoidLedgerEntryRequest: {
             reason: string;
@@ -733,6 +745,8 @@ export interface components {
             occurred_at: string;
             /** @description The category or sub-category of the entry. Required. */
             category_uuid: components["schemas"]["CategoryUUID"];
+            /** @description The active member the entry is assigned to. Optional. */
+            member_uuid?: components["schemas"]["MemberUUID"];
         };
         PostLedgerEntriesRequest: {
             /** @description The one fund source all entries are posted to. Must belong to the period (have a statement in it). */
@@ -848,6 +862,9 @@ export interface components {
             nickname?: string;
             active: boolean;
             member_group: components["schemas"]["MemberGroupRef"];
+        };
+        GetMemberResponse: {
+            member: components["schemas"]["MemberListItem"];
         };
         ListMembersResponse: {
             items: components["schemas"]["MemberListItem"][];
@@ -1027,6 +1044,8 @@ export interface operations {
                 fund_source_uuid?: components["schemas"]["FundSourceUUID"];
                 /** @description A category; also matches entries of its sub-categories (tags). */
                 category_uuid?: components["schemas"]["CategoryUUID"];
+                /** @description Only entries assigned to this member. */
+                member_uuid?: components["schemas"]["MemberUUID"];
                 ledger_period_uuid?: components["schemas"]["LedgerPeriodUUID"];
                 /** @description Inclusive lower bound of occurred_at. */
                 from_date?: string;
@@ -1652,6 +1671,33 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_uuid: components["schemas"]["MemberUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetMemberResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalServerError"];
         };
     };

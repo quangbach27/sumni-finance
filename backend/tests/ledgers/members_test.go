@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 	ledgersClients "backend/internal/ledgers/ports/http/clients"
 	"backend/internal/shared"
 	"backend/tests/utils"
@@ -26,14 +26,14 @@ type storedGroup struct {
 
 type storedMember struct {
 	OrgID     string
-	GroupUUID models.MemberGroupUUID
+	GroupUUID domain.MemberGroupUUID
 	FullName  string
 	Nickname  *string
 	Active    bool
 }
 
 // The write tests check the stored rows directly, so they do not depend on the list query.
-func readStoredGroup(t *testing.T, id models.MemberGroupUUID) storedGroup {
+func readStoredGroup(t *testing.T, id domain.MemberGroupUUID) storedGroup {
 	t.Helper()
 
 	var g storedGroup
@@ -44,7 +44,7 @@ func readStoredGroup(t *testing.T, id models.MemberGroupUUID) storedGroup {
 	return g
 }
 
-func readStoredMember(t *testing.T, id models.MemberUUID) storedMember {
+func readStoredMember(t *testing.T, id domain.MemberUUID) storedMember {
 	t.Helper()
 
 	var m storedMember
@@ -71,11 +71,11 @@ func createMemberGroups(
 }
 
 // createMemberGroup creates one campus group and requires a 201.
-func createMemberGroup(t *testing.T, clients *utils.TestClients, token, name string) models.MemberGroupUUID {
+func createMemberGroup(t *testing.T, clients *utils.TestClients, token, name string) domain.MemberGroupUUID {
 	t.Helper()
 
 	resp := createMemberGroups(t, clients, token,
-		ledgersClients.MemberGroupInput{GroupType: models.MemberGroupTypeCampus, DisplayName: name})
+		ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeCampus, DisplayName: name})
 	require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
 	require.Len(t, resp.JSON201.MemberGroupUuids, 1)
 
@@ -101,7 +101,7 @@ func updateMember(
 	t *testing.T,
 	clients *utils.TestClients,
 	token string,
-	id models.MemberUUID,
+	id domain.MemberUUID,
 	body ledgersClients.UpdateMemberRequest,
 ) *ledgersClients.UpdateMemberClientResponse {
 	t.Helper()
@@ -116,7 +116,7 @@ func updateMember(
 func setMemberActive(
 	t *testing.T,
 	clients *utils.TestClients,
-	id models.MemberUUID,
+	id domain.MemberUUID,
 	active bool,
 	editors ...ledgersClients.RequestEditorFn,
 ) (int, *ledgersClients.ErrorResponse, []byte) {
@@ -139,7 +139,7 @@ func updateMemberGroup(
 	t *testing.T,
 	clients *utils.TestClients,
 	token string,
-	id models.MemberGroupUUID,
+	id domain.MemberGroupUUID,
 	body ledgersClients.UpdateMemberGroupRequest,
 ) *ledgersClients.UpdateMemberGroupClientResponse {
 	t.Helper()
@@ -173,8 +173,8 @@ func TestMemberGroups(t *testing.T) {
 	}
 
 	created := createMemberGroups(t, clients, token,
-		ledgersClients.MemberGroupInput{GroupType: models.MemberGroupTypeCampus, DisplayName: " Campus A "},
-		ledgersClients.MemberGroupInput{GroupType: models.MemberGroupTypeDepartment, DisplayName: "Finance"},
+		ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeCampus, DisplayName: " Campus A "},
+		ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeDepartment, DisplayName: "Finance"},
 	)
 	require.Equal(t, http.StatusCreated, created.StatusCode(), "body: %s", string(created.Body))
 	ids := created.JSON201.MemberGroupUuids
@@ -186,7 +186,7 @@ func TestMemberGroups(t *testing.T) {
 		before := countGroups()
 
 		resp := createMemberGroups(t, clients, token,
-			ledgersClients.MemberGroupInput{GroupType: models.MemberGroupTypeCampus, DisplayName: "Valid"},
+			ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeCampus, DisplayName: "Valid"},
 			ledgersClients.MemberGroupInput{DisplayName: " "},
 		)
 		requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "invalid-member-groups")
@@ -217,7 +217,7 @@ func TestMemberGroups(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, resp.StatusCode(), "body: %s", string(resp.Body))
 		assert.Equal(t, storedGroup{orgID, "department", "Media"}, readStoredGroup(t, ids[1]))
 
-		resp = updateMemberGroup(t, clients, token, ids[1], ledgersClients.UpdateMemberGroupRequest{GroupType: new(models.MemberGroupTypeCampus)})
+		resp = updateMemberGroup(t, clients, token, ids[1], ledgersClients.UpdateMemberGroupRequest{GroupType: new(domain.MemberGroupTypeCampus)})
 		require.Equal(t, http.StatusNoContent, resp.StatusCode(), "body: %s", string(resp.Body))
 		assert.Equal(t, storedGroup{orgID, "campus", "Media"}, readStoredGroup(t, ids[1]))
 	})
@@ -231,7 +231,7 @@ func TestMemberGroups(t *testing.T) {
 	t.Run("an unknown group and another org's group are not found", func(t *testing.T) {
 		body := ledgersClients.UpdateMemberGroupRequest{DisplayName: new("X")}
 
-		resp := updateMemberGroup(t, clients, token, models.MemberGroupUUID{UUID: common.NewUUIDv7()}, body)
+		resp := updateMemberGroup(t, clients, token, domain.MemberGroupUUID{UUID: common.NewUUIDv7()}, body)
 		requireSlug(t, resp.StatusCode(), resp.JSON404, resp.Body, http.StatusNotFound, "member-group-not-found")
 
 		resp = updateMemberGroup(t, clients, newUserToken(), ids[0], body)
@@ -252,7 +252,7 @@ func TestMembers(t *testing.T) {
 	first := createMemberGroup(t, clients, token, "Campus A")
 	second := createMemberGroup(t, clients, token, "Campus B")
 	foreign := createMemberGroup(t, clients, otherToken, "Other org")
-	unknown := models.MemberGroupUUID{UUID: common.NewUUIDv7()}
+	unknown := domain.MemberGroupUUID{UUID: common.NewUUIDv7()}
 
 	created := createMembers(t, clients, token, ledgersClients.MemberInput{
 		MemberGroupUuid: first, FullName: " Nguyen Van An ", Nickname: new("An"),
@@ -341,7 +341,7 @@ func TestMembers(t *testing.T) {
 	t.Run("an unknown group and another org's group are rejected", func(t *testing.T) {
 		before := readStoredMember(t, id)
 
-		for _, group := range []models.MemberGroupUUID{unknown, foreign} {
+		for _, group := range []domain.MemberGroupUUID{unknown, foreign} {
 			resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: group, FullName: "X"})
 			requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "member-group-not-found")
 
@@ -356,7 +356,7 @@ func TestMembers(t *testing.T) {
 		before := readStoredMember(t, id)
 		body := ledgersClients.UpdateMemberRequest{FullName: new("X")}
 
-		resp := updateMember(t, clients, token, models.MemberUUID{UUID: common.NewUUIDv7()}, body)
+		resp := updateMember(t, clients, token, domain.MemberUUID{UUID: common.NewUUIDv7()}, body)
 		requireSlug(t, resp.StatusCode(), resp.JSON404, resp.Body, http.StatusNotFound, "member-not-found")
 
 		resp = updateMember(t, clients, otherToken, id, body)
@@ -379,7 +379,7 @@ func TestMembers(t *testing.T) {
 		before := readStoredMember(t, id)
 
 		for _, active := range []bool{false, true} {
-			status, errResp, body := setMemberActive(t, clients, models.MemberUUID{UUID: common.NewUUIDv7()}, active, utils.AuthEditorFn(token))
+			status, errResp, body := setMemberActive(t, clients, domain.MemberUUID{UUID: common.NewUUIDv7()}, active, utils.AuthEditorFn(token))
 			requireSlug(t, status, errResp, body, http.StatusNotFound, "member-not-found")
 
 			status, errResp, body = setMemberActive(t, clients, id, active, utils.AuthEditorFn(otherToken))
@@ -408,7 +408,7 @@ func TestMembers_Permissions(t *testing.T) {
 		t.Helper()
 
 		groups, err := clients.Ledgers.CreateMemberGroupsWithResponse(ctx, ledgersClients.CreateMemberGroupsRequest{
-			Groups: []ledgersClients.MemberGroupInput{{GroupType: models.MemberGroupTypeCampus, DisplayName: "X"}},
+			Groups: []ledgersClients.MemberGroupInput{{GroupType: domain.MemberGroupTypeCampus, DisplayName: "X"}},
 		}, editors...)
 		require.NoError(t, err)
 		groupUpdate, err := clients.Ledgers.UpdateMemberGroupWithResponse(ctx, group, ledgersClients.UpdateMemberGroupRequest{DisplayName: new("X")}, editors...)
@@ -451,7 +451,7 @@ func TestListMembers(t *testing.T) {
 	first := createMemberGroup(t, clients, token, "Campus A")
 	second := createMemberGroup(t, clients, token, "Campus B")
 
-	create := func(group models.MemberGroupUUID, name string, nickname *string) models.MemberUUID {
+	create := func(group domain.MemberGroupUUID, name string, nickname *string) domain.MemberUUID {
 		resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: group, FullName: name, Nickname: nickname})
 		require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
 		return resp.JSON201.MemberUuids[0]
@@ -478,7 +478,7 @@ func TestListMembers(t *testing.T) {
 		assert.Equal(t, ledgersClients.ListMembersResponse{
 			Items: []ledgersClients.MemberListItem{{
 				Uuid: duc, FullName: "Nguyễn Văn Đức", Nickname: new("Dan"), Active: true,
-				MemberGroup: ledgersClients.MemberGroupRef{Uuid: first, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus A"},
+				MemberGroup: ledgersClients.MemberGroupRef{Uuid: first, GroupType: domain.MemberGroupTypeCampus, DisplayName: "Campus A"},
 			}},
 			PageInfo: ledgersClients.PageInfo{Page: 1, PageSize: 20, TotalCount: 1},
 		}, *resp.JSON200)
@@ -570,8 +570,8 @@ func TestListMemberGroups(t *testing.T) {
 			resp := list(t, utils.AuthEditorFn(newOrgRoleToken(orgID, role)))
 			require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
 			assert.Equal(t, ledgersClients.ListMemberGroupsResponse{Items: []ledgersClients.MemberGroupListItem{
-				{Uuid: first, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus A", MemberCount: 2, TotalMemberCount: 3},
-				{Uuid: second, GroupType: models.MemberGroupTypeCampus, DisplayName: "Campus B", MemberCount: 0, TotalMemberCount: 0},
+				{Uuid: first, GroupType: domain.MemberGroupTypeCampus, DisplayName: "Campus A", MemberCount: 2, TotalMemberCount: 3},
+				{Uuid: second, GroupType: domain.MemberGroupTypeCampus, DisplayName: "Campus B", MemberCount: 0, TotalMemberCount: 0},
 			}}, *resp.JSON200)
 		})
 	}

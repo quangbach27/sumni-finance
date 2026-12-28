@@ -10,12 +10,12 @@ import (
 	"github.com/quangbach27/golang-common/log"
 
 	"backend/internal/authorization/ports/module/client"
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
 )
 
 type MemberGroupInput struct {
-	GroupType   models.MemberGroupType
+	GroupType   domain.MemberGroupType
 	DisplayName string
 }
 
@@ -26,7 +26,7 @@ type CreateMemberGroups struct {
 
 // CreateMemberGroups creates the groups, all or nothing. It returns their UUIDs
 // in the order of cmd.Groups.
-func (h *Handlers) CreateMemberGroups(ctx context.Context, cmd CreateMemberGroups) ([]models.MemberGroupUUID, error) {
+func (h *Handlers) CreateMemberGroups(ctx context.Context, cmd CreateMemberGroups) ([]domain.MemberGroupUUID, error) {
 	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
 		Session:  cmd.Session,
 		Resource: shared.ResourceMemberGroup,
@@ -49,7 +49,7 @@ func (h *Handlers) CreateMemberGroups(ctx context.Context, cmd CreateMemberGroup
 		return nil, err
 	}
 
-	uuids := make([]models.MemberGroupUUID, 0, len(groups))
+	uuids := make([]domain.MemberGroupUUID, 0, len(groups))
 	for _, g := range groups {
 		uuids = append(uuids, g.UUID())
 	}
@@ -61,13 +61,13 @@ func (h *Handlers) CreateMemberGroups(ctx context.Context, cmd CreateMemberGroup
 
 // buildMemberGroups creates the models. Validation failures of all groups are
 // returned together, each detail tagged with the index of its group.
-func buildMemberGroups(inputs []MemberGroupInput) ([]*models.MemberGroup, error) {
-	groups := make([]*models.MemberGroup, 0, len(inputs))
+func buildMemberGroups(inputs []MemberGroupInput) ([]*domain.MemberGroup, error) {
+	groups := make([]*domain.MemberGroup, 0, len(inputs))
 
 	var details []common.ErrorDetails
 
 	for i, in := range inputs {
-		group, err := models.NewMemberGroup(models.MemberGroupUUID{UUID: common.NewUUIDv7()}, in.GroupType, in.DisplayName)
+		group, err := domain.NewMemberGroup(domain.MemberGroupUUID{UUID: common.NewUUIDv7()}, in.GroupType, in.DisplayName)
 		if err != nil {
 			cerr, ok := errors.AsType[common.Error](err)
 			if !ok {

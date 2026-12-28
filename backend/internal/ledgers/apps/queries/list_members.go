@@ -7,13 +7,13 @@ import (
 	"github.com/quangbach27/golang-common/http/auth"
 
 	"backend/internal/authorization/ports/module/client"
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
 )
 
 type ListMembers struct {
 	Session         *auth.Session
-	MemberGroupUUID *models.MemberGroupUUID // nil = all groups
+	MemberGroupUUID *domain.MemberGroupUUID // nil = all groups
 	Active          *bool                   // nil = both active and inactive
 	Search          *string                 // part of the full name or nickname; nil or blank = no search
 	Page            shared.PageRequest

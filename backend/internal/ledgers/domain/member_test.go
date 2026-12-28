@@ -1,4 +1,4 @@
-package models_test
+package domain_test
 
 import (
 	"testing"
@@ -7,14 +7,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 )
 
 func TestNewMember(t *testing.T) {
 	t.Parallel()
 
-	id := models.MemberUUID{UUID: common.NewUUIDv7()}
-	groupID := models.MemberGroupUUID{UUID: common.NewUUIDv7()}
+	id := domain.MemberUUID{UUID: common.NewUUIDv7()}
+	groupID := domain.MemberGroupUUID{UUID: common.NewUUIDv7()}
 
 	nicknames := []struct {
 		name string
@@ -29,7 +29,7 @@ func TestNewMember(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			m, err := models.NewMember(id, groupID, " Nguyen Van An ", tc.in)
+			m, err := domain.NewMember(id, groupID, " Nguyen Van An ", tc.in)
 			require.NoError(t, err)
 			assert.Equal(t, id, m.UUID())
 			assert.Equal(t, groupID, m.MemberGroupUUID())
@@ -42,11 +42,11 @@ func TestNewMember(t *testing.T) {
 	t.Run("collects every failure", func(t *testing.T) {
 		t.Parallel()
 
-		m, err := models.NewMember(models.MemberUUID{}, models.MemberGroupUUID{}, "  ", nil)
+		m, err := domain.NewMember(domain.MemberUUID{}, domain.MemberGroupUUID{}, "  ", nil)
 		assert.Nil(t, m)
 		assert.Equal(t,
 			[]string{"member-uuid-required", "member-group-required", "full-name-required"},
-			requireInvalid(t, err, "invalid-member"),
+			slugs(t, err),
 		)
 	})
 }

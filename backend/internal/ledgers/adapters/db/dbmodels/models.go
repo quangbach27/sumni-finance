@@ -69,6 +69,7 @@ type LedgersLedgerEntry struct {
 	VoidedAt            *time.Time
 	CreatedBy           string
 	CreatedAt           time.Time
+	MemberUuid          *domain.MemberUUID
 }
 
 type LedgersLedgerPeriod struct {
@@ -95,9 +96,9 @@ type LedgersLedgerPeriodReport struct {
 }
 
 type LedgersMember struct {
-	Uuid            models.MemberUUID
+	Uuid            domain.MemberUUID
 	OrgID           string
-	MemberGroupUuid models.MemberGroupUUID
+	MemberGroupUuid domain.MemberGroupUUID
 	FullName        string
 	Nickname        *string
 	Active          bool
@@ -105,9 +106,9 @@ type LedgersMember struct {
 }
 
 type LedgersMemberGroup struct {
-	Uuid        models.MemberGroupUUID
+	Uuid        domain.MemberGroupUUID
 	OrgID       string
-	GroupType   models.MemberGroupType
+	GroupType   domain.MemberGroupType
 	DisplayName string
 	CreatedAt   time.Time
 }

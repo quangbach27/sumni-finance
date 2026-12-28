@@ -11,6 +11,7 @@ export const searchSchema = z.object({
   fromDate: day,
   toDate: day,
   categoryUuid: id,
+  memberUuid: id,
   status: z.enum(['posted', 'voided']).optional().catch(undefined),
 });
 

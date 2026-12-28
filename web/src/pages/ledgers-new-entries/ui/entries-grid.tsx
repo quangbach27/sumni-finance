@@ -1,5 +1,6 @@
 import { type InputEvent, type KeyboardEvent, memo, type ReactNode, useMemo } from 'react';
 
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import {
   type CellComponent,
   type CellProps,
@@ -10,6 +11,7 @@ import {
 } from 'react-datasheet-grid';
 
 import type { Category, LedgerEntry } from '@/entities/ledgers';
+import type { MemberRef } from '@/entities/members';
 
 import { formatNumber } from '@/shared/lib/format-money';
 import { useElementHeight } from '@/shared/lib/hooks/use-element-height';
@@ -23,9 +25,12 @@ import { areCellPropsEqual } from '@/shared/ui/data-grid/cell-props-equal';
 import { RowNumber } from '@/shared/ui/data-grid/row-number';
 import { createSelectColumn, type SelectOption } from '@/shared/ui/data-grid/select-column';
 
+import { findMembersByName } from '../lib/find-members-by-name';
 import { formatIsoDay, parseDayInPeriod } from '../lib/parse-day';
 import { type DraftRow, isRowEmpty } from '../model/draft-row';
 import { getRowErrors, type RowErrors } from '../model/schema';
+
+import { MemberCell } from './member-cell';
 
 import 'react-datasheet-grid/dist/style.css';
 import '@/shared/ui/data-grid/data-grid.css';
@@ -43,7 +48,11 @@ type EntriesGridProps = {
   latestEntry?: LedgerEntry;
   /** Rows the user tried to save; only these show their errors. */
   checkedRowIds: ReadonlySet<string>;
+  /** Members the server refused, by row id; shown until the row's member changes. */
+  rejectedMembers: ReadonlyMap<string, RejectedMember>;
 };
+
+export type RejectedMember = { memberUuid: string; message: string };
 
 const ROW_HEIGHT = 36;
 const HEADER_ROW_HEIGHT = 48;
@@ -56,6 +65,7 @@ const toLatestRow = (entry: LedgerEntry): GridRow => ({
   categoryUuid: entry.category?.uuid ?? null,
   tagUuid: entry.tag?.uuid ?? null,
   description: entry.description,
+  member: entry.member ?? null,
   inflow: entry.direction === 'inflow' ? entry.amount : null,
   outflow: entry.direction === 'outflow' ? entry.amount : null,
 });
@@ -123,6 +133,20 @@ const outflowColumn = withErrorTooltip(
   'outflow',
 );
 
+const createMemberColumn = (queryClient: QueryClient) => {
+  const column: Partial<Column<GridRow, unknown, MemberRef | null>> = {
+    ...withErrorTooltip<GridRow, unknown>({ component: MemberCell }, 'member'),
+    disableKeys: true,
+    keepFocus: true,
+    deleteValue: ({ rowData }) => ({ ...rowData, member: null }),
+    copyValue: ({ rowData }) => rowData.member?.fullName ?? null,
+    prePasteValues: (names: (string | undefined)[]) => findMembersByName(queryClient, names),
+    pasteValue: ({ rowData, value }) => ({ ...rowData, member: value }),
+    isCellEmpty: ({ rowData }) => !rowData.member,
+  };
+  return column;
+};
+
 function AmountTitle({ title, hint }: { title: string; hint: string }) {
   return (
     <span className="flex w-full flex-col items-end leading-tight">
@@ -152,7 +176,9 @@ export function EntriesGrid({
   closeDate,
   latestEntry,
   checkedRowIds,
+  rejectedMembers,
 }: EntriesGridProps) {
+  const queryClient = useQueryClient();
   const value = useMemo<GridRow[]>(
     () => (latestEntry ? [toLatestRow(latestEntry), ...rows] : rows),
     [latestEntry, rows],
@@ -162,12 +188,14 @@ export function EntriesGrid({
   const rowErrors = useMemo(() => {
     const result = new Map<string, RowErrors>();
     for (const row of rows) {
-      if (!checkedRowIds.has(row.id) || isRowEmpty(row)) continue;
-      const errors = getRowErrors(row);
+      if (isRowEmpty(row)) continue;
+      const errors = checkedRowIds.has(row.id) ? getRowErrors(row) : {};
+      const rejected = rejectedMembers.get(row.id);
+      if (rejected && rejected.memberUuid === row.member?.uuid) errors.member = rejected.message;
       if (Object.keys(errors).length > 0) result.set(row.id, errors);
     }
     return result;
-  }, [rows, checkedRowIds]);
+  }, [rows, checkedRowIds, rejectedMembers]);
 
   const stableRowErrors = useStableRowErrors(rowErrors);
 
@@ -203,12 +231,12 @@ export function EntriesGrid({
       ]),
     );
 
-    const withCellState = (
-      column: Column<GridRow>,
+    const withCellState = <ColumnData, PasteValue>(
+      column: Partial<Column<GridRow, ColumnData, PasteValue>>,
       field: keyof DraftRow,
       sizing: Pick<Column, 'basis' | 'grow' | 'minWidth'>,
       title: ReactNode,
-    ): Column<GridRow> => ({
+    ): Partial<Column<GridRow, ColumnData, PasteValue>> => ({
       ...column,
       ...sizing,
       id: field,
@@ -269,6 +297,15 @@ export function EntriesGrid({
       'Diễn giải',
     );
 
+    const member = withCellState(
+      createMemberColumn(queryClient),
+      'member',
+      { basis: 200, grow: 1, minWidth: 190 },
+      <span>
+        Thành viên <span className="text-muted-foreground font-normal">· tùy chọn</span>
+      </span>,
+    );
+
     const amountSizing = { basis: 190, grow: 0, minWidth: 120 };
     const inflow = withCellState(
       inflowColumn,
@@ -283,8 +320,8 @@ export function EntriesGrid({
       <AmountTitle title="Có" hint="Chi ra" />,
     );
 
-    return [date, category, tag, description, inflow, outflow];
-  }, [categories, dateColumn]);
+    return [date, category, tag, description, member, inflow, outflow];
+  }, [categories, dateColumn, queryClient]);
 
   const gutterColumn = useMemo(
     () => ({

@@ -8,13 +8,13 @@ import (
 	"github.com/quangbach27/golang-common/log"
 
 	"backend/internal/authorization/ports/module/client"
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
 )
 
 type ActivateMember struct {
 	Session    *auth.Session
-	MemberUUID models.MemberUUID
+	MemberUUID domain.MemberUUID
 }
 
 // ActivateMember marks a member active. It succeeds when the member already is.
@@ -32,7 +32,7 @@ func (h *Handlers) ActivateMember(ctx context.Context, cmd ActivateMember) error
 		return common.NewInvalidInputError("member-uuid-required", "member uuid is required")
 	}
 
-	if err := h.memberRepo.UpdateMember(ctx, principal.OrgID, cmd.MemberUUID, models.MemberUpdate{Active: new(true)}); err != nil {
+	if err := h.memberRepo.UpdateMember(ctx, principal.OrgID, cmd.MemberUUID, domain.MemberUpdate{Active: new(true)}); err != nil {
 		return err
 	}
 

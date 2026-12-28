@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo } from 'react';
 
 import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
@@ -16,6 +16,7 @@ import {
 } from '@/shared/ui/shadcn/combobox';
 
 import { areCellPropsEqual } from './cell-props-equal';
+import { useFinishPick } from './use-finish-pick';
 
 export type SelectOption = {
   value: string;
@@ -50,20 +51,7 @@ function SelectCellComponent<T>({
   const label = selected?.label ?? '';
   const canOpen = options.length > 0 || Boolean(emptyText);
 
-  // The grid has no API to move the active cell and ignores Tab while a `disableKeys`
-  // cell is being edited, so after a pick we press Tab once editing has really ended.
-  const advanceRef = useRef(false);
-  useEffect(() => {
-    if (focus || !advanceRef.current) return;
-    advanceRef.current = false;
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    // Child effects run before the grid's own, so its key listener still sees the old
-    // `editing` state here; wait a frame for it to be refreshed.
-    const frame = requestAnimationFrame(() =>
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [focus]);
+  const finishPick = useFinishPick(focus, stopEditing);
 
   if (disabled) {
     return <span className="truncate px-2.5">{label}</span>;
@@ -94,8 +82,7 @@ function SelectCellComponent<T>({
 
   const handleSelect = (next: string) => {
     setRowData(setValue(rowData, next));
-    advanceRef.current = true;
-    stopEditing({ nextRow: false });
+    finishPick();
   };
 
   return (

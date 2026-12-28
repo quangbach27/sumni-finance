@@ -1,4 +1,4 @@
-package models
+package domain
 
 import (
 	"strings"
@@ -7,6 +7,11 @@ import (
 )
 
 type MemberUUID struct {
+	common.UUID
+}
+
+// MemberGroupUUID identifies a member group. The group itself is MemberGroup.
+type MemberGroupUUID struct {
 	common.UUID
 }
 

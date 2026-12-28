@@ -1,4 +1,4 @@
-package models_test
+package domain_test
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 )
 
 // requireInvalid checks the error slug and returns the detail slugs.
@@ -30,22 +30,22 @@ func requireInvalid(t *testing.T, err error, slug string) []string {
 func TestNewMemberGroup(t *testing.T) {
 	t.Parallel()
 
-	id := models.MemberGroupUUID{UUID: common.NewUUIDv7()}
+	id := domain.MemberGroupUUID{UUID: common.NewUUIDv7()}
 
 	t.Run("valid, name is trimmed", func(t *testing.T) {
 		t.Parallel()
 
-		g, err := models.NewMemberGroup(id, models.MemberGroupTypeCampus, "  Campus A ")
+		g, err := domain.NewMemberGroup(id, domain.MemberGroupTypeCampus, "  Campus A ")
 		require.NoError(t, err)
 		assert.Equal(t, id, g.UUID())
-		assert.Equal(t, models.MemberGroupTypeCampus, g.GroupType())
+		assert.Equal(t, domain.MemberGroupTypeCampus, g.GroupType())
 		assert.Equal(t, "Campus A", g.DisplayName())
 	})
 
 	t.Run("collects every failure", func(t *testing.T) {
 		t.Parallel()
 
-		g, err := models.NewMemberGroup(models.MemberGroupUUID{}, models.MemberGroupType{}, "  ")
+		g, err := domain.NewMemberGroup(domain.MemberGroupUUID{}, domain.MemberGroupType{}, "  ")
 		assert.Nil(t, g)
 		assert.Equal(t,
 			[]string{"member-group-uuid-required", "group-type-required", "display-name-required"},
@@ -57,6 +57,6 @@ func TestNewMemberGroup(t *testing.T) {
 func TestMemberGroupType_RejectsUnknownValue(t *testing.T) {
 	t.Parallel()
 
-	_, err := common.NewEnum[models.MemberGroupType]("unknown")
+	_, err := common.NewEnum[domain.MemberGroupType]("unknown")
 	require.Error(t, err)
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"backend/internal/authorization/ports/module/client"
-	"backend/internal/ledgers/apps/models"
 	"backend/internal/ledgers/domain"
 )
 
@@ -20,7 +19,7 @@ type Handlers struct {
 	periodRepo   domain.LedgerPeriodRepository
 	reportRepo   LedgerPeriodReportRepository
 	categoryRepo CategoryRepository
-	memberRepo   models.MemberRepository
+	memberRepo   domain.MemberRepository
 	fsFactory    *domain.FundSourceFactory
 }
 
@@ -30,7 +29,7 @@ func NewHandlers(
 	periodRepo domain.LedgerPeriodRepository,
 	reportRepo LedgerPeriodReportRepository,
 	categoryRepo CategoryRepository,
-	memberRepo models.MemberRepository,
+	memberRepo domain.MemberRepository,
 	fsFactory *domain.FundSourceFactory,
 ) (*Handlers, error) {
 	var errs []error

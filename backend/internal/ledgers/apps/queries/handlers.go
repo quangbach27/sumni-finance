@@ -37,6 +37,8 @@ type CategoryReadModel interface {
 
 type MemberReadModel interface {
 	ListMembers(ctx context.Context, orgID string, query ListMembers) (shared.PagedResult[Member], error)
+	// GetMember fails with 404 `member-not-found` when the org has no such member.
+	GetMember(ctx context.Context, orgID string, memberUUID domain.MemberUUID) (Member, error)
 	ListMemberGroups(ctx context.Context, orgID string) ([]MemberGroup, error)
 }
 

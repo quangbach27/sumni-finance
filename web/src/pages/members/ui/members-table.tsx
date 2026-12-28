@@ -1,7 +1,7 @@
 import { cn } from 'cn';
 
 import { useAuth } from '@/entities/identities';
-import type { Member } from '@/entities/members';
+import { type Member, MemberInitialsAvatar } from '@/entities/members';
 
 import { Badge } from '@/shared/ui/shadcn/badge';
 import {
@@ -15,7 +15,6 @@ import {
 
 import { ACTIVE_LABEL, INACTIVE_LABEL } from '../model/member-status';
 
-import { MemberInitialsAvatar } from './member-initials-avatar';
 import { MemberRowActions } from './member-row-actions';
 
 type MembersTableProps = {

@@ -98,6 +98,12 @@ sql:
               import: "backend/internal/ledgers/domain"
               type: "CategoryUUID"
 
+          - column: "ledgers.ledger_entries.member_uuid"
+            go_type:
+              import: "backend/internal/ledgers/domain"
+              type: "MemberUUID"
+              pointer: true
+
           - column: "ledgers.categories.uuid"
             go_type:
               import: "backend/internal/ledgers/domain"
@@ -123,22 +129,22 @@ sql:
 
           - column: "ledgers.member_groups.uuid"
             go_type:
-              import: "backend/internal/ledgers/apps/models"
+              import: "backend/internal/ledgers/domain"
               type: "MemberGroupUUID"
 
           - column: "ledgers.member_groups.group_type"
             go_type:
-              import: "backend/internal/ledgers/apps/models"
+              import: "backend/internal/ledgers/domain"
               type: "MemberGroupType"
 
           - column: "ledgers.members.uuid"
             go_type:
-              import: "backend/internal/ledgers/apps/models"
+              import: "backend/internal/ledgers/domain"
               type: "MemberUUID"
 
           - column: "ledgers.members.member_group_uuid"
             go_type:
-              import: "backend/internal/ledgers/apps/models"
+              import: "backend/internal/ledgers/domain"
               type: "MemberGroupUUID"
 
           # Common type overrides

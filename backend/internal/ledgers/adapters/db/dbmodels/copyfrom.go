@@ -73,6 +73,7 @@ func (r iteratorForInsertLedgerEntries) Values() ([]interface{}, error) {
 		r.rows[0].Description,
 		r.rows[0].OccurredAt,
 		r.rows[0].CategoryUuid,
+		r.rows[0].MemberUuid,
 		r.rows[0].FsBalanceBefore,
 		r.rows[0].FsBalanceAfter,
 		r.rows[0].Status,
@@ -86,7 +87,7 @@ func (r iteratorForInsertLedgerEntries) Err() error {
 }
 
 func (q *Queries) InsertLedgerEntries(ctx context.Context, arg []InsertLedgerEntriesParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"ledgers", "ledger_entries"}, []string{"uuid", "org_id", "ledger_period_uuid", "fund_source_uuid", "amount", "direction", "description", "occurred_at", "category_uuid", "fs_balance_before", "fs_balance_after", "status", "kind", "created_by"}, &iteratorForInsertLedgerEntries{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"ledgers", "ledger_entries"}, []string{"uuid", "org_id", "ledger_period_uuid", "fund_source_uuid", "amount", "direction", "description", "occurred_at", "category_uuid", "member_uuid", "fs_balance_before", "fs_balance_after", "status", "kind", "created_by"}, &iteratorForInsertLedgerEntries{rows: arg})
 }
 
 // iteratorForInsertMemberGroups implements pgx.CopyFromSource.

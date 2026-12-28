@@ -4,6 +4,7 @@ package db_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -174,6 +175,7 @@ type entrySpec struct {
 	fs        *domain.FundSource
 	direction shared.Direction
 	amount    int64
+	member    *domain.MemberUUID
 }
 
 // seedCategory inserts a category of the test org; entries must reference an existing one.
@@ -197,7 +199,7 @@ func postFnFor(t *testing.T, specs []entrySpec) func(*domain.LedgerPeriod, map[d
 		entries := make([]*domain.LedgerEntry, 0, len(specs))
 		for _, s := range specs {
 			e, err := domain.NewLedgerEntry(period.UUID(), s.fs.UUID(), decimal.NewFromInt(s.amount), s.direction,
-				"entry", time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC), category, "user_test")
+				"entry", time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC), category, s.member, "user_test")
 			if err != nil {
 				return nil, err
 			}
@@ -245,9 +247,9 @@ func TestLedgerPeriodRepo_PostJournalEntries(t *testing.T) {
 		period := openPeriodFor(t, ctx, fs1, fs2)
 
 		specs := []entrySpec{
-			{fs1, shared.DirectionOutflow, 300},
-			{fs1, shared.DirectionInflow, 100},
-			{fs2, shared.DirectionInflow, 50},
+			{fs1, shared.DirectionOutflow, 300, nil},
+			{fs1, shared.DirectionInflow, 100, nil},
+			{fs2, shared.DirectionInflow, 50, nil},
 		}
 		require.NoError(t, repo.PostJournalEntries(ctx, testOrgID, period.UUID(),
 			[]domain.FundSourceUUID{fs1.UUID(), fs2.UUID()}, postFnFor(t, specs)))
@@ -302,8 +304,8 @@ func TestLedgerPeriodRepo_PostJournalEntries(t *testing.T) {
 		period := openPeriodFor(t, ctx, fs1, fs2)
 
 		specs := []entrySpec{
-			{fs1, shared.DirectionOutflow, 100},
-			{fs2, shared.DirectionOutflow, 999},
+			{fs1, shared.DirectionOutflow, 100, nil},
+			{fs2, shared.DirectionOutflow, 999, nil},
 		}
 		err := repo.PostJournalEntries(ctx, testOrgID, period.UUID(),
 			[]domain.FundSourceUUID{fs1.UUID(), fs2.UUID()}, postFnFor(t, specs))
@@ -323,7 +325,7 @@ func TestLedgerPeriodRepo_PostJournalEntries(t *testing.T) {
 		openPeriodFor(t, ctx, fs)
 
 		err := repo.PostJournalEntries(ctx, testOrgID, domain.LedgerPeriodUUID{UUID: common.NewUUIDv7()}, []domain.FundSourceUUID{fs.UUID()},
-			postFnFor(t, []entrySpec{{fs, shared.DirectionInflow, 1}}))
+			postFnFor(t, []entrySpec{{fs, shared.DirectionInflow, 1, nil}}))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "ledger-period-not-found")
 	})
@@ -335,7 +337,7 @@ func TestLedgerPeriodRepo_PostJournalEntries(t *testing.T) {
 		period := openPeriodFor(t, ctx, inPeriod)
 
 		err := repo.PostJournalEntries(ctx, testOrgID, period.UUID(), []domain.FundSourceUUID{outside.UUID()},
-			postFnFor(t, []entrySpec{{outside, shared.DirectionInflow, 1}}))
+			postFnFor(t, []entrySpec{{outside, shared.DirectionInflow, 1, nil}}))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fund-source-not-in-period")
 	})
@@ -344,7 +346,7 @@ func TestLedgerPeriodRepo_PostJournalEntries(t *testing.T) {
 		resetPeriods(t, ctx)
 		fs := createCashFundSource(t, ctx, 100)
 		period := openPeriodFor(t, ctx, fs)
-		postFn := postFnFor(t, []entrySpec{{fs, shared.DirectionInflow, 1}})
+		postFn := postFnFor(t, []entrySpec{{fs, shared.DirectionInflow, 1, nil}})
 
 		cases := map[string]struct {
 			uuids []domain.FundSourceUUID
@@ -373,7 +375,7 @@ func TestLedgerPeriodRepo_PostJournalEntries(t *testing.T) {
 		for i := 0; i < workers; i++ {
 			go func() {
 				errs <- repo.PostJournalEntries(ctx, testOrgID, period.UUID(), []domain.FundSourceUUID{fs.UUID()},
-					postFnFor(t, []entrySpec{{fs, shared.DirectionInflow, 10}}))
+					postFnFor(t, []entrySpec{{fs, shared.DirectionInflow, 10, nil}}))
 			}()
 		}
 		for i := 0; i < workers; i++ {
@@ -610,7 +612,7 @@ func TestLedgerPeriodRepo_VoidJournalEntry(t *testing.T) {
 		fs := createCashFundSource(t, ctx, 1_000)
 		period := openPeriodFor(t, ctx, fs)
 		require.NoError(t, repo.PostJournalEntries(ctx, testOrgID, period.UUID(),
-			[]domain.FundSourceUUID{fs.UUID()}, postFnFor(t, []entrySpec{{fs, shared.DirectionOutflow, 300}})))
+			[]domain.FundSourceUUID{fs.UUID()}, postFnFor(t, []entrySpec{{fs, shared.DirectionOutflow, 300, nil}})))
 
 		var id domain.LedgerEntryUUID
 		require.NoError(t, pgxDb.QueryRow(ctx, "SELECT uuid FROM ledgers.ledger_entries WHERE fund_source_uuid = $1", fs.UUID()).Scan(&id))
@@ -699,7 +701,7 @@ func TestLedgerPeriodRepo_UpdateJournalEntry(t *testing.T) {
 		fs := createCashFundSource(t, ctx, 1_000)
 		period := openPeriodFor(t, ctx, fs)
 		require.NoError(t, repo.PostJournalEntries(ctx, testOrgID, period.UUID(),
-			[]domain.FundSourceUUID{fs.UUID()}, postFnFor(t, []entrySpec{{fs, shared.DirectionOutflow, 300}})))
+			[]domain.FundSourceUUID{fs.UUID()}, postFnFor(t, []entrySpec{{fs, shared.DirectionOutflow, 300, nil}})))
 
 		var id domain.LedgerEntryUUID
 		require.NoError(t, pgxDb.QueryRow(ctx, "SELECT uuid FROM ledgers.ledger_entries WHERE fund_source_uuid = $1", fs.UUID()).Scan(&id))
@@ -720,7 +722,7 @@ func TestLedgerPeriodRepo_UpdateJournalEntry(t *testing.T) {
 
 	editTo := func(description string, category domain.CategoryUUID) func(context.Context, *domain.LedgerEntry, *domain.LedgerPeriod) error {
 		return func(_ context.Context, entry *domain.LedgerEntry, _ *domain.LedgerPeriod) error {
-			return entry.Edit(description, category)
+			return entry.Edit(description, category, entry.MemberUUID())
 		}
 	}
 
@@ -760,7 +762,7 @@ func TestLedgerPeriodRepo_UpdateJournalEntry(t *testing.T) {
 		denied := common.NewForbiddenError("permission-denied", "denied")
 		err := repo.UpdateJournalEntry(ctx, testOrgID, id,
 			func(_ context.Context, entry *domain.LedgerEntry, _ *domain.LedgerPeriod) error {
-				require.NoError(t, entry.Edit("dinner", seedCategory(t)))
+				require.NoError(t, entry.Edit("dinner", seedCategory(t), nil))
 				return denied
 			})
 		require.Error(t, err)
@@ -789,5 +791,131 @@ func TestLedgerPeriodRepo_UpdateJournalEntry(t *testing.T) {
 		err := repo.UpdateJournalEntry(ctx, testOrgID, domain.LedgerEntryUUID{UUID: common.NewUUIDv7()}, editTo("dinner", seedCategory(t)))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "ledger-entry-not-found")
+	})
+}
+
+func TestLedgerPeriodRepo_EntryMember(t *testing.T) {
+	ctx := context.Background()
+	repo, err := ledgerdb.NewLedgerPeriodRepository(pgxDb)
+	require.NoError(t, err)
+	memberRepo, err := ledgerdb.NewMemberRepository(pgxDb)
+	require.NoError(t, err)
+
+	seedMember := func(t *testing.T, orgID string) *domain.MemberUUID {
+		t.Helper()
+
+		group := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus")
+		require.NoError(t, memberRepo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{group}))
+		member := newMember(t, memberID(), group.UUID(), "An", nil)
+		require.NoError(t, memberRepo.CreateMembers(ctx, orgID, []*domain.Member{member}))
+
+		return new(member.UUID())
+	}
+	deactivate := func(t *testing.T, id *domain.MemberUUID) {
+		t.Helper()
+		require.NoError(t, memberRepo.UpdateMember(ctx, testOrgID, *id, domain.MemberUpdate{Active: new(false)}))
+	}
+	// post posts one outflow of 100 per member; nil means no member.
+	post := func(t *testing.T, members ...*domain.MemberUUID) (*domain.FundSource, error) {
+		t.Helper()
+
+		resetPeriods(t, ctx)
+		fs := createCashFundSource(t, ctx, 1_000)
+		period := openPeriodFor(t, ctx, fs)
+
+		specs := make([]entrySpec, 0, len(members))
+		for _, member := range members {
+			specs = append(specs, entrySpec{fs, shared.DirectionOutflow, 100, member})
+		}
+
+		return fs, repo.PostJournalEntries(ctx, testOrgID, period.UUID(), []domain.FundSourceUUID{fs.UUID()}, postFnFor(t, specs))
+	}
+	readOnly := func(t *testing.T, fs *domain.FundSource) (domain.LedgerEntryUUID, *domain.MemberUUID) {
+		t.Helper()
+
+		var id domain.LedgerEntryUUID
+		var member *domain.MemberUUID
+		require.NoError(t, pgxDb.QueryRow(ctx,
+			"SELECT uuid, member_uuid FROM ledgers.ledger_entries WHERE fund_source_uuid = $1 AND kind = 'normal'", fs.UUID()).Scan(&id, &member))
+
+		return id, member
+	}
+	setMember := func(member *domain.MemberUUID) func(context.Context, *domain.LedgerEntry, *domain.LedgerPeriod) error {
+		return func(_ context.Context, entry *domain.LedgerEntry, _ *domain.LedgerPeriod) error {
+			return entry.Edit("edited", entry.CategoryUUID(), member)
+		}
+	}
+
+	t.Run("posting stores the member", func(t *testing.T) {
+		member := seedMember(t, testOrgID)
+		fs, err := post(t, member)
+		require.NoError(t, err)
+
+		_, got := readOnly(t, fs)
+		assert.Equal(t, member, got)
+	})
+
+	t.Run("posting rejects members that can't be used and stores nothing", func(t *testing.T) {
+		inactive := seedMember(t, testOrgID)
+		deactivate(t, inactive)
+
+		fs, err := post(t, nil, seedMember(t, testOrgID), inactive, new(memberID()), seedMember(t, "org_other_"+common.NewUUIDv7().String()))
+
+		cerr, ok := errors.AsType[common.Error](err)
+		require.True(t, ok, "expected a common.Error, got %v", err)
+
+		got := make(map[string]string)
+		for _, d := range cerr.Details {
+			got[d.EntityID] = d.ErrorSlug
+		}
+		assert.Equal(t, map[string]string{"2": "member-inactive", "3": "member-not-found", "4": "member-not-found"}, got)
+		assert.True(t, fsBalance(t, ctx, fs).Equal(decimal.NewFromInt(1_000)))
+
+		var count int
+		require.NoError(t, pgxDb.QueryRow(ctx, "SELECT count(*) FROM ledgers.ledger_entries WHERE fund_source_uuid = $1", fs.UUID()).Scan(&count))
+		assert.Zero(t, count)
+	})
+
+	t.Run("editing changes and removes the member", func(t *testing.T) {
+		fs, err := post(t, nil)
+		require.NoError(t, err)
+		id, _ := readOnly(t, fs)
+
+		for _, member := range []*domain.MemberUUID{seedMember(t, testOrgID), nil} {
+			require.NoError(t, repo.UpdateJournalEntry(ctx, testOrgID, id, setMember(member)))
+			_, got := readOnly(t, fs)
+			assert.Equal(t, member, got)
+		}
+	})
+
+	t.Run("editing keeps a member deactivated since, but can't assign one", func(t *testing.T) {
+		member, other := seedMember(t, testOrgID), seedMember(t, testOrgID)
+		fs, err := post(t, member)
+		require.NoError(t, err)
+		id, _ := readOnly(t, fs)
+		deactivate(t, member)
+		deactivate(t, other)
+
+		require.NoError(t, repo.UpdateJournalEntry(ctx, testOrgID, id, setMember(new(*member))))
+
+		err = repo.UpdateJournalEntry(ctx, testOrgID, id, setMember(other))
+		require.ErrorContains(t, err, "member-inactive")
+		_, got := readOnly(t, fs)
+		assert.Equal(t, member, got)
+	})
+
+	t.Run("voiding copies the member to the reversal", func(t *testing.T) {
+		member := seedMember(t, testOrgID)
+		fs, err := post(t, member)
+		require.NoError(t, err)
+		id, _ := readOnly(t, fs)
+
+		require.NoError(t, repo.VoidJournalEntry(ctx, testOrgID, id, "typo", "user_test",
+			func(context.Context, domain.FundSourceUUID) error { return nil }))
+
+		var got *domain.MemberUUID
+		require.NoError(t, pgxDb.QueryRow(ctx,
+			"SELECT member_uuid FROM ledgers.ledger_entries WHERE fund_source_uuid = $1 AND kind = 'reversal'", fs.UUID()).Scan(&got))
+		assert.Equal(t, member, got)
 	})
 }

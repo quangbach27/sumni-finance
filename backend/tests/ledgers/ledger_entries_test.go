@@ -483,3 +483,71 @@ func TestListLedgerEntriesOrder(t *testing.T) {
 		}
 	})
 }
+
+func TestLedgerEntryMember(t *testing.T) {
+	ctx := context.Background()
+
+	utils.ResetLedgerPeriods(t)
+	clients, token := utils.NewTestClients(t), newUserToken()
+	auth := utils.AuthEditorFn(token)
+	_, fs := createFundSource(t, clients, token, domain.FundSourceTypeCash)
+	period := openPeriod(t, clients, token, fs)
+
+	group := createMemberGroup(t, clients, token, "Campus")
+	created := createMembers(t, clients, token,
+		ledgersClients.MemberInput{MemberGroupUuid: group, FullName: "Nguyễn An"},
+		ledgersClients.MemberInput{MemberGroupUuid: group, FullName: "Trần Bình"})
+	require.Equal(t, 201, created.StatusCode(), "body: %s", string(created.Body))
+	an, binh := created.JSON201.MemberUuids[0], created.JSON201.MemberUuids[1]
+
+	member, err := clients.Ledgers.GetMemberWithResponse(ctx, an, auth)
+	require.NoError(t, err)
+	require.NotNil(t, member.JSON200, "body: %s", string(member.Body))
+	assert.Equal(t, "Nguyễn An", member.JSON200.Member.FullName)
+
+	unknown, err := clients.Ledgers.GetMemberWithResponse(ctx, domain.MemberUUID{UUID: common.NewUUIDv7()}, auth)
+	require.NoError(t, err)
+	require.Equal(t, 404, unknown.StatusCode())
+	assert.Equal(t, "member-not-found", unknown.JSON404.Slug)
+
+	assigned := entryInput(shared.DirectionOutflow, 100_000)
+	assigned.MemberUuid = &an
+	posted := postLedgerEntries(t, clients, token, period, fs, assigned, entryInput(shared.DirectionOutflow, 100_000))
+	require.Equal(t, 201, posted.StatusCode(), "body: %s", string(posted.Body))
+	entry := posted.JSON201.LedgerEntryUuids[0]
+
+	listOf := func(id domain.MemberUUID) []ledgersClients.LedgerEntryListItem {
+		resp, err := clients.Ledgers.ListLedgerEntriesWithResponse(ctx, &ledgersClients.ListLedgerEntriesParams{MemberUuid: &id}, auth)
+		require.NoError(t, err)
+		require.NotNil(t, resp.JSON200, "body: %s", string(resp.Body))
+
+		return resp.JSON200.Items
+	}
+	items := listOf(an)
+	require.Len(t, items, 1)
+	require.NotNil(t, items[0].Member)
+	assert.Equal(t, "Nguyễn An", items[0].Member.FullName)
+
+	edit := func(id *domain.MemberUUID) *ledgersClients.UpdateLedgerEntryClientResponse {
+		resp, err := clients.Ledgers.UpdateLedgerEntryWithResponse(ctx, openapi_types.UUID(entry.UUID),
+			ledgersClients.UpdateLedgerEntryJSONRequestBody{
+				Description: "x", CategoryUuid: defaultCategory(t, clients, token), MemberUuid: id,
+			}, auth)
+		require.NoError(t, err)
+
+		return resp
+	}
+	require.Equal(t, 204, edit(&binh).StatusCode())
+	assert.Empty(t, listOf(an))
+	assert.Len(t, listOf(binh), 1)
+
+	require.Equal(t, 204, edit(nil).StatusCode())
+	assert.Empty(t, listOf(binh))
+
+	status, _, body := setMemberActive(t, clients, an, false, auth)
+	require.Equal(t, 204, status, "body: %s", string(body))
+	rejected := postLedgerEntries(t, clients, token, period, fs, entryInput(shared.DirectionOutflow, 1), assigned)
+	require.Equal(t, 400, rejected.StatusCode(), "body: %s", string(rejected.Body))
+	assert.Equal(t, "member-inactive", rejected.JSON400.Slug)
+	assert.True(t, fundSourceBalance(t, clients, token, fs).Equal(decimal.NewFromInt(800_000)))
+}

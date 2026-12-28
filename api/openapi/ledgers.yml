@@ -100,6 +100,13 @@ paths:
           description: A category; also matches entries of its sub-categories (tags).
           schema:
             $ref: "#/components/schemas/CategoryUUID"
+        - name: member_uuid
+          in: query
+          required: false
+          explode: false
+          description: Only entries assigned to this member.
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
         - name: ledger_period_uuid
           in: query
           required: false
@@ -196,12 +203,15 @@ paths:
       operationId: updateLedgerEntry
       summary: Edit a ledger entry
       description: >
-        Changes the description and the category of a posted, normal entry.
+        Changes the description, the category and the member of a posted, normal
+        entry. All of them are replaced: without `member_uuid` the entry has no
+        member afterwards.
         Amount, direction, fund source and date never change, so balances are
         not affected. Only allowed while the entry's period is opened (409
         `period-not-open`). Fails with 400 `ledger-entry-already-voided`,
         `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit`
-        (`description-required`, `category-required`) or `category-not-found`.
+        (`description-required`, `category-required`), `category-not-found`, or,
+        when the member changes, `member-not-found` / `member-inactive`.
         Needs `ledger_entry` update on the entry's fund source.
       parameters:
         - name: ledger_entry_uuid
@@ -404,7 +414,9 @@ paths:
         nothing. The fund source must belong to the period. Each entry is
         applied to it (inflow tops up, outflow withdraws) and
         stores the fund source balance before and after. Fails with 409 when the
-        period is not opened.
+        period is not opened, and with 400 `member-not-found` or
+        `member-inactive` when an assigned member can't be used (one detail per
+        entry, `entity_id` = entry index).
       parameters:
         - name: ledger_period_uuid
           in: path
@@ -888,6 +900,36 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 
   /api/v1/members/{member_uuid}:
+    get:
+      tags: [members]
+      operationId: getMember
+      summary: Get a member
+      description: >
+        One member of the caller's org, active or not. Fails with 404
+        `member-not-found`. Needs `member` read, which every role has.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      responses:
+        "200":
+          description: The member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetMemberResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
     patch:
       tags: [members]
       operationId: updateMember
@@ -1096,6 +1138,15 @@ components:
         name:
           type: string
 
+    LedgerEntryMemberRef:
+      type: object
+      required: [uuid, full_name]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberUUID"
+        full_name:
+          type: string
+
     LedgerEntryDirection:
       type: string
       enum: [inflow, outflow]
@@ -1177,6 +1228,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/LedgerEntryCategoryRef"
           description: The sub-category, when the entry has one.
+        member:
+          allOf:
+            - $ref: "#/components/schemas/LedgerEntryMemberRef"
+          description: The member the entry is assigned to, when it has one.
         status:
           $ref: "#/components/schemas/LedgerEntryStatus"
         kind:
@@ -1377,6 +1432,9 @@ components:
         category_uuid:
           description: The most specific category of the entry, i.e. the sub-category (tag) when one is chosen.
           $ref: "#/components/schemas/CategoryUUID"
+        member_uuid:
+          description: The member of the entry; omit to remove it.
+          $ref: "#/components/schemas/MemberUUID"
 
     VoidLedgerEntryRequest:
       type: object
@@ -1529,6 +1587,9 @@ components:
         category_uuid:
           description: The category or sub-category of the entry. Required.
           $ref: "#/components/schemas/CategoryUUID"
+        member_uuid:
+          description: The active member the entry is assigned to. Optional.
+          $ref: "#/components/schemas/MemberUUID"
 
     PostLedgerEntriesRequest:
       type: object
@@ -1694,23 +1755,23 @@ components:
     MemberGroupUUID:
       type: string
       format: uuid
-      x-go-type: models.MemberGroupUUID
+      x-go-type: domain.MemberGroupUUID
       x-go-type-import:
-        path: backend/internal/ledgers/apps/models
+        path: backend/internal/ledgers/domain
 
     MemberUUID:
       type: string
       format: uuid
-      x-go-type: models.MemberUUID
+      x-go-type: domain.MemberUUID
       x-go-type-import:
-        path: backend/internal/ledgers/apps/models
+        path: backend/internal/ledgers/domain
 
     MemberGroupType:
       type: string
       enum: [campus, department]
-      x-go-type: models.MemberGroupType
+      x-go-type: domain.MemberGroupType
       x-go-type-import:
-        path: backend/internal/ledgers/apps/models
+        path: backend/internal/ledgers/domain
 
     MemberGroupInput:
       type: object
@@ -1800,6 +1861,13 @@ components:
           type: boolean
         member_group:
           $ref: "#/components/schemas/MemberGroupRef"
+
+    GetMemberResponse:
+      type: object
+      required: [member]
+      properties:
+        member:
+          $ref: "#/components/schemas/MemberListItem"
 
     ListMembersResponse:
       type: object

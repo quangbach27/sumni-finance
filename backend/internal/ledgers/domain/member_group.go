@@ -1,4 +1,4 @@
-package models
+package domain
 
 import (
 	"strings"
@@ -24,10 +24,6 @@ var (
 	MemberGroupTypeCampus     = common.MustEnum[MemberGroupType]("campus")
 	MemberGroupTypeDepartment = common.MustEnum[MemberGroupType]("department")
 )
-
-type MemberGroupUUID struct {
-	common.UUID
-}
 
 // MemberGroup is a group (e.g. a campus) that members belong to.
 type MemberGroup struct {

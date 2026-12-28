@@ -7,7 +7,9 @@ import { createEmptyRows, type DraftRow, isRowEmpty, ROWS_PER_BATCH } from './dr
 
 const loadRows = (storage: BrowserStorage<DraftRow[]>): DraftRow[] => {
   const stored = storage.getItem();
-  return Array.isArray(stored) && stored.length > 0 ? stored : createEmptyRows();
+  if (!Array.isArray(stored) || stored.length === 0) return createEmptyRows();
+  // Drafts stored before the member column existed have no `member`.
+  return stored.map((row) => ({ ...row, member: row.member ?? null }));
 };
 
 /**

@@ -19,6 +19,7 @@ import {
 } from '@/shared/ui/shadcn/drawer';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/shadcn/toggle-group';
 
+import { CustomFilter } from './custom-filter';
 import {
   DEFAULT_DATE_RANGE_LABEL,
   FROM_DATE_KEY,
@@ -208,6 +209,18 @@ export function FilterDrawer({ activeCount }: FilterDrawerProps) {
                             </ToggleGroupItem>
                           ))}
                         </ToggleGroup>
+                      </section>
+                    );
+                  case 'custom':
+                    return (
+                      <section key={filter.key} className="flex flex-col gap-2">
+                        <h3 className="text-muted-foreground font-medium">{filter.label}</h3>
+                        <CustomFilter
+                          filter={filter}
+                          value={draft[filter.key]}
+                          onChange={(next) => patchDraft({ [filter.key]: next })}
+                          className="flex h-12 w-full"
+                        />
                       </section>
                     );
                 }

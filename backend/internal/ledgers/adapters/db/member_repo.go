@@ -14,7 +14,7 @@ import (
 	commonDb "github.com/quangbach27/golang-common/db"
 
 	"backend/internal/ledgers/adapters/db/dbmodels"
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 )
 
 const pgForeignKeyViolation = "23503"
@@ -23,7 +23,7 @@ type MemberRepo struct {
 	db *pgxpool.Pool
 }
 
-var _ models.MemberRepository = (*MemberRepo)(nil)
+var _ domain.MemberRepository = (*MemberRepo)(nil)
 
 func NewMemberRepository(db *pgxpool.Pool) (*MemberRepo, error) {
 	if db == nil {
@@ -33,7 +33,7 @@ func NewMemberRepository(db *pgxpool.Pool) (*MemberRepo, error) {
 	return &MemberRepo{db: db}, nil
 }
 
-func (r *MemberRepo) CreateMemberGroups(ctx context.Context, orgID string, groups []*models.MemberGroup) error {
+func (r *MemberRepo) CreateMemberGroups(ctx context.Context, orgID string, groups []*domain.MemberGroup) error {
 	params := make([]dbmodels.InsertMemberGroupsParams, 0, len(groups))
 	for _, g := range groups {
 		params = append(params, dbmodels.InsertMemberGroupsParams{
@@ -59,8 +59,8 @@ func (r *MemberRepo) CreateMemberGroups(ctx context.Context, orgID string, group
 func (r *MemberRepo) UpdateMemberGroup(
 	ctx context.Context,
 	orgID string,
-	groupUUID models.MemberGroupUUID,
-	update models.MemberGroupUpdate,
+	groupUUID domain.MemberGroupUUID,
+	update domain.MemberGroupUpdate,
 ) error {
 	params := dbmodels.UpdateMemberGroupParams{
 		OrgID:       orgID,
@@ -90,7 +90,7 @@ func (r *MemberRepo) UpdateMemberGroup(
 	return nil
 }
 
-func (r *MemberRepo) CreateMembers(ctx context.Context, orgID string, members []*models.Member) error {
+func (r *MemberRepo) CreateMembers(ctx context.Context, orgID string, members []*domain.Member) error {
 	params := make([]dbmodels.InsertMembersParams, 0, len(members))
 	for _, m := range members {
 		params = append(params, dbmodels.InsertMembersParams{
@@ -121,7 +121,7 @@ func (r *MemberRepo) CreateMembers(ctx context.Context, orgID string, members []
 // missingGroupsError builds the 400 for a batch that was rejected because of a
 // missing group. COPY does not tell which rows failed, so the groups are looked up;
 // each member without one gets a detail with its index.
-func (r *MemberRepo) missingGroupsError(ctx context.Context, orgID string, members []*models.Member) error {
+func (r *MemberRepo) missingGroupsError(ctx context.Context, orgID string, members []*domain.Member) error {
 	groupUUIDs := make([]common.UUID, 0, len(members))
 	for _, m := range members {
 		groupUUIDs = append(groupUUIDs, m.MemberGroupUUID().UUID)
@@ -156,8 +156,8 @@ func (r *MemberRepo) missingGroupsError(ctx context.Context, orgID string, membe
 func (r *MemberRepo) UpdateMember(
 	ctx context.Context,
 	orgID string,
-	memberUUID models.MemberUUID,
-	update models.MemberUpdate,
+	memberUUID domain.MemberUUID,
+	update domain.MemberUpdate,
 ) error {
 	params := dbmodels.UpdateMemberParams{
 		OrgID:    orgID,
@@ -167,7 +167,7 @@ func (r *MemberRepo) UpdateMember(
 		Active:   update.Active,
 	}
 
-	var groupUUID models.MemberGroupUUID
+	var groupUUID domain.MemberGroupUUID
 	if update.MemberGroupUUID != nil {
 		groupUUID = *update.MemberGroupUUID
 		params.MemberGroupUuid = &groupUUID.UUID
@@ -200,7 +200,7 @@ func isForeignKeyViolation(err error) bool {
 
 // memberWriteError maps a broken foreign key to a 400: the group is the only
 // row a member references.
-func memberWriteError(op string, groupUUID models.MemberGroupUUID, err error) error {
+func memberWriteError(op string, groupUUID domain.MemberGroupUUID, err error) error {
 	if isForeignKeyViolation(err) {
 		return common.NewInvalidInputError("member-group-not-found", "member group %s was not found", groupUUID.String())
 	}

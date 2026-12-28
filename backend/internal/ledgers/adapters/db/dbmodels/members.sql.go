@@ -9,7 +9,7 @@ import (
 	"context"
 	"time"
 
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 	golang_common "github.com/quangbach27/golang-common"
 )
 
@@ -47,20 +47,102 @@ func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int
 	return count, err
 }
 
+const getMember = `-- name: GetMember :one
+SELECT
+    m.uuid, m.org_id, m.member_group_uuid, m.full_name, m.nickname, m.active, m.created_at,
+    g.group_type,
+    g.display_name AS group_display_name
+FROM ledgers.members m
+JOIN ledgers.member_groups g ON g.uuid = m.member_group_uuid
+WHERE m.org_id = $1
+  AND m.uuid = $2
+`
+
+type GetMemberParams struct {
+	OrgID string
+	Uuid  domain.MemberUUID
+}
+
+type GetMemberRow struct {
+	Uuid             domain.MemberUUID
+	OrgID            string
+	MemberGroupUuid  domain.MemberGroupUUID
+	FullName         string
+	Nickname         *string
+	Active           bool
+	CreatedAt        time.Time
+	GroupType        domain.MemberGroupType
+	GroupDisplayName string
+}
+
+func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMemberRow, error) {
+	row := q.db.QueryRow(ctx, getMember, arg.OrgID, arg.Uuid)
+	var i GetMemberRow
+	err := row.Scan(
+		&i.Uuid,
+		&i.OrgID,
+		&i.MemberGroupUuid,
+		&i.FullName,
+		&i.Nickname,
+		&i.Active,
+		&i.CreatedAt,
+		&i.GroupType,
+		&i.GroupDisplayName,
+	)
+	return i, err
+}
+
 type InsertMemberGroupsParams struct {
 	OrgID       string
-	Uuid        models.MemberGroupUUID
-	GroupType   models.MemberGroupType
+	Uuid        domain.MemberGroupUUID
+	GroupType   domain.MemberGroupType
 	DisplayName string
 }
 
 type InsertMembersParams struct {
 	OrgID           string
-	Uuid            models.MemberUUID
-	MemberGroupUuid models.MemberGroupUUID
+	Uuid            domain.MemberUUID
+	MemberGroupUuid domain.MemberGroupUUID
 	FullName        string
 	Nickname        *string
 	Active          bool
+}
+
+const listMemberActiveStates = `-- name: ListMemberActiveStates :many
+SELECT uuid, active
+FROM ledgers.members
+WHERE org_id = $1
+  AND uuid = ANY($2::uuid[])
+`
+
+type ListMemberActiveStatesParams struct {
+	OrgID string
+	Uuids []golang_common.UUID
+}
+
+type ListMemberActiveStatesRow struct {
+	Uuid   domain.MemberUUID
+	Active bool
+}
+
+func (q *Queries) ListMemberActiveStates(ctx context.Context, arg ListMemberActiveStatesParams) ([]ListMemberActiveStatesRow, error) {
+	rows, err := q.db.Query(ctx, listMemberActiveStates, arg.OrgID, arg.Uuids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMemberActiveStatesRow{}
+	for rows.Next() {
+		var i ListMemberActiveStatesRow
+		if err := rows.Scan(&i.Uuid, &i.Active); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listMemberGroupUUIDs = `-- name: ListMemberGroupUUIDs :many
@@ -75,15 +157,15 @@ type ListMemberGroupUUIDsParams struct {
 	Uuids []golang_common.UUID
 }
 
-func (q *Queries) ListMemberGroupUUIDs(ctx context.Context, arg ListMemberGroupUUIDsParams) ([]models.MemberGroupUUID, error) {
+func (q *Queries) ListMemberGroupUUIDs(ctx context.Context, arg ListMemberGroupUUIDsParams) ([]domain.MemberGroupUUID, error) {
 	rows, err := q.db.Query(ctx, listMemberGroupUUIDs, arg.OrgID, arg.Uuids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []models.MemberGroupUUID{}
+	items := []domain.MemberGroupUUID{}
 	for rows.Next() {
-		var uuid models.MemberGroupUUID
+		var uuid domain.MemberGroupUUID
 		if err := rows.Scan(&uuid); err != nil {
 			return nil, err
 		}
@@ -112,8 +194,8 @@ ORDER BY lower(unaccent(g.display_name)), g.uuid
 `
 
 type ListMemberGroupsRow struct {
-	Uuid             models.MemberGroupUUID
-	GroupType        models.MemberGroupType
+	Uuid             domain.MemberGroupUUID
+	GroupType        domain.MemberGroupType
 	DisplayName      string
 	MemberCount      int64
 	TotalMemberCount int64
@@ -179,14 +261,14 @@ type ListMembersParams struct {
 }
 
 type ListMembersRow struct {
-	Uuid             models.MemberUUID
+	Uuid             domain.MemberUUID
 	OrgID            string
-	MemberGroupUuid  models.MemberGroupUUID
+	MemberGroupUuid  domain.MemberGroupUUID
 	FullName         string
 	Nickname         *string
 	Active           bool
 	CreatedAt        time.Time
-	GroupType        models.MemberGroupType
+	GroupType        domain.MemberGroupType
 	GroupDisplayName string
 }
 
@@ -246,7 +328,7 @@ type UpdateMemberParams struct {
 	Nickname        *string
 	Active          *bool
 	OrgID           string
-	Uuid            models.MemberUUID
+	Uuid            domain.MemberUUID
 }
 
 // A null argument keeps the column. An empty nickname clears it. The cast makes
@@ -278,7 +360,7 @@ type UpdateMemberGroupParams struct {
 	GroupType   *string
 	DisplayName *string
 	OrgID       string
-	Uuid        models.MemberGroupUUID
+	Uuid        domain.MemberGroupUUID
 }
 
 // A null argument keeps the column. The cast makes sqlc generate a pointer,

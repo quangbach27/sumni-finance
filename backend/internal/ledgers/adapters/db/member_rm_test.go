@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	ledgerdb "backend/internal/ledgers/adapters/db"
-	"backend/internal/ledgers/apps/models"
 	"backend/internal/ledgers/apps/queries"
+	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
 )
 
@@ -28,15 +28,15 @@ func TestMemberReadModel_ListMembers(t *testing.T) {
 	readModel, err := ledgerdb.NewMemberReadModel(pgxDb)
 	require.NoError(t, err)
 
-	campus := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Campus A")
-	finance := newGroup(t, groupID(), models.MemberGroupTypeDepartment, "Finance")
-	foreign := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Other org")
-	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*models.MemberGroup{campus, finance}))
-	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*models.MemberGroup{foreign}))
+	campus := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus A")
+	finance := newGroup(t, groupID(), domain.MemberGroupTypeDepartment, "Finance")
+	foreign := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Other org")
+	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{campus, finance}))
+	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*domain.MemberGroup{foreign}))
 
-	add := func(org string, group *models.MemberGroup, name string, nickname *string) models.MemberUUID {
+	add := func(org string, group *domain.MemberGroup, name string, nickname *string) domain.MemberUUID {
 		m := newMember(t, memberID(), group.UUID(), name, nickname)
-		require.NoError(t, repo.CreateMembers(ctx, org, []*models.Member{m}))
+		require.NoError(t, repo.CreateMembers(ctx, org, []*domain.Member{m}))
 		return m.UUID()
 	}
 
@@ -46,7 +46,7 @@ func TestMemberReadModel_ListMembers(t *testing.T) {
 	an := add(orgID, campus, "ân lê", nil)
 	add(orgID, finance, "Duc Pham", nil)
 	add(otherOrgID, foreign, "Nguyễn Văn Đức", new("Dan"))
-	require.NoError(t, repo.UpdateMember(ctx, orgID, an, models.MemberUpdate{Active: new(false)}))
+	require.NoError(t, repo.UpdateMember(ctx, orgID, an, domain.MemberUpdate{Active: new(false)}))
 
 	firstPage, err := shared.NewPageRequest(1, 100)
 	require.NoError(t, err)
@@ -124,18 +124,18 @@ func TestMemberReadModel_ListMemberGroups(t *testing.T) {
 	require.NoError(t, err)
 
 	// Created out of order, so the sort is visible.
-	finance := newGroup(t, groupID(), models.MemberGroupTypeDepartment, "Finance")
-	empty := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Đà Nẵng")
-	inactive := newGroup(t, groupID(), models.MemberGroupTypeCampus, "campus B")
-	foreign := newGroup(t, groupID(), models.MemberGroupTypeCampus, "Other org")
-	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*models.MemberGroup{finance, empty, inactive}))
-	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*models.MemberGroup{foreign}))
+	finance := newGroup(t, groupID(), domain.MemberGroupTypeDepartment, "Finance")
+	empty := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Đà Nẵng")
+	inactive := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "campus B")
+	foreign := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Other org")
+	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{finance, empty, inactive}))
+	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*domain.MemberGroup{foreign}))
 
-	add := func(org string, group *models.MemberGroup, active bool) {
+	add := func(org string, group *domain.MemberGroup, active bool) {
 		m := newMember(t, memberID(), group.UUID(), "An", nil)
-		require.NoError(t, repo.CreateMembers(ctx, org, []*models.Member{m}))
+		require.NoError(t, repo.CreateMembers(ctx, org, []*domain.Member{m}))
 		if !active {
-			require.NoError(t, repo.UpdateMember(ctx, org, m.UUID(), models.MemberUpdate{Active: new(false)}))
+			require.NoError(t, repo.UpdateMember(ctx, org, m.UUID(), domain.MemberUpdate{Active: new(false)}))
 		}
 	}
 	add(orgID, finance, true)
@@ -148,9 +148,9 @@ func TestMemberReadModel_ListMemberGroups(t *testing.T) {
 		groups, err := readModel.ListMemberGroups(ctx, orgID)
 		require.NoError(t, err)
 		assert.Equal(t, []queries.MemberGroup{
-			{UUID: inactive.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "campus B", MemberCount: 0, TotalMemberCount: 1},
-			{UUID: empty.UUID().String(), GroupType: models.MemberGroupTypeCampus, DisplayName: "Đà Nẵng", MemberCount: 0, TotalMemberCount: 0},
-			{UUID: finance.UUID().String(), GroupType: models.MemberGroupTypeDepartment, DisplayName: "Finance", MemberCount: 2, TotalMemberCount: 3},
+			{UUID: inactive.UUID().String(), GroupType: domain.MemberGroupTypeCampus, DisplayName: "campus B", MemberCount: 0, TotalMemberCount: 1},
+			{UUID: empty.UUID().String(), GroupType: domain.MemberGroupTypeCampus, DisplayName: "Đà Nẵng", MemberCount: 0, TotalMemberCount: 0},
+			{UUID: finance.UUID().String(), GroupType: domain.MemberGroupTypeDepartment, DisplayName: "Finance", MemberCount: 2, TotalMemberCount: 3},
 		}, groups)
 	})
 
@@ -159,4 +159,29 @@ func TestMemberReadModel_ListMemberGroups(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []queries.MemberGroup{}, groups)
 	})
+}
+
+func TestMemberReadModel_GetMember(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	orgID := "org_member_get_" + uuid.NewString()
+
+	repo, err := ledgerdb.NewMemberRepository(pgxDb)
+	require.NoError(t, err)
+	readModel, err := ledgerdb.NewMemberReadModel(pgxDb)
+	require.NoError(t, err)
+
+	group := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus A")
+	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{group}))
+	member := newMember(t, memberID(), group.UUID(), "Nguyễn An", nil)
+	require.NoError(t, repo.CreateMembers(ctx, orgID, []*domain.Member{member}))
+
+	got, err := readModel.GetMember(ctx, orgID, member.UUID())
+	require.NoError(t, err)
+	assert.Equal(t, "Nguyễn An", got.FullName)
+	assert.Equal(t, "Campus A", got.Group.DisplayName)
+
+	_, err = readModel.GetMember(ctx, orgID+"_other", member.UUID())
+	require.ErrorContains(t, err, "member-not-found")
 }

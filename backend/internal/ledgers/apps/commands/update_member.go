@@ -9,16 +9,16 @@ import (
 	"github.com/quangbach27/golang-common/log"
 
 	"backend/internal/authorization/ports/module/client"
-	"backend/internal/ledgers/apps/models"
+	"backend/internal/ledgers/domain"
 	"backend/internal/shared"
 )
 
 // UpdateMember holds the optional changes to a member: a nil field is unchanged.
 type UpdateMember struct {
 	Session    *auth.Session
-	MemberUUID models.MemberUUID
+	MemberUUID domain.MemberUUID
 
-	MemberGroupUUID *models.MemberGroupUUID
+	MemberGroupUUID *domain.MemberGroupUUID
 	FullName        *string
 	Nickname        *string // blank removes the nickname
 }
@@ -54,14 +54,14 @@ func (h *Handlers) UpdateMember(ctx context.Context, cmd UpdateMember) error {
 }
 
 // buildMemberUpdate trims and validates the fields that are set. Failures are collected.
-func buildMemberUpdate(cmd UpdateMember) (models.MemberUpdate, error) {
+func buildMemberUpdate(cmd UpdateMember) (domain.MemberUpdate, error) {
 	var details []common.ErrorDetails
 
 	add := func(slug, msg string) {
 		details = append(details, common.ErrorDetails{EntityType: "member", ErrorSlug: slug, Message: msg})
 	}
 
-	update := models.MemberUpdate{
+	update := domain.MemberUpdate{
 		MemberGroupUUID: cmd.MemberGroupUUID,
 		FullName:        trimSet(cmd.FullName),
 		Nickname:        trimSet(cmd.Nickname),
@@ -75,7 +75,7 @@ func buildMemberUpdate(cmd UpdateMember) (models.MemberUpdate, error) {
 	}
 
 	if len(details) > 0 {
-		return models.MemberUpdate{}, common.NewInvalidInputError("invalid-member", "invalid member").WithDetails(details)
+		return domain.MemberUpdate{}, common.NewInvalidInputError("invalid-member", "invalid member").WithDetails(details)
 	}
 
 	return update, nil

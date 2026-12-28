@@ -222,6 +222,11 @@ type GetLedgerPeriodResponse struct {
 	LedgerPeriod LedgerPeriodDetail `json:"ledger_period"`
 }
 
+// GetMemberResponse defines model for GetMemberResponse.
+type GetMemberResponse struct {
+	Member MemberListItem `json:"member"`
+}
+
 // LedgerEntryCategoryRef defines model for LedgerEntryCategoryRef.
 type LedgerEntryCategoryRef struct {
 	Name string       `json:"name"`
@@ -237,6 +242,7 @@ type LedgerEntryInput struct {
 	CategoryUuid CategoryUUID `json:"category_uuid"`
 	Description  string       `json:"description"`
 	Direction    Direction    `json:"direction"`
+	MemberUuid   *MemberUUID  `json:"member_uuid,omitempty"`
 	OccurredAt   time.Time    `json:"occurred_at"`
 }
 
@@ -270,7 +276,10 @@ type LedgerEntryListItem struct {
 		Status LedgerStatus     `json:"status"`
 		Uuid   LedgerPeriodUUID `json:"uuid"`
 	} `json:"ledger_period"`
-	OccurredAt time.Time `json:"occurred_at"`
+
+	// Member The member the entry is assigned to, when it has one.
+	Member     *LedgerEntryMemberRef `json:"member,omitempty"`
+	OccurredAt time.Time             `json:"occurred_at"`
 
 	// ReversedByEntryUuid Set on a voided entry; its reversal entry.
 	ReversedByEntryUuid *openapi_types.UUID `json:"reversed_by_entry_uuid,omitempty"`
@@ -282,6 +291,12 @@ type LedgerEntryListItem struct {
 	VoidedAt     *time.Time              `json:"voided_at,omitempty"`
 	VoidedBy     *string                 `json:"voided_by,omitempty"`
 	VoidedReason *string                 `json:"voided_reason,omitempty"`
+}
+
+// LedgerEntryMemberRef defines model for LedgerEntryMemberRef.
+type LedgerEntryMemberRef struct {
+	FullName string     `json:"full_name"`
+	Uuid     MemberUUID `json:"uuid"`
 }
 
 // LedgerEntryStatus defines model for LedgerEntryStatus.
@@ -422,10 +437,10 @@ type MemberGroupRef struct {
 }
 
 // MemberGroupType defines model for MemberGroupType.
-type MemberGroupType = models.MemberGroupType
+type MemberGroupType = domain.MemberGroupType
 
 // MemberGroupUUID defines model for MemberGroupUUID.
-type MemberGroupUUID = models.MemberGroupUUID
+type MemberGroupUUID = domain.MemberGroupUUID
 
 // MemberInput defines model for MemberInput.
 type MemberInput struct {
@@ -444,7 +459,7 @@ type MemberListItem struct {
 }
 
 // MemberUUID defines model for MemberUUID.
-type MemberUUID = models.MemberUUID
+type MemberUUID = domain.MemberUUID
 
 // OpenLedgerPeriodRequest defines model for OpenLedgerPeriodRequest.
 type OpenLedgerPeriodRequest struct {
@@ -515,6 +530,7 @@ type SubCategoryInput struct {
 type UpdateLedgerEntryRequest struct {
 	CategoryUuid CategoryUUID `json:"category_uuid"`
 	Description  string       `json:"description"`
+	MemberUuid   *MemberUUID  `json:"member_uuid,omitempty"`
 }
 
 // UpdateMemberGroupRequest A field that is not sent stays unchanged.
@@ -571,7 +587,10 @@ type ListLedgerEntriesParams struct {
 	FundSourceUuid *FundSourceUUID `form:"fund_source_uuid,omitempty" json:"fund_source_uuid,omitempty"`
 
 	// CategoryUuid A category; also matches entries of its sub-categories (tags).
-	CategoryUuid     *CategoryUUID     `form:"category_uuid,omitempty" json:"category_uuid,omitempty"`
+	CategoryUuid *CategoryUUID `form:"category_uuid,omitempty" json:"category_uuid,omitempty"`
+
+	// MemberUuid Only entries assigned to this member.
+	MemberUuid       *MemberUUID       `form:"member_uuid,omitempty" json:"member_uuid,omitempty"`
 	LedgerPeriodUuid *LedgerPeriodUUID `form:"ledger_period_uuid,omitempty" json:"ledger_period_uuid,omitempty"`
 
 	// FromDate Inclusive lower bound of occurred_at.
@@ -788,7 +807,7 @@ type ClientInterface interface {
 
 	// UpdateLedgerEntryWithBody Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -797,7 +816,7 @@ type ClientInterface interface {
 
 	// UpdateLedgerEntry Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -877,7 +896,7 @@ type ClientInterface interface {
 
 	// PostLedgerEntriesWithBody Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -886,7 +905,7 @@ type ClientInterface interface {
 
 	// PostLedgerEntries Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1015,6 +1034,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
 	CreateMembers(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMember Get a member
+	//
+	// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+	//
+	// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+	GetMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMemberWithBody Update a member
 	//
@@ -1204,7 +1230,7 @@ func (c *Client) GetLedgerEntry(ctx context.Context, ledgerEntryUuid openapi_typ
 
 // UpdateLedgerEntryWithBody Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1223,7 +1249,7 @@ func (c *Client) UpdateLedgerEntryWithBody(ctx context.Context, ledgerEntryUuid 
 
 // UpdateLedgerEntry Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1403,7 +1429,7 @@ func (c *Client) CloseLedgerPeriod(ctx context.Context, ledgerPeriodUuid LedgerP
 
 // PostLedgerEntriesWithBody Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes any type of body and a specified content type.
 //
@@ -1422,7 +1448,7 @@ func (c *Client) PostLedgerEntriesWithBody(ctx context.Context, ledgerPeriodUuid
 
 // PostLedgerEntries Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1702,6 +1728,23 @@ func (c *Client) CreateMembersWithBody(ctx context.Context, contentType string, 
 // Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
 func (c *Client) CreateMembers(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateMembersRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMember Get a member
+//
+// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+//
+// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+func (c *Client) GetMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMemberRequest(c.Server, memberUuid)
 	if err != nil {
 		return nil, err
 	}
@@ -1995,6 +2038,18 @@ func NewListLedgerEntriesRequest(server string, params *ListLedgerEntriesParams)
 		if params.CategoryUuid != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "category_uuid", *params.CategoryUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MemberUuid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "member_uuid", *params.MemberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -2976,6 +3031,40 @@ func NewCreateMembersRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewGetMemberRequest constructs an http.Request for the GetMember method
+func NewGetMemberRequest(server string, memberUuid MemberUUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_uuid", memberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpdateMemberRequest calls the generic UpdateMember builder with application/json body
 func NewUpdateMemberRequest(server string, memberUuid MemberUUID, body UpdateMemberJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -3210,7 +3299,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLedgerEntryWithBodyWithResponse Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3219,7 +3308,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLedgerEntryWithResponse Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3309,7 +3398,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostLedgerEntriesWithBodyWithResponse Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3318,7 +3407,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostLedgerEntriesWithResponse Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3457,6 +3546,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
 	CreateMembersWithResponse(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error)
+
+	// GetMemberWithResponse Get a member
+	//
+	// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+	GetMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*GetMemberClientResponse, error)
 
 	// UpdateMemberWithBodyWithResponse Update a member
 	//
@@ -5226,6 +5324,82 @@ func (r CreateMembersClientResponse) ContentType() string {
 	return ""
 }
 
+type GetMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetMemberResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMemberClientResponse) GetJSON200() *GetMemberResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMemberClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdateMemberClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -5562,7 +5736,7 @@ func (c *ClientWithResponses) GetLedgerEntryWithResponse(ctx context.Context, le
 
 // UpdateLedgerEntryWithBodyWithResponse Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5577,7 +5751,7 @@ func (c *ClientWithResponses) UpdateLedgerEntryWithBodyWithResponse(ctx context.
 
 // UpdateLedgerEntryWithResponse Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5727,7 +5901,7 @@ func (c *ClientWithResponses) CloseLedgerPeriodWithResponse(ctx context.Context,
 
 // PostLedgerEntriesWithBodyWithResponse Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5742,7 +5916,7 @@ func (c *ClientWithResponses) PostLedgerEntriesWithBodyWithResponse(ctx context.
 
 // PostLedgerEntriesWithResponse Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5976,6 +6150,21 @@ func (c *ClientWithResponses) CreateMembersWithResponse(ctx context.Context, bod
 		return nil, err
 	}
 	return ParseCreateMembersClientResponse(rsp)
+}
+
+// GetMemberWithResponse Get a member
+//
+// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+func (c *ClientWithResponses) GetMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*GetMemberClientResponse, error) {
+	rsp, err := c.GetMember(ctx, memberUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMemberClientResponse(rsp)
 }
 
 // UpdateMemberWithBodyWithResponse Update a member
@@ -7387,6 +7576,67 @@ func ParseCreateMembersClientResponse(rsp *http.Response) (*CreateMembersClientR
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMemberClientResponse parses an HTTP response from a GetMemberWithResponse call
+func ParseGetMemberClientResponse(rsp *http.Response) (*GetMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GetMemberResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError

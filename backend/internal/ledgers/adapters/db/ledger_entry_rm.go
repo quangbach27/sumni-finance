@@ -34,7 +34,7 @@ func (r *LedgerEntryReadModel) ListLedgerEntries(
 	orgID string,
 	query queries.ListLedgerEntries,
 ) (shared.PagedResult[queries.LedgerEntryListItem], error) {
-	var periodUUID, fundSourceUUID, categoryUUID *common.UUID
+	var periodUUID, fundSourceUUID, categoryUUID, memberUUID *common.UUID
 	if query.LedgerPeriodUUID != nil {
 		periodUUID = &query.LedgerPeriodUUID.UUID
 	}
@@ -45,6 +45,10 @@ func (r *LedgerEntryReadModel) ListLedgerEntries(
 
 	if query.CategoryUUID != nil {
 		categoryUUID = &query.CategoryUUID.UUID
+	}
+
+	if query.MemberUUID != nil {
+		memberUUID = &query.MemberUUID.UUID
 	}
 
 	var kind *string
@@ -68,6 +72,7 @@ func (r *LedgerEntryReadModel) ListLedgerEntries(
 		LedgerPeriodUuid: periodUUID,
 		FundSourceUuid:   fundSourceUUID,
 		CategoryUuid:     categoryUUID,
+		MemberUuid:       memberUUID,
 		FromDate:         query.FromDate,
 		ToDate:           query.ToDate,
 	})
@@ -82,6 +87,7 @@ func (r *LedgerEntryReadModel) ListLedgerEntries(
 		LedgerPeriodUuid: periodUUID,
 		FundSourceUuid:   fundSourceUUID,
 		CategoryUuid:     categoryUUID,
+		MemberUuid:       memberUUID,
 		FromDate:         query.FromDate,
 		ToDate:           query.ToDate,
 		PageLimit:        int32(query.Page.Limit()),
@@ -156,6 +162,10 @@ func toLedgerEntryListItem(row dbmodels.GetLedgerEntryRow) queries.LedgerEntryLi
 		item.Tag = own
 	} else {
 		item.Category = own
+	}
+
+	if row.MemberUuid != nil && row.MemberFullName != nil {
+		item.Member = &queries.MemberRef{UUID: row.MemberUuid.String(), FullName: *row.MemberFullName}
 	}
 
 	return item

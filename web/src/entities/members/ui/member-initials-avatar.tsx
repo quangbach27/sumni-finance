@@ -23,13 +23,19 @@ function getInitials(fullName: string) {
 type MemberInitialsAvatarProps = {
   uuid: string;
   fullName: string;
+  size?: 'sm' | 'lg';
   className?: string;
 };
 
-export function MemberInitialsAvatar({ uuid, fullName, className }: MemberInitialsAvatarProps) {
+export function MemberInitialsAvatar({
+  uuid,
+  fullName,
+  size = 'lg',
+  className,
+}: MemberInitialsAvatarProps) {
   return (
     // The name is next to it.
-    <Avatar size="lg" aria-hidden className={cn('after:hidden', className)}>
+    <Avatar size={size} aria-hidden className={cn('after:hidden', className)}>
       <AvatarFallback className={cn('font-semibold', getColor(uuid))}>
         {getInitials(fullName)}
       </AvatarFallback>
