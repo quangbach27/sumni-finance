@@ -18,6 +18,9 @@ const SLUG_MESSAGES: Record<string, string> = {
   'invitation-not-found': 'Không tìm thấy lời mời',
   'invitation-not-pending': 'Lời mời không còn ở trạng thái chờ',
   'member-not-found': 'Không tìm thấy thành viên',
+  'members-required': 'Vui lòng nhập ít nhất một thành viên',
+  'invalid-members': 'Thông tin thành viên chưa hợp lệ',
+  'member-group-not-found': 'Không tìm thấy nhóm thành viên',
   'member-is-admin': 'Không thể đổi vai trò của Quản trị',
   'role-not-assignable': 'Mỗi tổ chức chỉ có một Quản trị',
 };

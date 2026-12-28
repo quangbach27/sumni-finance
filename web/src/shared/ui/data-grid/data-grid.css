@@ -1,0 +1,32 @@
+/* App theme of react-datasheet-grid; import after its own style.css. */
+.data-grid {
+  --dsg-border-color: var(--border);
+  --dsg-selection-border-color: var(--primary);
+  --dsg-selection-background-color: color-mix(in oklab, var(--primary) 5%, transparent);
+  --dsg-selection-disabled-border-color: var(--muted-foreground);
+  --dsg-header-text-color: var(--foreground);
+  --dsg-header-active-text-color: var(--foreground);
+  --dsg-cell-background-color: var(--background);
+  --dsg-cell-disabled-background-color: var(--background);
+
+  font-size: var(--text-sm);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.data-grid .dsg-container {
+  border-radius: var(--radius-lg);
+}
+
+.data-grid .dsg-row-header .dsg-cell {
+  background: var(--muted);
+  font-weight: 600;
+}
+
+.data-grid .dsg-cell-gutter {
+  color: var(--muted-foreground);
+}
+
+.data-grid .dsg-input {
+  padding: 0 10px;
+}

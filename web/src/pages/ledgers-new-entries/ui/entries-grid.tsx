@@ -1,14 +1,5 @@
-import {
-  type InputEvent,
-  type KeyboardEvent,
-  memo,
-  type ReactNode,
-  useContext,
-  useMemo,
-  useState,
-} from 'react';
+import { type InputEvent, type KeyboardEvent, memo, type ReactNode, useMemo } from 'react';
 
-import { TriangleAlertIcon } from 'lucide-react';
 import {
   type CellComponent,
   type CellProps,
@@ -23,16 +14,21 @@ import type { Category, LedgerEntry } from '@/entities/ledgers';
 import { formatNumber } from '@/shared/lib/format-money';
 import { useElementHeight } from '@/shared/lib/hooks/use-element-height';
 import { toIsoDate } from '@/shared/lib/iso-date';
+import {
+  RowErrorsContext,
+  useStableRowErrors,
+  withErrorTooltip,
+} from '@/shared/ui/data-grid/cell-error';
+import { areCellPropsEqual } from '@/shared/ui/data-grid/cell-props-equal';
+import { RowNumber } from '@/shared/ui/data-grid/row-number';
+import { createSelectColumn, type SelectOption } from '@/shared/ui/data-grid/select-column';
 
 import { formatIsoDay, parseDayInPeriod } from '../lib/parse-day';
 import { type DraftRow, isRowEmpty } from '../model/draft-row';
 import { getRowErrors, type RowErrors } from '../model/schema';
 
-import { areRowErrorsEqual, RowErrorsContext, withErrorTooltip } from './cell-error';
-import { areCellPropsEqual } from './cell-props-equal';
-import { createSelectColumn, type SelectOption } from './select-column';
-
 import 'react-datasheet-grid/dist/style.css';
+import '@/shared/ui/data-grid/data-grid.css';
 import './entries-grid.css';
 
 type GridRow = DraftRow & { isLatest?: boolean };
@@ -143,22 +139,9 @@ const Gutter = memo(function Gutter({
   rowIndex,
   columnData,
 }: CellProps<GridRow, GutterData>) {
-  const hasErrors = useContext(RowErrorsContext).has(rowData.id);
   if (rowData.isLatest) return 'Gần nhất';
 
-  const rowNumber = rowIndex - columnData.offset + 1;
-  if (!hasErrors) return rowNumber;
-
-  // Messages are shown on the invalid cells themselves.
-  return (
-    <span
-      aria-label={`Dòng ${rowNumber} có lỗi`}
-      className="text-destructive flex items-center gap-1 font-medium"
-    >
-      <TriangleAlertIcon className="size-3.5" aria-hidden />
-      {rowNumber}
-    </span>
-  );
+  return <RowNumber rowId={rowData.id} rowNumber={rowIndex - columnData.offset + 1} />;
 }, areCellPropsEqual);
 
 export function EntriesGrid({
@@ -186,12 +169,7 @@ export function EntriesGrid({
     return result;
   }, [rows, checkedRowIds]);
 
-  // Every edit builds a new map; keep the previous one while the errors are the same, so the
-  // context does not re-render every cell on each keystroke.
-  const [stableRowErrors, setStableRowErrors] = useState(rowErrors);
-  if (stableRowErrors !== rowErrors && !areRowErrorsEqual(stableRowErrors, rowErrors)) {
-    setStableRowErrors(rowErrors);
-  }
+  const stableRowErrors = useStableRowErrors(rowErrors);
 
   const dateColumn = useMemo(
     () =>
@@ -346,7 +324,7 @@ export function EntriesGrid({
       {slotHeight > 0 && (
         <RowErrorsContext.Provider value={stableRowErrors}>
           <DynamicDataSheetGrid<GridRow>
-            className="entries-grid"
+            className="data-grid entries-grid"
             value={value}
             onChange={handleChange}
             columns={columns}

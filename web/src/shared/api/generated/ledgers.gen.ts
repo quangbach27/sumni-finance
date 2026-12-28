@@ -406,10 +406,10 @@ export interface paths {
         get: operations["listMembers"];
         put?: never;
         /**
-         * Create a member
-         * @description Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+         * Create members
+         * @description Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
          */
-        post: operations["createMember"];
+        post: operations["createMembers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -811,13 +811,17 @@ export interface components {
             items: components["schemas"]["MemberListItem"][];
             page_info: components["schemas"]["PageInfo"];
         };
-        CreateMemberRequest: {
+        MemberInput: {
             member_group_uuid: components["schemas"]["MemberGroupUUID"];
             full_name: string;
             nickname?: string;
         };
-        CreateMemberResponse: {
-            member_uuid: components["schemas"]["MemberUUID"];
+        CreateMembersRequest: {
+            members: components["schemas"]["MemberInput"][];
+        };
+        CreateMembersResponse: {
+            /** @description In the order of the request members. */
+            member_uuids: components["schemas"]["MemberUUID"][];
         };
         /** @description A field that is not sent stays unchanged. */
         UpdateMemberRequest: {
@@ -1581,7 +1585,7 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
-    createMember: {
+    createMembers: {
         parameters: {
             query?: never;
             header?: never;
@@ -1590,17 +1594,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateMemberRequest"];
+                "application/json": components["schemas"]["CreateMembersRequest"];
             };
         };
         responses: {
-            /** @description Member created */
+            /** @description Members created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreateMemberResponse"];
+                    "application/json": components["schemas"]["CreateMembersResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
