@@ -113,16 +113,15 @@ type CreateMemberGroupsResponse struct {
 	MemberGroupUuids []MemberGroupUUID `json:"member_group_uuids"`
 }
 
-// CreateMemberRequest defines model for CreateMemberRequest.
-type CreateMemberRequest struct {
-	FullName        string          `json:"full_name"`
-	MemberGroupUuid MemberGroupUUID `json:"member_group_uuid"`
-	Nickname        *string         `json:"nickname,omitempty"`
+// CreateMembersRequest defines model for CreateMembersRequest.
+type CreateMembersRequest struct {
+	Members []MemberInput `json:"members"`
 }
 
-// CreateMemberResponse defines model for CreateMemberResponse.
-type CreateMemberResponse struct {
-	MemberUuid MemberUUID `json:"member_uuid"`
+// CreateMembersResponse defines model for CreateMembersResponse.
+type CreateMembersResponse struct {
+	// MemberUuids In the order of the request members.
+	MemberUuids []MemberUUID `json:"member_uuids"`
 }
 
 // Currency defines model for Currency.
@@ -423,6 +422,13 @@ type MemberGroupType = models.MemberGroupType
 // MemberGroupUUID defines model for MemberGroupUUID.
 type MemberGroupUUID = models.MemberGroupUUID
 
+// MemberInput defines model for MemberInput.
+type MemberInput struct {
+	FullName        string          `json:"full_name"`
+	MemberGroupUuid MemberGroupUUID `json:"member_group_uuid"`
+	Nickname        *string         `json:"nickname,omitempty"`
+}
+
 // MemberListItem defines model for MemberListItem.
 type MemberListItem struct {
 	Active      bool           `json:"active"`
@@ -632,8 +638,8 @@ type CreateMemberGroupsJSONRequestBody = CreateMemberGroupsRequest
 // UpdateMemberGroupJSONRequestBody defines body for UpdateMemberGroup for application/json ContentType.
 type UpdateMemberGroupJSONRequestBody = UpdateMemberGroupRequest
 
-// CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
-type CreateMemberJSONRequestBody = CreateMemberRequest
+// CreateMembersJSONRequestBody defines body for CreateMembers for application/json ContentType.
+type CreateMembersJSONRequestBody = CreateMembersRequest
 
 // UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
 type UpdateMemberJSONRequestBody = UpdateMemberRequest
@@ -715,9 +721,9 @@ type ServerInterface interface {
 	// ListMembers List members
 	// (GET /api/v1/members)
 	ListMembers(ctx *echo.Context, params ListMembersParams) error
-	// CreateMember Create a member
+	// CreateMembers Create members
 	// (POST /api/v1/members)
-	CreateMember(ctx *echo.Context) error
+	CreateMembers(ctx *echo.Context) error
 	// UpdateMember Update a member
 	// (PATCH /api/v1/members/{member_uuid})
 	UpdateMember(ctx *echo.Context, memberUuid MemberUUID) error
@@ -1176,12 +1182,12 @@ func (w *ServerInterfaceWrapper) ListMembers(ctx *echo.Context) error {
 	return err
 }
 
-// CreateMember converts echo context to params.
-func (w *ServerInterfaceWrapper) CreateMember(ctx *echo.Context) error {
+// CreateMembers converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateMembers(ctx *echo.Context) error {
 	var err error
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.CreateMember(ctx)
+	err = w.Handler.CreateMembers(ctx)
 	return err
 }
 
@@ -1273,7 +1279,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.POST(options.BaseURL+"/api/v1/member-groups", wrapper.CreateMemberGroups, options.OperationMiddlewares["createMemberGroups"]...)
 	router.PATCH(options.BaseURL+"/api/v1/member-groups/:member_group_uuid", wrapper.UpdateMemberGroup, options.OperationMiddlewares["updateMemberGroup"]...)
 	router.GET(options.BaseURL+"/api/v1/members", wrapper.ListMembers, options.OperationMiddlewares["listMembers"]...)
-	router.POST(options.BaseURL+"/api/v1/members", wrapper.CreateMember, options.OperationMiddlewares["createMember"]...)
+	router.POST(options.BaseURL+"/api/v1/members", wrapper.CreateMembers, options.OperationMiddlewares["createMembers"]...)
 	router.PATCH(options.BaseURL+"/api/v1/members/:member_uuid", wrapper.UpdateMember, options.OperationMiddlewares["updateMember"]...)
 
 }
@@ -3222,17 +3228,17 @@ func (response ListMembers500JSONResponse) VisitListMembersResponse(w http.Respo
 	return err
 }
 
-type CreateMemberRequestObject struct {
-	Body *CreateMemberJSONRequestBody
+type CreateMembersRequestObject struct {
+	Body *CreateMembersJSONRequestBody
 }
 
-type CreateMemberResponseObject interface {
-	VisitCreateMemberResponse(w http.ResponseWriter) error
+type CreateMembersResponseObject interface {
+	VisitCreateMembersResponse(w http.ResponseWriter) error
 }
 
-type CreateMember201JSONResponse CreateMemberResponse
+type CreateMembers201JSONResponse CreateMembersResponse
 
-func (response CreateMember201JSONResponse) VisitCreateMemberResponse(w http.ResponseWriter) error {
+func (response CreateMembers201JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3244,9 +3250,9 @@ func (response CreateMember201JSONResponse) VisitCreateMemberResponse(w http.Res
 	return err
 }
 
-type CreateMember400JSONResponse struct{ BadRequestJSONResponse }
+type CreateMembers400JSONResponse struct{ BadRequestJSONResponse }
 
-func (response CreateMember400JSONResponse) VisitCreateMemberResponse(w http.ResponseWriter) error {
+func (response CreateMembers400JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3258,9 +3264,9 @@ func (response CreateMember400JSONResponse) VisitCreateMemberResponse(w http.Res
 	return err
 }
 
-type CreateMember401JSONResponse struct{ UnauthorizedJSONResponse }
+type CreateMembers401JSONResponse struct{ UnauthorizedJSONResponse }
 
-func (response CreateMember401JSONResponse) VisitCreateMemberResponse(w http.ResponseWriter) error {
+func (response CreateMembers401JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3272,9 +3278,9 @@ func (response CreateMember401JSONResponse) VisitCreateMemberResponse(w http.Res
 	return err
 }
 
-type CreateMember403JSONResponse struct{ ForbiddenJSONResponse }
+type CreateMembers403JSONResponse struct{ ForbiddenJSONResponse }
 
-func (response CreateMember403JSONResponse) VisitCreateMemberResponse(w http.ResponseWriter) error {
+func (response CreateMembers403JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3286,11 +3292,11 @@ func (response CreateMember403JSONResponse) VisitCreateMemberResponse(w http.Res
 	return err
 }
 
-type CreateMember500JSONResponse struct {
+type CreateMembers500JSONResponse struct {
 	InternalServerErrorJSONResponse
 }
 
-func (response CreateMember500JSONResponse) VisitCreateMemberResponse(w http.ResponseWriter) error {
+func (response CreateMembers500JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3468,9 +3474,9 @@ type StrictServerInterface interface {
 	// ListMembers List members
 	// (GET /api/v1/members)
 	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
-	// CreateMember Create a member
+	// CreateMembers Create members
 	// (POST /api/v1/members)
-	CreateMember(ctx context.Context, request CreateMemberRequestObject) (CreateMemberResponseObject, error)
+	CreateMembers(ctx context.Context, request CreateMembersRequestObject) (CreateMembersResponseObject, error)
 	// UpdateMember Update a member
 	// (PATCH /api/v1/members/{member_uuid})
 	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
@@ -4327,11 +4333,11 @@ func (sh *strictHandler) ListMembers(ctx *echo.Context, params ListMembersParams
 	return nil
 }
 
-// CreateMember operation middleware
-func (sh *strictHandler) CreateMember(ctx *echo.Context) error {
-	var request CreateMemberRequestObject
+// CreateMembers operation middleware
+func (sh *strictHandler) CreateMembers(ctx *echo.Context) error {
+	var request CreateMembersRequestObject
 
-	var body CreateMemberJSONRequestBody
+	var body CreateMembersJSONRequestBody
 	var err error
 	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
 		// A request validator built on kin-openapi's openapi3filter with
@@ -4355,18 +4361,18 @@ func (sh *strictHandler) CreateMember(ctx *echo.Context) error {
 	request.Body = &body
 
 	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateMember(ctx.Request().Context(), request.(CreateMemberRequestObject))
+		return sh.ssi.CreateMembers(ctx.Request().Context(), request.(CreateMembersRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateMember")
+		handler = middleware(handler, "CreateMembers")
 	}
 
 	response, err := handler(ctx, request)
 
 	if err != nil {
 		return err
-	} else if validResponse, ok := response.(CreateMemberResponseObject); ok {
-		return validResponse.VisitCreateMemberResponse(ctx.Response())
+	} else if validResponse, ok := response.(CreateMembersResponseObject); ok {
+		return validResponse.VisitCreateMembersResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

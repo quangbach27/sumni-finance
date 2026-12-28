@@ -47,26 +47,14 @@ func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int
 	return count, err
 }
 
-const createMember = `-- name: CreateMember :exec
-INSERT INTO ledgers.members (
-    org_id,
-    uuid,
-    member_group_uuid,
-    full_name,
-    nickname,
-    active
-)
-VALUES (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6
-)
-`
+type InsertMemberGroupsParams struct {
+	OrgID       string
+	Uuid        models.MemberGroupUUID
+	GroupType   models.MemberGroupType
+	DisplayName string
+}
 
-type CreateMemberParams struct {
+type InsertMembersParams struct {
 	OrgID           string
 	Uuid            models.MemberUUID
 	MemberGroupUuid models.MemberGroupUUID
@@ -75,48 +63,36 @@ type CreateMemberParams struct {
 	Active          bool
 }
 
-func (q *Queries) CreateMember(ctx context.Context, arg CreateMemberParams) error {
-	_, err := q.db.Exec(ctx, createMember,
-		arg.OrgID,
-		arg.Uuid,
-		arg.MemberGroupUuid,
-		arg.FullName,
-		arg.Nickname,
-		arg.Active,
-	)
-	return err
-}
-
-const createMemberGroup = `-- name: CreateMemberGroup :exec
-INSERT INTO ledgers.member_groups (
-    org_id,
-    uuid,
-    group_type,
-    display_name
-)
-VALUES (
-    $1,
-    $2,
-    $3,
-    $4
-)
+const listMemberGroupUUIDs = `-- name: ListMemberGroupUUIDs :many
+SELECT uuid
+FROM ledgers.member_groups
+WHERE org_id = $1
+  AND uuid = ANY($2::uuid[])
 `
 
-type CreateMemberGroupParams struct {
-	OrgID       string
-	Uuid        models.MemberGroupUUID
-	GroupType   models.MemberGroupType
-	DisplayName string
+type ListMemberGroupUUIDsParams struct {
+	OrgID string
+	Uuids []golang_common.UUID
 }
 
-func (q *Queries) CreateMemberGroup(ctx context.Context, arg CreateMemberGroupParams) error {
-	_, err := q.db.Exec(ctx, createMemberGroup,
-		arg.OrgID,
-		arg.Uuid,
-		arg.GroupType,
-		arg.DisplayName,
-	)
-	return err
+func (q *Queries) ListMemberGroupUUIDs(ctx context.Context, arg ListMemberGroupUUIDsParams) ([]models.MemberGroupUUID, error) {
+	rows, err := q.db.Query(ctx, listMemberGroupUUIDs, arg.OrgID, arg.Uuids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []models.MemberGroupUUID{}
+	for rows.Next() {
+		var uuid models.MemberGroupUUID
+		if err := rows.Scan(&uuid); err != nil {
+			return nil, err
+		}
+		items = append(items, uuid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listMemberGroups = `-- name: ListMemberGroups :many

@@ -857,25 +857,27 @@ paths:
           $ref: "#/components/responses/InternalServerError"
     post:
       tags: [members]
-      operationId: createMember
-      summary: Create a member
+      operationId: createMembers
+      summary: Create members
       description: >
-        Adds an active member to an existing group. Fails with 400 `invalid-member`
+        Adds active members to existing groups, all or none. Fails with 400
+        `members-required` when the list is empty, `invalid-members`
         (`full-name-required`, `member-group-required`) or `member-group-not-found`.
-        Needs `member` create.
+        The `entity_id` of each detail is the index of the member. Needs `member`
+        create.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateMemberRequest"
+              $ref: "#/components/schemas/CreateMembersRequest"
       responses:
         "201":
-          description: Member created
+          description: Members created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CreateMemberResponse"
+                $ref: "#/components/schemas/CreateMembersResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1751,7 +1753,7 @@ components:
         page_info:
           $ref: "#/components/schemas/PageInfo"
 
-    CreateMemberRequest:
+    MemberInput:
       type: object
       required: [member_group_uuid, full_name]
       properties:
@@ -1762,12 +1764,24 @@ components:
         nickname:
           type: string
 
-    CreateMemberResponse:
+    CreateMembersRequest:
       type: object
-      required: [member_uuid]
+      required: [members]
       properties:
-        member_uuid:
-          $ref: "#/components/schemas/MemberUUID"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberInput"
+
+    CreateMembersResponse:
+      type: object
+      required: [member_uuids]
+      properties:
+        member_uuids:
+          description: In the order of the request members.
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberUUID"
 
     UpdateMemberRequest:
       description: A field that is not sent stays unchanged.

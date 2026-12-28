@@ -36,7 +36,7 @@ func TestMemberReadModel_ListMembers(t *testing.T) {
 
 	add := func(org string, group *models.MemberGroup, name string, nickname *string) models.MemberUUID {
 		m := newMember(t, memberID(), group.UUID(), name, nickname)
-		require.NoError(t, repo.CreateMember(ctx, org, m))
+		require.NoError(t, repo.CreateMembers(ctx, org, []*models.Member{m}))
 		return m.UUID()
 	}
 
@@ -133,7 +133,7 @@ func TestMemberReadModel_ListMemberGroups(t *testing.T) {
 
 	add := func(org string, group *models.MemberGroup, active bool) {
 		m := newMember(t, memberID(), group.UUID(), "An", nil)
-		require.NoError(t, repo.CreateMember(ctx, org, m))
+		require.NoError(t, repo.CreateMembers(ctx, org, []*models.Member{m}))
 		if !active {
 			require.NoError(t, repo.UpdateMember(ctx, org, m.UUID(), models.MemberUpdate{Active: new(false)}))
 		}

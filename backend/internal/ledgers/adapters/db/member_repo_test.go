@@ -145,7 +145,7 @@ func TestMemberRepo_Members(t *testing.T) {
 
 	nickname := "An"
 	member := newMember(t, memberID(), first.UUID(), "Nguyen Van An", &nickname)
-	require.NoError(t, repo.CreateMember(ctx, orgID, member))
+	require.NoError(t, repo.CreateMembers(ctx, orgID, []*models.Member{member}))
 
 	assert.Equal(t, dbmodels.LedgersMember{
 		Uuid: member.UUID(), OrgID: orgID, MemberGroupUuid: first.UUID(), FullName: "Nguyen Van An", Nickname: &nickname, Active: true,
@@ -191,8 +191,23 @@ func TestMemberRepo_Members(t *testing.T) {
 		"group of other org": foreign.UUID(),
 	} {
 		t.Run(name+" is rejected", func(t *testing.T) {
-			err := repo.CreateMember(ctx, orgID, newMember(t, memberID(), group, "X", nil))
+			valid := newMember(t, memberID(), first.UUID(), "Valid", nil)
+			err := repo.CreateMembers(ctx, orgID, []*models.Member{
+				valid, newMember(t, memberID(), group, "X", nil), newMember(t, memberID(), group, "Y", nil),
+			})
 			requireCommonError(t, err, "member-group-not-found", http.StatusBadRequest)
+
+			cerr, ok := errors.AsType[common.Error](err)
+			require.True(t, ok)
+			require.Len(t, cerr.Details, 2)
+			assert.Equal(t, "1", cerr.Details[0].EntityID)
+			assert.Equal(t, "2", cerr.Details[1].EntityID)
+
+			// The valid member of the batch is not stored either.
+			var count int
+			require.NoError(t, pgxDb.QueryRow(ctx,
+				`SELECT count(*) FROM ledgers.members WHERE uuid = $1`, valid.UUID()).Scan(&count))
+			assert.Zero(t, count)
 
 			err = repo.UpdateMember(ctx, orgID, member.UUID(), models.MemberUpdate{MemberGroupUUID: &group})
 			requireCommonError(t, err, "member-group-not-found", http.StatusBadRequest)

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -32,21 +34,20 @@ func NewMemberRepository(db *pgxpool.Pool) (*MemberRepo, error) {
 }
 
 func (r *MemberRepo) CreateMemberGroups(ctx context.Context, orgID string, groups []*models.MemberGroup) error {
+	params := make([]dbmodels.InsertMemberGroupsParams, 0, len(groups))
+	for _, g := range groups {
+		params = append(params, dbmodels.InsertMemberGroupsParams{
+			OrgID:       orgID,
+			Uuid:        g.UUID(),
+			GroupType:   g.GroupType(),
+			DisplayName: g.DisplayName(),
+		})
+	}
+
 	err := commonDb.UpdateInReadCommittedTx(ctx, r.db, func(ctx context.Context, tx pgx.Tx) error {
-		q := dbmodels.New(tx)
+		_, err := dbmodels.New(tx).InsertMemberGroups(ctx, params)
 
-		for _, g := range groups {
-			if err := q.CreateMemberGroup(ctx, dbmodels.CreateMemberGroupParams{
-				OrgID:       orgID,
-				Uuid:        g.UUID(),
-				GroupType:   g.GroupType(),
-				DisplayName: g.DisplayName(),
-			}); err != nil {
-				return err
-			}
-		}
-
-		return nil
+		return err
 	})
 	if err != nil {
 		return fmt.Errorf("create member groups: %w", err)
@@ -89,22 +90,67 @@ func (r *MemberRepo) UpdateMemberGroup(
 	return nil
 }
 
-func (r *MemberRepo) CreateMember(ctx context.Context, orgID string, member *models.Member) error {
-	err := commonDb.UpdateInReadCommittedTx(ctx, r.db, func(ctx context.Context, tx pgx.Tx) error {
-		return dbmodels.New(tx).CreateMember(ctx, dbmodels.CreateMemberParams{
+func (r *MemberRepo) CreateMembers(ctx context.Context, orgID string, members []*models.Member) error {
+	params := make([]dbmodels.InsertMembersParams, 0, len(members))
+	for _, m := range members {
+		params = append(params, dbmodels.InsertMembersParams{
 			OrgID:           orgID,
-			Uuid:            member.UUID(),
-			MemberGroupUuid: member.MemberGroupUUID(),
-			FullName:        member.FullName(),
-			Nickname:        member.Nickname(),
-			Active:          member.IsActive(),
+			Uuid:            m.UUID(),
+			MemberGroupUuid: m.MemberGroupUUID(),
+			FullName:        m.FullName(),
+			Nickname:        m.Nickname(),
+			Active:          m.IsActive(),
 		})
+	}
+
+	err := commonDb.UpdateInReadCommittedTx(ctx, r.db, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := dbmodels.New(tx).InsertMembers(ctx, params)
+
+		return err
 	})
+	if isForeignKeyViolation(err) {
+		return r.missingGroupsError(ctx, orgID, members)
+	}
 	if err != nil {
-		return memberWriteError("create member", member.MemberGroupUUID(), err)
+		return fmt.Errorf("create members: %w", err)
 	}
 
 	return nil
+}
+
+// missingGroupsError builds the 400 for a batch that was rejected because of a
+// missing group. COPY does not tell which rows failed, so the groups are looked up;
+// each member without one gets a detail with its index.
+func (r *MemberRepo) missingGroupsError(ctx context.Context, orgID string, members []*models.Member) error {
+	groupUUIDs := make([]common.UUID, 0, len(members))
+	for _, m := range members {
+		groupUUIDs = append(groupUUIDs, m.MemberGroupUUID().UUID)
+	}
+
+	found, err := dbmodels.New(r.db).ListMemberGroupUUIDs(ctx, dbmodels.ListMemberGroupUUIDsParams{
+		OrgID: orgID,
+		Uuids: groupUUIDs,
+	})
+	if err != nil {
+		return fmt.Errorf("find missing member groups: %w", err)
+	}
+
+	var details []common.ErrorDetails
+
+	for i, m := range members {
+		if slices.Contains(found, m.MemberGroupUUID()) {
+			continue
+		}
+
+		details = append(details, common.ErrorDetails{
+			EntityType: "member",
+			EntityID:   strconv.Itoa(i),
+			ErrorSlug:  "member-group-not-found",
+			Message:    "member group was not found",
+		})
+	}
+
+	return common.NewInvalidInputError("member-group-not-found", "member group was not found").WithDetails(details)
 }
 
 func (r *MemberRepo) UpdateMember(
@@ -146,10 +192,16 @@ func (r *MemberRepo) UpdateMember(
 	return nil
 }
 
+func isForeignKeyViolation(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+
+	return ok && pgErr.Code == pgForeignKeyViolation
+}
+
 // memberWriteError maps a broken foreign key to a 400: the group is the only
 // row a member references.
 func memberWriteError(op string, groupUUID models.MemberGroupUUID, err error) error {
-	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == pgForeignKeyViolation {
+	if isForeignKeyViolation(err) {
 		return common.NewInvalidInputError("member-group-not-found", "member group %s was not found", groupUUID.String())
 	}
 

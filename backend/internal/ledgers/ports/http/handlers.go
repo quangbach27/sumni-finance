@@ -767,7 +767,7 @@ func (h *Handlers) UpdateMemberGroup(ctx context.Context, request UpdateMemberGr
 	return UpdateMemberGroup204Response{}, nil
 }
 
-func (h *Handlers) CreateMember(ctx context.Context, request CreateMemberRequestObject) (CreateMemberResponseObject, error) {
+func (h *Handlers) CreateMembers(ctx context.Context, request CreateMembersRequestObject) (CreateMembersResponseObject, error) {
 	session, err := sessionFromRequest(ctx)
 	if err != nil {
 		return nil, err
@@ -777,17 +777,24 @@ func (h *Handlers) CreateMember(ctx context.Context, request CreateMemberRequest
 		return nil, common.NewInvalidInputError("body-required", "request body is required")
 	}
 
-	memberUUID, err := h.commandHandlers.CreateMember(ctx, commands.CreateMember{
-		Session:         session,
-		MemberGroupUUID: request.Body.MemberGroupUuid,
-		FullName:        request.Body.FullName,
-		Nickname:        request.Body.Nickname,
+	members := make([]commands.MemberInput, 0, len(request.Body.Members))
+	for _, m := range request.Body.Members {
+		members = append(members, commands.MemberInput{
+			MemberGroupUUID: m.MemberGroupUuid,
+			FullName:        m.FullName,
+			Nickname:        m.Nickname,
+		})
+	}
+
+	memberUUIDs, err := h.commandHandlers.CreateMembers(ctx, commands.CreateMembers{
+		Session: session,
+		Members: members,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	return CreateMember201JSONResponse{MemberUuid: memberUUID}, nil
+	return CreateMembers201JSONResponse{MemberUuids: memberUUIDs}, nil
 }
 
 func (h *Handlers) UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error) {

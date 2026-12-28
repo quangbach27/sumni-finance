@@ -10,8 +10,9 @@ type MemberRepository interface {
 	// UpdateMemberGroup changes the fields that are set; 404 when the group does
 	// not exist.
 	UpdateMemberGroup(ctx context.Context, orgID string, groupUUID MemberGroupUUID, update MemberGroupUpdate) error
-	// CreateMember inserts the member; 400 when its group does not exist.
-	CreateMember(ctx context.Context, orgID string, member *Member) error
+	// CreateMembers inserts the members in one transaction; 400 when a group does
+	// not exist, with one detail per affected member (EntityID is its index).
+	CreateMembers(ctx context.Context, orgID string, members []*Member) error
 	// UpdateMember changes the fields that are set; 404 when the member does not
 	// exist, 400 when its new group does not.
 	UpdateMember(ctx context.Context, orgID string, memberUUID MemberUUID, update MemberUpdate) error

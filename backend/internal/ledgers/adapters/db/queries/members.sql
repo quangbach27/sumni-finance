@@ -1,4 +1,4 @@
--- name: CreateMemberGroup :exec
+-- name: InsertMemberGroups :copyfrom
 INSERT INTO ledgers.member_groups (
     org_id,
     uuid,
@@ -21,7 +21,13 @@ SET group_type = COALESCE(sqlc.narg('group_type')::text, group_type),
 WHERE org_id = @org_id
   AND uuid = @uuid;
 
--- name: CreateMember :exec
+-- name: ListMemberGroupUUIDs :many
+SELECT uuid
+FROM ledgers.member_groups
+WHERE org_id = @org_id
+  AND uuid = ANY(@uuids::uuid[]);
+
+-- name: InsertMembers :copyfrom
 INSERT INTO ledgers.members (
     org_id,
     uuid,
@@ -35,7 +41,7 @@ VALUES (
     @uuid,
     @member_group_uuid,
     @full_name,
-    sqlc.narg('nickname'),
+    @nickname,
     @active
 );
 

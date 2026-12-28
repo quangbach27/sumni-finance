@@ -115,16 +115,15 @@ type CreateMemberGroupsResponse struct {
 	MemberGroupUuids []MemberGroupUUID `json:"member_group_uuids"`
 }
 
-// CreateMemberRequest defines model for CreateMemberRequest.
-type CreateMemberRequest struct {
-	FullName        string          `json:"full_name"`
-	MemberGroupUuid MemberGroupUUID `json:"member_group_uuid"`
-	Nickname        *string         `json:"nickname,omitempty"`
+// CreateMembersRequest defines model for CreateMembersRequest.
+type CreateMembersRequest struct {
+	Members []MemberInput `json:"members"`
 }
 
-// CreateMemberResponse defines model for CreateMemberResponse.
-type CreateMemberResponse struct {
-	MemberUuid MemberUUID `json:"member_uuid"`
+// CreateMembersResponse defines model for CreateMembersResponse.
+type CreateMembersResponse struct {
+	// MemberUuids In the order of the request members.
+	MemberUuids []MemberUUID `json:"member_uuids"`
 }
 
 // Currency defines model for Currency.
@@ -425,6 +424,13 @@ type MemberGroupType = models.MemberGroupType
 // MemberGroupUUID defines model for MemberGroupUUID.
 type MemberGroupUUID = models.MemberGroupUUID
 
+// MemberInput defines model for MemberInput.
+type MemberInput struct {
+	FullName        string          `json:"full_name"`
+	MemberGroupUuid MemberGroupUUID `json:"member_group_uuid"`
+	Nickname        *string         `json:"nickname,omitempty"`
+}
+
 // MemberListItem defines model for MemberListItem.
 type MemberListItem struct {
 	Active      bool           `json:"active"`
@@ -634,8 +640,8 @@ type CreateMemberGroupsJSONRequestBody = CreateMemberGroupsRequest
 // UpdateMemberGroupJSONRequestBody defines body for UpdateMemberGroup for application/json ContentType.
 type UpdateMemberGroupJSONRequestBody = UpdateMemberGroupRequest
 
-// CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
-type CreateMemberJSONRequestBody = CreateMemberRequest
+// CreateMembersJSONRequestBody defines body for CreateMembers for application/json ContentType.
+type CreateMembersJSONRequestBody = CreateMembersRequest
 
 // UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
 type UpdateMemberJSONRequestBody = UpdateMemberRequest
@@ -989,23 +995,23 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
 	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateMemberWithBody Create a member
+	// CreateMembersWithBody Create members
 	//
-	// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-	CreateMemberWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateMember Create a member
+	// CreateMembers Create members
 	//
-	// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 	//
 	// Takes a body of the `application/json` content type.
 	//
-	// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-	CreateMember(ctx context.Context, body CreateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembers(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMemberWithBody Update a member
 	//
@@ -1651,15 +1657,15 @@ func (c *Client) ListMembers(ctx context.Context, params *ListMembersParams, req
 	return c.Client.Do(req)
 }
 
-// CreateMemberWithBody Create a member
+// CreateMembersWithBody Create members
 //
-// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-func (c *Client) CreateMemberWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateMemberRequestWithBody(c.Server, contentType, body)
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *Client) CreateMembersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMembersRequestWithBody(c.Server, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1670,15 +1676,15 @@ func (c *Client) CreateMemberWithBody(ctx context.Context, contentType string, b
 	return c.Client.Do(req)
 }
 
-// CreateMember Create a member
+// CreateMembers Create members
 //
-// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 //
 // Takes a body of the `application/json` content type.
 //
-// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-func (c *Client) CreateMember(ctx context.Context, body CreateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateMemberRequest(c.Server, body)
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *Client) CreateMembers(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMembersRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2879,19 +2885,19 @@ func NewListMembersRequest(server string, params *ListMembersParams) (*http.Requ
 	return req, nil
 }
 
-// NewCreateMemberRequest calls the generic CreateMember builder with application/json body
-func NewCreateMemberRequest(server string, body CreateMemberJSONRequestBody) (*http.Request, error) {
+// NewCreateMembersRequest calls the generic CreateMembers builder with application/json body
+func NewCreateMembersRequest(server string, body CreateMembersJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreateMemberRequestWithBody(server, "application/json", bodyReader)
+	return NewCreateMembersRequestWithBody(server, "application/json", bodyReader)
 }
 
-// NewCreateMemberRequestWithBody constructs an http.Request for the CreateMember method, with any body, and a specified content type
-func NewCreateMemberRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+// NewCreateMembersRequestWithBody constructs an http.Request for the CreateMembers method, with any body, and a specified content type
+func NewCreateMembersRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -3315,23 +3321,23 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
 	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersClientResponse, error)
 
-	// CreateMemberWithBodyWithResponse Create a member
+	// CreateMembersWithBodyWithResponse Create members
 	//
-	// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-	CreateMemberWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemberClientResponse, error)
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error)
 
-	// CreateMemberWithResponse Create a member
+	// CreateMembersWithResponse Create members
 	//
-	// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-	CreateMemberWithResponse(ctx context.Context, body CreateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemberClientResponse, error)
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembersWithResponse(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error)
 
 	// UpdateMemberWithBodyWithResponse Update a member
 	//
@@ -5014,11 +5020,11 @@ func (r ListMembersClientResponse) ContentType() string {
 	return ""
 }
 
-type CreateMemberClientResponse struct {
+type CreateMembersClientResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *CreateMemberResponse
+	JSON201 *CreateMembersResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -5030,37 +5036,37 @@ type CreateMemberClientResponse struct {
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateMemberClientResponse) GetJSON201() *CreateMemberResponse {
+func (r CreateMembersClientResponse) GetJSON201() *CreateMembersResponse {
 	return r.JSON201
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r CreateMemberClientResponse) GetJSON400() *BadRequest {
+func (r CreateMembersClientResponse) GetJSON400() *BadRequest {
 	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r CreateMemberClientResponse) GetJSON401() *Unauthorized {
+func (r CreateMembersClientResponse) GetJSON401() *Unauthorized {
 	return r.JSON401
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r CreateMemberClientResponse) GetJSON403() *Forbidden {
+func (r CreateMembersClientResponse) GetJSON403() *Forbidden {
 	return r.JSON403
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r CreateMemberClientResponse) GetJSON500() *InternalServerError {
+func (r CreateMembersClientResponse) GetJSON500() *InternalServerError {
 	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r CreateMemberClientResponse) GetBody() []byte {
+func (r CreateMembersClientResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r CreateMemberClientResponse) Status() string {
+func (r CreateMembersClientResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -5068,7 +5074,7 @@ func (r CreateMemberClientResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r CreateMemberClientResponse) StatusCode() int {
+func (r CreateMembersClientResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -5076,7 +5082,7 @@ func (r CreateMemberClientResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CreateMemberClientResponse) ContentType() string {
+func (r CreateMembersClientResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5667,34 +5673,34 @@ func (c *ClientWithResponses) ListMembersWithResponse(ctx context.Context, param
 	return ParseListMembersClientResponse(rsp)
 }
 
-// CreateMemberWithBodyWithResponse Create a member
+// CreateMembersWithBodyWithResponse Create members
 //
-// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-func (c *ClientWithResponses) CreateMemberWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemberClientResponse, error) {
-	rsp, err := c.CreateMemberWithBody(ctx, contentType, body, reqEditors...)
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *ClientWithResponses) CreateMembersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error) {
+	rsp, err := c.CreateMembersWithBody(ctx, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseCreateMemberClientResponse(rsp)
+	return ParseCreateMembersClientResponse(rsp)
 }
 
-// CreateMemberWithResponse Create a member
+// CreateMembersWithResponse Create members
 //
-// Adds an active member to an existing group. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found`. Needs `member` create.
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /api/v1/members (the `CreateMember` operationId).
-func (c *ClientWithResponses) CreateMemberWithResponse(ctx context.Context, body CreateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemberClientResponse, error) {
-	rsp, err := c.CreateMember(ctx, body, reqEditors...)
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *ClientWithResponses) CreateMembersWithResponse(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error) {
+	rsp, err := c.CreateMembers(ctx, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseCreateMemberClientResponse(rsp)
+	return ParseCreateMembersClientResponse(rsp)
 }
 
 // UpdateMemberWithBodyWithResponse Update a member
@@ -7035,22 +7041,22 @@ func ParseListMembersClientResponse(rsp *http.Response) (*ListMembersClientRespo
 	return response, nil
 }
 
-// ParseCreateMemberClientResponse parses an HTTP response from a CreateMemberWithResponse call
-func ParseCreateMemberClientResponse(rsp *http.Response) (*CreateMemberClientResponse, error) {
+// ParseCreateMembersClientResponse parses an HTTP response from a CreateMembersWithResponse call
+func ParseCreateMembersClientResponse(rsp *http.Response) (*CreateMembersClientResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &CreateMemberClientResponse{
+	response := &CreateMembersClientResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest CreateMemberResponse
+		var dest CreateMembersResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -82,15 +82,16 @@ func createMemberGroup(t *testing.T, clients *utils.TestClients, token, name str
 	return resp.JSON201.MemberGroupUuids[0]
 }
 
-func createMember(
+func createMembers(
 	t *testing.T,
 	clients *utils.TestClients,
 	token string,
-	body ledgersClients.CreateMemberRequest,
-) *ledgersClients.CreateMemberClientResponse {
+	members ...ledgersClients.MemberInput,
+) *ledgersClients.CreateMembersClientResponse {
 	t.Helper()
 
-	resp, err := clients.Ledgers.CreateMemberWithResponse(context.Background(), body, utils.AuthEditorFn(token))
+	resp, err := clients.Ledgers.CreateMembersWithResponse(
+		context.Background(), ledgersClients.CreateMembersRequest{Members: members}, utils.AuthEditorFn(token))
 	require.NoError(t, err)
 
 	return resp
@@ -230,11 +231,11 @@ func TestMembers(t *testing.T) {
 	foreign := createMemberGroup(t, clients, otherToken, "Other org")
 	unknown := models.MemberGroupUUID{UUID: common.NewUUIDv7()}
 
-	created := createMember(t, clients, token, ledgersClients.CreateMemberRequest{
+	created := createMembers(t, clients, token, ledgersClients.MemberInput{
 		MemberGroupUuid: first, FullName: " Nguyen Van An ", Nickname: new("An"),
 	})
 	require.Equal(t, http.StatusCreated, created.StatusCode(), "body: %s", string(created.Body))
-	id := created.JSON201.MemberUuid
+	id := created.JSON201.MemberUuids[0]
 
 	want := storedMember{OrgID: orgID, GroupUUID: first, FullName: "Nguyen Van An", Nickname: new("An"), Active: true}
 	require.Equal(t, want, readStoredMember(t, id))
@@ -261,9 +262,52 @@ func TestMembers(t *testing.T) {
 		}
 	})
 
+	countMembers := func() int {
+		var count int
+		require.NoError(t, utils.DB.QueryRow(ctx,
+			"SELECT count(*) FROM ledgers.members WHERE org_id = $1", orgID).Scan(&count))
+
+		return count
+	}
+
+	t.Run("a batch is created in request order", func(t *testing.T) {
+		resp := createMembers(t, clients, token,
+			ledgersClients.MemberInput{MemberGroupUuid: second, FullName: "Tran Binh"},
+			ledgersClients.MemberInput{MemberGroupUuid: first, FullName: "Le Chi", Nickname: new("Chi")},
+		)
+		require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
+		require.Len(t, resp.JSON201.MemberUuids, 2)
+		assert.Equal(t, storedMember{OrgID: orgID, GroupUUID: second, FullName: "Tran Binh", Active: true},
+			readStoredMember(t, resp.JSON201.MemberUuids[0]))
+		assert.Equal(t, storedMember{OrgID: orgID, GroupUUID: first, FullName: "Le Chi", Nickname: new("Chi"), Active: true},
+			readStoredMember(t, resp.JSON201.MemberUuids[1]))
+	})
+
+	t.Run("an empty batch is rejected", func(t *testing.T) {
+		resp := createMembers(t, clients, token, []ledgersClients.MemberInput{}...)
+		requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "members-required")
+	})
+
+	t.Run("one bad member rejects the batch and is identified by index", func(t *testing.T) {
+		before := countMembers()
+
+		for slug, bad := range map[string]ledgersClients.MemberInput{
+			"invalid-members":        {MemberGroupUuid: first, FullName: " "},
+			"member-group-not-found": {MemberGroupUuid: unknown, FullName: "X"},
+		} {
+			resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: first, FullName: "Valid"}, bad)
+			requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, slug)
+			require.NotNil(t, resp.JSON400.Details)
+			require.Len(t, *resp.JSON400.Details, 1)
+			assert.Equal(t, new("1"), (*resp.JSON400.Details)[0].EntityId)
+		}
+
+		assert.Equal(t, before, countMembers())
+	})
+
 	t.Run("a blank full name is rejected", func(t *testing.T) {
-		resp := createMember(t, clients, token, ledgersClients.CreateMemberRequest{MemberGroupUuid: first, FullName: " "})
-		requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "invalid-member")
+		resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: first, FullName: " "})
+		requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "invalid-members")
 		assert.Equal(t, []string{"full-name-required"}, errorSlugs(resp.JSON400))
 
 		updated := updateMember(t, clients, token, id, ledgersClients.UpdateMemberRequest{FullName: new(" ")})
@@ -275,7 +319,7 @@ func TestMembers(t *testing.T) {
 		before := readStoredMember(t, id)
 
 		for _, group := range []models.MemberGroupUUID{unknown, foreign} {
-			resp := createMember(t, clients, token, ledgersClients.CreateMemberRequest{MemberGroupUuid: group, FullName: "X"})
+			resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: group, FullName: "X"})
 			requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "member-group-not-found")
 
 			updated := updateMember(t, clients, token, id, ledgersClients.UpdateMemberRequest{MemberGroupUuid: &group})
@@ -307,9 +351,9 @@ func TestMembers_Permissions(t *testing.T) {
 	admin := newOrgUserToken(orgID)
 
 	group := createMemberGroup(t, clients, admin, "Campus A")
-	created := createMember(t, clients, admin, ledgersClients.CreateMemberRequest{MemberGroupUuid: group, FullName: "An"})
+	created := createMembers(t, clients, admin, ledgersClients.MemberInput{MemberGroupUuid: group, FullName: "An"})
 	require.Equal(t, http.StatusCreated, created.StatusCode(), "body: %s", string(created.Body))
-	member := created.JSON201.MemberUuid
+	member := created.JSON201.MemberUuids[0]
 
 	// statuses calls the four endpoints with valid requests.
 	statuses := func(t *testing.T, editors ...ledgersClients.RequestEditorFn) []int {
@@ -321,7 +365,9 @@ func TestMembers_Permissions(t *testing.T) {
 		require.NoError(t, err)
 		groupUpdate, err := clients.Ledgers.UpdateMemberGroupWithResponse(ctx, group, ledgersClients.UpdateMemberGroupRequest{DisplayName: new("X")}, editors...)
 		require.NoError(t, err)
-		newMember, err := clients.Ledgers.CreateMemberWithResponse(ctx, ledgersClients.CreateMemberRequest{MemberGroupUuid: group, FullName: "X"}, editors...)
+		newMember, err := clients.Ledgers.CreateMembersWithResponse(ctx, ledgersClients.CreateMembersRequest{
+			Members: []ledgersClients.MemberInput{{MemberGroupUuid: group, FullName: "X"}},
+		}, editors...)
 		require.NoError(t, err)
 		memberUpdate, err := clients.Ledgers.UpdateMemberWithResponse(ctx, member, ledgersClients.UpdateMemberRequest{FullName: new("X")}, editors...)
 		require.NoError(t, err)
@@ -352,9 +398,9 @@ func TestListMembers(t *testing.T) {
 	second := createMemberGroup(t, clients, token, "Campus B")
 
 	create := func(group models.MemberGroupUUID, name string, nickname *string) models.MemberUUID {
-		resp := createMember(t, clients, token, ledgersClients.CreateMemberRequest{MemberGroupUuid: group, FullName: name, Nickname: nickname})
+		resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: group, FullName: name, Nickname: nickname})
 		require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
-		return resp.JSON201.MemberUuid
+		return resp.JSON201.MemberUuids[0]
 	}
 	duc := create(first, "Nguyễn Văn Đức", new("Dan"))
 	create(first, "Trần Bình", nil)
@@ -449,7 +495,7 @@ func TestListMemberGroups(t *testing.T) {
 	second := createMemberGroup(t, clients, token, "Campus B")
 	first := createMemberGroup(t, clients, token, "Campus A")
 	for _, name := range []string{"An", "Bình"} {
-		resp := createMember(t, clients, token, ledgersClients.CreateMemberRequest{MemberGroupUuid: first, FullName: name})
+		resp := createMembers(t, clients, token, ledgersClients.MemberInput{MemberGroupUuid: first, FullName: name})
 		require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
 	}
 
