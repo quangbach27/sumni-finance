@@ -1,73 +1,10 @@
-# Protection in front of the API:
-#   browser -> WAF and rate limit -> Worker on the API domain -> <app>.ondigitalocean.app
+# WAF and rate limit in front of the API domain.
 locals {
   api_domain = "${var.api_subdomain}.${var.domain}"
 
   # Paths the backend serves: /api/ for the apps, /public/ for webhooks. Used by both rules below.
   api_paths = "(starts_with(http.request.uri.path, \"/api/\") or starts_with(http.request.uri.path, \"/public/\"))"
 }
-
-# Before the cutover the API domain points straight at App Platform. Afterwards the Worker's custom
-# domain owns the record.
-resource "cloudflare_dns_record" "api" {
-  count = var.api_through_worker ? 0 : 1
-
-  zone_id = var.zone_id
-  type    = "CNAME"
-  name    = local.api_domain
-  content = var.api_origin_host
-  proxied = false
-  ttl     = var.ttl
-}
-
-# API proxy
-
-resource "cloudflare_workers_script" "api_proxy" {
-  account_id         = var.account_id
-  script_name        = "${var.name}-api-proxy"
-  main_module        = "worker.js"
-  content            = file("${path.module}/worker.js")
-  compatibility_date = "2026-12-01"
-
-  bindings = [
-    {
-      name = "ORIGIN_HOST"
-      type = "plain_text"
-      text = var.api_origin_host
-    },
-    {
-      name = "ORIGIN_SECRET"
-      type = "secret_text"
-      text = var.origin_secret
-    },
-  ]
-}
-
-# The workers.dev address skips the WAF and the rate limit: it is only for testing before the cutover.
-resource "cloudflare_workers_script_subdomain" "api_proxy" {
-  account_id       = var.account_id
-  script_name      = cloudflare_workers_script.api_proxy.script_name
-  enabled          = !var.api_through_worker
-  previews_enabled = false
-}
-
-# Creates the DNS record and the certificate of the API domain. The zone must be active.
-resource "cloudflare_workers_custom_domain" "api" {
-  count = var.api_through_worker ? 1 : 0
-
-  account_id = var.account_id
-  zone_id    = var.zone_id
-  hostname   = local.api_domain
-  service    = cloudflare_workers_script.api_proxy.script_name
-
-  # Never expose the API before its rules exist.
-  depends_on = [
-    cloudflare_ruleset.firewall,
-    cloudflare_ruleset.rate_limit,
-  ]
-}
-
-# Protection. These run before the Worker.
 
 resource "cloudflare_ruleset" "firewall" {
   zone_id = var.zone_id

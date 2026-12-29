@@ -1,48 +1,68 @@
-output "backend_app_id" {
-  value = module.backend.app_id
-}
-
 output "web_url" {
   value = local.web_url
 }
 
 output "api_url" {
-  value = module.backend.api_url
+  value = local.api_url
 }
 
 output "cloudflare_nameservers" {
   value = one(module.cloudflare_zone[*].nameservers)
 }
 
-output "cloudflare_worker_name" {
-  value = one(module.cloudflare_api_protection[*].worker_name)
+# Backend server
+
+output "backend_public_ip" {
+  value = module.backend.public_ip
 }
 
-output "db_cluster_id" {
-  value = module.database.cluster_id
+output "backend_admin_user" {
+  value = module.backend.admin_user
 }
 
-output "db_private_host" {
-  value = module.database.private_host
+output "tunnel_token" {
+  value     = one(module.cloudflare_tunnel[*].tunnel_token)
+  sensitive = true
+}
+
+# Database. The backend's values go to the GitHub environment (see "Secrets" in the README).
+
+output "db_host" {
+  value = module.database.host
 }
 
 output "db_port" {
   value = module.database.port
 }
 
-output "db_name" {
-  value = module.database.db_name
-}
-
 output "db_username" {
-  value = module.database.username
+  value     = module.database.username
+  sensitive = true
 }
 
-# Uncomment together with module.bastion.
-# output "bastion_ip" {
-#   value = module.bastion.public_ip
-# }
+output "db_password" {
+  value     = module.database.password
+  sensitive = true
+}
 
-# output "bastion_user" {
-#   value = module.bastion.ssh_user
-# }
+# GitHub Actions
+
+output "access_client_id" {
+  value = one(module.cloudflare_tunnel[*].deploy_client_id)
+}
+
+output "access_client_secret" {
+  value     = one(module.cloudflare_tunnel[*].deploy_client_secret)
+  sensitive = true
+}
+
+# Object storage
+
+output "r2_endpoint" {
+  value = one(module.r2_object_storage[*].endpoint)
+}
+
+output "r2_buckets" {
+  value     = one(module.r2_object_storage[*].buckets)
+  sensitive = true
+}

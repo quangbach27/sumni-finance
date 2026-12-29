@@ -7,57 +7,36 @@ locals {
   api_domain = "api.${local.domain}"
   web_url    = "https://${local.web_domain}"
   api_url    = "https://${local.api_domain}"
+
+  # Fixed, because the database accepts only this address. Inside the range of the vpc module.
+  backend_vpc_address = "10.200.0.10"
 }
 
 module "vpc" {
-  source = "../../modules/do/vpc"
-  name   = local.name
+  source = "../../modules/akamai/vpc"
+
+  name = local.name
 }
 
 module "database" {
-  source = "../../modules/do/database"
+  source = "../../modules/akamai/database"
 
   name          = local.name
   vpc_id        = module.vpc.id
-  allowed_cidrs = [module.vpc.ip_range]
-
-  alert_emails      = var.alert_emails
-  slack_channel     = var.slack_channel
-  slack_webhook_url = var.slack_webhook_url
+  subnet_id     = module.vpc.subnet_id
+  allowed_cidrs = ["${local.backend_vpc_address}/32"]
 }
 
-# Off by default. To use it, see "Connecting to the database" in the README.
-# module "bastion" {
-#   source = "../../modules/do/bastion"
-#
-#   name              = local.name
-#   vpc_id            = module.vpc.id
-#   vpc_ip_range      = module.vpc.ip_range
-#   ssh_public_key    = var.bastion_ssh_public_key
-#   ssh_allowed_cidrs = var.bastion_ssh_allowed_cidrs
-# }
-
 module "backend" {
-  source = "../../modules/do/app-backend"
+  source = "../../modules/akamai/app-backend"
 
-  name                 = "${local.name}-backend"
-  app_env              = "prod"
-  vpc_id               = module.vpc.id
-  api_domain           = local.api_domain
-  cors_allowed_origins = [local.web_url]
-  initial_image_tag    = var.initial_image_tag
-  ghcr_credentials     = var.ghcr_credentials
-  auth_client_id       = var.auth_client_id
-  secret_name          = "${local.name}-backend"
-  secrets_token        = var.secrets_token
-  loki_url             = var.loki_url
-  loki_user            = var.loki_user
-  loki_password        = var.loki_password
-  client_ip_header     = var.api_through_cloudflare ? "X-Client-IP" : "do-connecting-ip"
-  origin_secret        = var.api_through_cloudflare ? var.origin_secret : ""
-  alert_emails         = var.alert_emails
-  slack_channel        = var.slack_channel
-  slack_webhook_url    = var.slack_webhook_url
+  name                  = local.name
+  subnet_id             = module.vpc.subnet_id
+  vpc_address           = local.backend_vpc_address
+  admin_ssh_public_key  = var.admin_ssh_public_key
+  deploy_ssh_public_key = var.deploy_ssh_public_key
+  admin_ssh_cidrs       = var.admin_ssh_cidrs
+  tunnel_token          = module.cloudflare_tunnel[0].tunnel_token
 }
 
 # DNS zone. See "Cloudflare" in the README.
@@ -69,18 +48,43 @@ module "cloudflare_zone" {
   domain     = local.domain
 }
 
-# WAF, rate limit and Worker in front of the API.
+# WAF and rate limit in front of the API.
 module "cloudflare_api_protection" {
   source = "../../modules/cloudflare/api-protection"
   count  = var.cloudflare_account_id == "" ? 0 : 1
 
-  name               = local.name
-  account_id         = var.cloudflare_account_id
-  zone_id            = module.cloudflare_zone[0].zone_id
-  domain             = local.domain
-  api_origin_host    = module.backend.default_hostname
-  origin_secret      = var.origin_secret
-  api_through_worker = var.api_through_cloudflare
+  zone_id = module.cloudflare_zone[0].zone_id
+  domain  = local.domain
+}
+
+# The way in to the backend server, for the API and for SSH.
+module "cloudflare_tunnel" {
+  source = "../../modules/cloudflare/tunnel"
+  count  = var.cloudflare_account_id == "" ? 0 : 1
+
+  name          = "${local.name}-backend"
+  account_id    = var.cloudflare_account_id
+  zone_id       = module.cloudflare_zone[0].zone_id
+  api_domain    = local.api_domain
+  api_enabled   = var.api_enabled
+  ssh_domain    = "ssh.${local.domain}"
+  access_emails = var.access_emails
+}
+
+module "r2_object_storage" {
+  source = "../../modules/cloudflare/r2-object-storage"
+  count  = var.cloudflare_account_id == "" ? 0 : 1
+
+  account_id = var.cloudflare_account_id
+
+  buckets = {
+    db-dumps = {
+      # daily/ is written by backup-db.sh of the backend server.
+      name              = "${local.name}-db-dumps"
+      lock_days         = { "daily/" = 30 }
+      expire_after_days = { "daily/" = 31 }
+    }
+  }
 }
 
 # The React site. Terraform creates its Worker empty; the Deploy Cloudflare Web workflow fills it.

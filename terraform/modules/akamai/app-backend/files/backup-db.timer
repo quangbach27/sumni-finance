@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly database dump to R2
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Asia/Ho_Chi_Minh
+# Run a missed dump after the server was off.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

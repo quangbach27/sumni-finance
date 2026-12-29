@@ -1,152 +1,217 @@
 # Infrastructure
 
-The backend and the database run on DigitalOcean (`terraform/modules/do`), the web app, DNS and API protection on Cloudflare (`terraform/modules/cloudflare`), wired together in `terraform/environments/prod`. Region: Singapore (`sgp1`; App Platform calls it `sgp`).
+The backend and the database run on Akamai (Linode, `terraform/modules/akamai`), the web app, DNS, API protection, tunnel and object storage on Cloudflare (`terraform/modules/cloudflare`), wired together in `terraform/environments/prod`. Region: Singapore (`sg-sin-2`).
+
+`browser -> Cloudflare WAF and rate limit -> Tunnel -> server (cloudflared -> backend) -> private Postgres`
 
 | Piece | Service |
 |---|---|
-| Backend | App Platform app (`do/app-backend`) running the GHCR image, at `https://api.deadun.site` |
+| Backend | One Nanode 1 GB (`akamai/app-backend`) running the GHCR image with Docker Compose, at `https://api.deadun.site` |
 | Web | Cloudflare Worker with only static assets (`cloudflare/app-web`), built from `web/` by GitHub Actions, at `https://www.deadun.site` |
-| Network | One VPC (`do/vpc`, `10.100.0.0/20`) shared by the backend, the database and the bastion |
-| Database | Managed Postgres 18 (`do/database`), **private**: its firewall accepts only VPC addresses. DigitalOcean keeps a public hostname for it, but connections to that are refused |
-| Bastion | Off by default (see [Connecting to the database](#connecting-to-the-database)). Small droplet (`do/bastion`) for SSH tunnels to the database. SSH by key only, from `bastion_ssh_allowed_cidrs` only |
-| Secrets | One DigitalOcean Secrets Manager secret holding `DB_*` and `AUTH_SECRET_KEY`, read by the backend at startup (`configs.LoadSecrets`) |
-| Logs | Backend: Loki and the DigitalOcean control panel. Database: control panel only (see [Logs](#logs)) |
-| Alerts | App Platform alerts of the backend and usage alerts of the database, to Slack and email (see [Alerts](#alerts)) |
-| DNS | Cloudflare zone (`cloudflare/zone`). `cloudflare/app-web` owns `www` and the bare domain, which redirects to `www` |
-| API protection | Rate limit, body limit and timeouts in the backend. Cloudflare in front of the API (`cloudflare/api-protection`, see [Cloudflare](#cloudflare)) |
+| Network | One VPC (`akamai/vpc`, `10.200.0.0/24`). The server is only in the VPC, with a 1:1 NAT public address for outbound traffic; its firewall drops all inbound traffic |
+| Database | Managed Postgres 18, 2 GB (`akamai/database`), **private**: no public access, and it accepts only the server's fixed VPC address |
+| Way in | Cloudflare Tunnel (`cloudflare/tunnel`), for the API and for SSH. SSH also needs Cloudflare Access. `cloudflared` runs on the server as a systemd service, so SSH does not depend on Docker |
+| Secrets | The `prod` GitHub environment, sent to the server by two workflows. Only the tunnel token comes from Terraform (see [Secrets](#secrets)) |
+| Logs | Alloy on the server ships its journal to Loki (see [Logs](#logs)) |
+| Backups | Nightly encrypted dump to R2 (`cloudflare/r2-object-storage`), locked for 30 days, then deleted (see [Backups](#backups)) |
+| DNS | Cloudflare zone (`cloudflare/zone`). `cloudflare/app-web` owns `www` and the bare domain, which redirects to `www`; `cloudflare/tunnel` owns `api` and `ssh` |
+| API protection | Rate limit, body limit and timeouts in the backend, and Cloudflare in front of it (`cloudflare/api-protection`, see [API protection](#api-protection)) |
+
+Commands below use:
+
+```sh
+tf() { terraform -chdir=terraform/environments/prod "$@"; }
+```
 
 ## First-time setup
 
-1. Run **Backend Commit Stage** so the image exists in GHCR. Images older than the `DO_SECRET_NAME` support cannot start here.
-2. Create two DigitalOcean API tokens for the app and CI: one with only `secret:read` (`secrets_token`), one that can only read and update apps (for GitHub Actions). `ghcr_credentials` is `<user>:<classic PAT with read:packages>`.
-3. Create the Slack webhook (see [Alerts](#alerts)), then configure Terraform. Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in, then:
+1. **Cloudflare:** in the dashboard, turn on R2 and Zero Trust once, and check that One-time PIN is a login method of Zero Trust. Create an API token for Terraform with Edit on: Workers Scripts, Workers R2 Storage, Cloudflare Tunnel, Access: Apps and Policies, Access: Service Tokens, Account API Tokens (account); Zone, Zone Settings, DNS, Zone WAF, Single Redirect, SSL and Certificates, Workers Routes (all zones). It can create other tokens: keep it on your machine only.
+2. **Linode:** create a token with read/write on Linodes, Databases, VPCs and Firewalls.
+3. **Keys:** your own SSH key, a separate pair for GitHub Actions (`ssh-keygen -t ed25519 -N "" -f <file>`), and an `age` pair for the [backups](#backups).
+4. **Create everything.** Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in. Then:
    ```sh
-   tf() { terraform -chdir=terraform/environments/prod "$@"; }
-   export DIGITALOCEAN_TOKEN=...                           # your own token, to create everything
-   export TF_VAR_ghcr_credentials=... TF_VAR_secrets_token=... TF_VAR_slack_webhook_url=...
-   export TF_VAR_loki_url=... TF_VAR_loki_user=... TF_VAR_loki_password=...   # see Logs
+   export LINODE_TOKEN=... CLOUDFLARE_API_TOKEN=...
    tf init
+   tf apply   # the database takes about 15 minutes
    ```
-4. Create the network and the database: `tf apply -target=module.vpc -target=module.database`.
-5. Create the secret. Terraform has no resource for it, which also keeps the values out of the state. Put these keys in a private file, then delete the file:
+5. **Check the server.** Its first start installs Docker, `cloudflared` and everything in `modules/akamai/app-backend/files`, and opens the tunnel, which takes a few minutes. Port 22 stays closed: set up [SSH through the tunnel](#connecting-to-the-server), then:
    ```sh
-   # DB_HOST: db_private_host output (the public host is blocked)
-   # DB_PORT, DB_NAME, DB_USERNAME: db_port, db_name and db_username outputs
-   # DB_PASSWORD: doctl databases connection <db_cluster_id output> --format Password
-   # DB_SSLMODE=require
-   # AUTH_SECRET_KEY: the WorkOS API key
-   doctl secrets create sumni-finance-prod-backend --region sgp1 --from-env-file <file>
+   ssh ssh.deadun.site cloud-init status --wait   # "done"
    ```
-   Every key is required: the backend refuses to start and names the missing ones. Quote values that contain `#`, `$` or spaces.
-6. Create the backend: `tf apply -target=module.backend`.
-7. DNS and API protection: follow [Moving to Cloudflare](#moving-to-cloudflare).
-8. In WorkOS, add `https://www.deadun.site` to the allowed origins. In the application's **Redirects** tab, set the default redirect URI to `https://www.deadun.site/callback` and the initiate login URI to `https://www.deadun.site/login` (used when sign-in starts outside the app, e.g. from an invitation email).
-9. Create the `prod` GitHub environment (repo Settings > Environments) and add these to it:
+   If the tunnel does not come up, see [Connecting to the server](#connecting-to-the-server) and read `/var/log/cloud-init-output.log` there.
+6. **Create the app database:** Akamai only creates `defaultdb`, and its Terraform provider cannot add another. Open the [tunnel to the database](#connecting-to-the-database), then:
+   ```sh
+   PGPASSWORD="$(tf output -raw db_password)" \
+     createdb -h localhost -p 5433 -U "$(tf output -raw db_username)" --maintenance-db=defaultdb sumni_finance
+   ```
+7. **GitHub:** create the `prod` environment (repo Settings > Environments), limit its deployments to the default branch, and add everything under [Secrets](#secrets).
+8. **Go live:** deploy the backend (see [Deploying](#deploying)). It creates its tables in `sumni_finance`. Until then the API answers with an error of Cloudflare.
+9. **Logs and backups:** run **Rotate Server Keys** with `all`. Neither works before that.
+10. In WorkOS, add `https://www.deadun.site` to the allowed origins. In the application's **Redirects** tab, set the default redirect URI to `https://www.deadun.site/callback` and the initiate login URI to `https://www.deadun.site/login` (used when sign-in starts outside the app, e.g. from an invitation email).
+11. Deploy the web app and attach its domain: see [Web app](#web-app).
+
+For a domain that is not on Cloudflare yet: add its existing DNS records to `extra_records` of the `cloudflare/zone` module, apply with `-target=module.cloudflare_zone`, check that DNSSEC is off, set the `cloudflare_nameservers` output at the registrar, and wait until the zone is active.
+
+## Secrets
+
+The `prod` GitHub environment is the only place to change a value. The server keeps copies in `/etc/sumni-finance` (root only), which the workflows overwrite, so an edit there is lost:
+
+| File | Written by | Used by |
+|---|---|---|
+| `backend.env` | **Deploy Akamai Backend**, every time | the backend |
+| `backup.env` | **Rotate Server Keys**, `backup` or `all` | the nightly dump |
+| `alloy.env` | **Rotate Server Keys**, `alloy` or `all` | shipping logs to Loki |
+| `cloudflared.env` | Terraform, on the first start only | the tunnel, which both workflows need |
+
+The files are not encrypted one by one: the server would need the key next to them. The disk is encrypted, and containers cannot reach the metadata service, which holds the tunnel token (`block-metadata.service`).
 
 | Kind | Name | Value |
 |---|---|---|
-| secret | `DIGITALOCEAN_ACCESS_TOKEN` | the read/update apps token |
+| var | `DB_HOST`, `DB_PORT`, `DB_USERNAME` | `db_host`, `db_port`, `db_username` outputs |
+| secret | `DB_PASSWORD` | `db_password` output |
 | var | `AUTH_CLIENT_ID` | WorkOS client id, used by the backend and the web build |
-| var | `DO_BACKEND_APP_ID` | `backend_app_id` output |
+| secret | `AUTH_SECRET_KEY` | WorkOS API key |
+| secret | `ACCESS_CLIENT_ID`, `ACCESS_CLIENT_SECRET` | `access_client_id`, `access_client_secret` outputs |
+| secret | `DEPLOY_SSH_KEY` | private key of the GitHub Actions pair |
+| var | `DEPLOY_SSH_KNOWN_HOSTS` | host key of the server, see below |
 | var | `API_URL` | `api_url` output |
+| var | `WEB_URL` | `https://www.deadun.site`, without a final slash. Also the origin the API accepts |
 | secret | `CLOUDFLARE_API_TOKEN` | Cloudflare token for the web deploy, not the Terraform one (see [Web app](#web-app)) |
 | var | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account id |
-| var | `WEB_URL` | address checked after a Cloudflare web deploy, without a final slash |
+| var | `R2_ENDPOINT` | `r2_endpoint` output |
+| var | `R2_BUCKET` | `name` of `db-dumps` in the `r2_buckets` output |
+| secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `access_key_id`, `secret_access_key` of the same |
+| var | `AGE_RECIPIENT` | `age` public key (`age1...`), never the private one |
+| secret | `SLACK_WEBHOOK_URL` | told about each backup |
+| var | `LOKI_URL`, `LOKI_USER` | full push URL (`https://<host>/loki/api/v1/push`) and user |
+| secret | `LOKI_PASSWORD` | Loki token |
 
-10. Deploy the web app and attach its domain: see [Web app](#web-app).
+The other backend variables are in `.github/workflows/deploy-akamai-backend.yml`. A new variable must be added there and to `BACKEND_KEYS` in `deploy-backend.sh` of the server; run `update.sh` (see [Changing the server](#changing-the-server)) before the next deploy, because the server refuses names it does not know.
+
+```sh
+# DEPLOY_SSH_KNOWN_HOSTS
+echo "ssh.deadun.site $(ssh ssh.deadun.site cat /etc/ssh/ssh_host_ed25519_key.pub)"
+
+# Send secrets without showing them
+tf output -raw db_password | gh secret set DB_PASSWORD --env prod
+tf output -raw access_client_secret | gh secret set ACCESS_CLIENT_SECRET --env prod
+tf output -json r2_buckets | jq -j '."db-dumps".access_key_id' | gh secret set R2_ACCESS_KEY_ID --env prod
+tf output -json r2_buckets | jq -j '."db-dumps".secret_access_key' | gh secret set R2_SECRET_ACCESS_KEY --env prod
+gh secret set DEPLOY_SSH_KEY --env prod < <private key file>
+```
+
+### Rotating keys
+
+Change the value in the GitHub environment, then run **Rotate Server Keys** with the target. It does not restart the API. If Loki refuses the new login or Alloy does not start with it, the server keeps the old keys and the workflow fails.
+
+| Key | Steps |
+|---|---|
+| Loki token | Create a second token in the same Grafana Cloud policy, change `LOKI_PASSWORD`, rotate `alloy`, check that logs arrive, delete the old token. With an expired token the API keeps working, but logs are missing from Loki without any alert |
+| R2 key | `tf apply -replace='module.r2_object_storage[0].cloudflare_account_token.this["db-dumps"]'`, change both `R2_*KEY*` secrets, rotate `backup`. The old key stops working at once, so finish before 02:00 |
+| Slack webhook | Change `SLACK_WEBHOOK_URL`, rotate `backup` |
+| `age` key | Change `AGE_RECIPIENT`, rotate `backup`. Keep the old private key until the dumps made with it are gone |
+| Backend values | Change them, then deploy the same tag again |
+| Tunnel token | Not from GitHub: `sudoedit /etc/sumni-finance/cloudflared.env` on the server, then `sudo systemctl restart cloudflared` |
+
+After rotating `backup`, `sudo systemctl start backup-db` on the server tests the new keys. The dump stays locked for 30 days like any other.
 
 ## Deploying
 
 All workflows are started by hand (Actions > the workflow > Run workflow; leave "Use workflow from" on `main`). The backend and the web are deployed independently; when the web needs an API change, deploy the backend first:
 
-- **Deploy DO Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. Roll back by deploying an older SHA. The deploy is skipped if that tag and `AUTH_CLIENT_ID` are already running and healthy; to restart the backend, use the control panel.
+- **Deploy Akamai Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. The API is down for a few seconds while the container restarts. If the new version does not become healthy, the server goes back to the previous tag and values, and the workflow fails. Roll back by deploying an older SHA.
+- **Rotate Server Keys**: sends new keys for the backups and logs, see [Rotating keys](#rotating-keys).
 - **Deploy Cloudflare Web**: enter the branch (default `develop`); GitHub Actions builds its latest commit and uploads it to the Worker in `web/wrangler.jsonc`. Roll back by deploying a good branch, or with `npx wrangler rollback` in `web/`.
 
-### Applying backend spec changes
+### Changing the server
 
-This redeploys the backend.
+What runs on the server is in `terraform/modules/akamai/app-backend/files`. A new server gets these files from Terraform, but Terraform does not update an existing one. After changing a file, send it:
 
-1. Comment out the `lifecycle` block in `modules/do/app-backend/main.tf`.
-2. Set `initial_image_tag` in `terraform.tfvars` to the SHA that should be running. Terraform now controls the tag too: an old value rolls the backend back.
-3. Run `tf plan -target=module.backend -out=backend.tfplan`. The app must be updated in place; changes to secrets and alerts are expected. Stop if it replaces the app, removes the VPC or changes the tag unexpectedly.
-4. Run `tf apply backend.tfplan`, then delete `environments/prod/backend.tfplan`: it contains secrets.
-5. Put the `lifecycle` block back. Without it, later applies may redeploy the backend or roll back its image.
+```sh
+terraform/modules/akamai/app-backend/update.sh ops@ssh.deadun.site
+```
+
+It does not restart the backend; a change to its part of `compose.yml` applies with the next deploy.
+
+## Connecting to the server
+
+Install `cloudflared` and add this to `~/.ssh/config`. The first connection opens a browser, where you sign in with a PIN sent to an address of `access_emails`:
+
+```
+Host ssh.deadun.site
+  User ops
+  ProxyCommand cloudflared access ssh --hostname %h
+```
+
+- **The tunnel is down:** add your address (`curl -4 ifconfig.me`, plus `/32`) to `admin_ssh_cidrs`, run `tf apply`, and connect to the `backend_public_ip` output. Empty the list afterwards.
+- **SSH is broken too:** use Lish in Cloud Manager. No user has a password, so first power the server off and reset the root password there.
 
 ## Connecting to the database
 
-The database cannot be reached from a laptop directly, only through a tunnel over the bastion. The bastion is off by default: its code is commented out in `environments/prod`. Always keep `-target`, so nothing else changes.
-
-**Turn it on:**
-
-1. Uncomment `module "bastion"` in `main.tf`, and `bastion_ip` and `bastion_user` in `outputs.tf`.
-2. Set `bastion_ssh_allowed_cidrs` in `terraform.tfvars` to your current address (`curl -4 ifconfig.me`, plus `/32`).
-3. Run `tf init`, then `tf apply -target=module.bastion` (3 to add). Wait a few minutes for its first start. It gets a new address each time.
-
-**Turn it off when finished:** comment the same blocks out again and run `tf apply -target=module.bastion` (3 to destroy). It holds no data.
-
-**Open the tunnel:**
+It cannot be reached from a laptop directly, only through the server:
 
 ```sh
-tf() { terraform -chdir=terraform/environments/prod "$@"; }
-
 # 1. Tunnel (leave it running)
-ssh -N -L "5433:$(tf output -raw db_private_host):$(tf output -raw db_port)" \
-  "$(tf output -raw bastion_user)@$(tf output -raw bastion_ip)"
+ssh -N -L "5433:$(tf output -raw db_host):$(tf output -raw db_port)" ops@ssh.deadun.site
 
-# 2. In another terminal. Password: doctl databases connection <db_cluster_id output> --format Password
-psql "host=localhost port=5433 dbname=$(tf output -raw db_name) user=$(tf output -raw db_username) sslmode=require"
+# 2. In another terminal
+PGPASSWORD="$(tf output -raw db_password)" \
+  psql "host=localhost port=5433 dbname=sumni_finance user=$(tf output -raw db_username) sslmode=require"
 ```
-
-- **SSH times out:** your address changed. Update `bastion_ssh_allowed_cidrs` and run `tf apply -target=module.bastion`.
-- The `bastion` user has no sudo and root login is off. Security updates install automatically; to rebuild the droplet, run `tf apply -replace=module.bastion.digitalocean_droplet.this` (its address changes).
 
 ## Logs
 
-The backend writes JSON logs to stderr and also ships them to Loki. Query them with `{service_name="sumni-finance-backend", env="prod"} | json`. The DigitalOcean control panel has them too (the app's Runtime Logs), and the Postgres logs (database > Logs). There is no 5xx alert.
+Everything on the server logs to its journal, which Alloy (`config.alloy`) sends to Loki. Each source has its own `service_name`:
 
-- **Credentials:** the app's `LOKI_URL` (full push URL, `https://<host>/loki/api/v1/push`), `LOKI_USER` and `LOKI_PASSWORD` env vars, from `TF_VAR_loki_*`. For Grafana Cloud, the user is the numeric Loki user id and the password an access policy token with only `logs:write`.
-- **Existing app:** an apply does not add or change these variables (see [Good to know](#good-to-know)). Set them in the control panel (app > `backend` component > Environment Variables, encrypted, run time), which redeploys the app. Deploys keep them.
-- **When Loki is unreachable:** the backend keeps running and drops the lines it cannot send. Look for `loki:` lines in the Runtime Logs, which always have everything.
+- Backend: `{service_name="sumni-finance-backend", env="prod"} | json`
+- Others: `cloudflared`, `alloy`, `backup-db`, `ssh`, `system` (kernel and login sessions), and any other systemd service.
+
+On the server: `sudo journalctl CONTAINER_NAME=sumni-finance-backend -f`. It keeps at most 500 MB. While Loki is unreachable, Alloy retries for some minutes, then drops the lines; the journal still has them. For Grafana Cloud, `LOKI_USER` is the numeric Loki user id and `LOKI_PASSWORD` an access policy token with only `logs:write`.
+
+The database's own logs are not shipped.
+
+## Backups
+
+`backup-db.timer` dumps the database every night at 02:00 Vietnam time to `daily/` in the `sumni-finance-prod-db-dumps` bucket. Slack gets a message when it starts, succeeds or fails. No message at all means that the server is off or cannot reach Slack.
+
+- **Check:** the script reads the whole dump back before uploading it, so a cut-off or damaged one is never uploaded.
+- **Encryption:** with `age` and the public key `AGE_RECIPIENT`. The private key is only in the password manager and an offline copy. **Without it, no dump can be read.** To create a pair, on your own machine: `brew install age`, then `age-keygen`. After changing it, keep the old private key until the dumps made with it are gone.
+- **Lock:** nobody can change or delete a dump in `daily/` for 30 days with the server's key; only the Cloudflare account and Terraform can remove the lock. Test dumps stay that long too. They are deleted after 31 days. Objects outside `daily/` are kept, unlocked.
+
+Akamai also keeps its own backups of the cluster.
+
+```sh
+sudo systemctl start backup-db       # dump now
+systemctl list-timers backup-db      # next run
+sudo journalctl -u backup-db -n 20   # result
+```
+
+**Restore:** download a dump (Cloudflare dashboard > R2), open the [tunnel to the database](#connecting-to-the-database), and restore into a new database, so the current one stays until you have checked the result. Delete the decrypted file and the key file afterwards:
+
+```sh
+age --decrypt --identity <private key file> --output <file> <file>.age
+createdb -h localhost -p 5433 -U <user> --maintenance-db=defaultdb sumni_finance_restored
+pg_restore -h localhost -p 5433 -U <user> -d sumni_finance_restored --no-owner --no-acl --exit-on-error <file>
+```
+
+To switch, set `DB_NAME` in `.github/workflows/deploy-akamai-backend.yml` to the restored database and deploy the same tag again. The backups follow it.
+
+**Another bucket:** add an entry to `buckets` of `module "r2_object_storage"` in `environments/prod/main.tf`. It gets its own access key in the `r2_buckets` output.
 
 ## API protection
 
-The backend limits each client IP to `RATE_LIMIT_PER_SECOND` (20) with bursts of `RATE_LIMIT_BURST` (60), answered with 429, and bodies to 1 MiB (413). Limits are counted per instance. `/healthz` is exempt.
+The backend limits each client IP to `RATE_LIMIT_PER_SECOND` (20) with bursts of `RATE_LIMIT_BURST` (60), answered with 429, and bodies to 1 MiB (413). `/healthz` is exempt. It reads the client IP from `CF-Connecting-IP`, which Cloudflare always overwrites; only the tunnel can reach the backend, so nobody can fake it.
 
-- **`CLIENT_IP_HEADER` must be set** (`do-connecting-ip`, or `X-Client-IP` behind Cloudflare). Without it the backend sees only the ingress address, so all users share one limit.
-- **Existing app:** a normal apply does not add these variables. Add them with a [backend spec apply](#applying-backend-spec-changes), which can deploy the first image with rate limiting at the same time.
-- **During a flood, without Cloudflare:** turn on **Enhanced threat protection** (app > Settings) and check web login, API calls and `/healthz`, since it may challenge them. Turn it off afterwards.
+In front of it, the Cloudflare WAF blocks every API path except `/api/*`, `/public/*` (webhooks) and `/healthz`: any other new path must be added to `api_paths` in `modules/cloudflare/api-protection/main.tf`, which the rate limit uses too. Keep **Bot Fight Mode** off: on the Free plan it cannot be limited to some paths and may challenge API calls.
 
-## Cloudflare
-
-`browser -> WAF and rate limit -> Worker on api.deadun.site -> <app>.ondigitalocean.app`
-
-The WAF blocks every API path except `/api/*`, `/public/*` (webhooks) and `/healthz`: any other new path must be added to `api_paths` in `modules/cloudflare/api-protection/main.tf`, which the rate limit uses too. The Worker adds `X-Client-IP` and `X-Origin-Secret`; the backend answers 403 to requests without the secret, so nobody can go around Cloudflare. For the web app, see [Web app](#web-app). Keep **Bot Fight Mode** off: on the Free plan it cannot be limited to some paths and may challenge API calls. Workers Free allows 100,000 requests a day; requests for the web app's static files are free and do not count.
-
-### Moving to Cloudflare
-
-Review `tf plan` before each apply.
-
-1. In Cloudflare, use any account (do not add the domain by hand) and open **Compute > Workers & Pages** once to choose the account's `workers.dev` subdomain. Create an API token (User settings > API tokens, from scratch) with Edit on: Workers Scripts (account); Zone, Zone Settings, DNS, Zone WAF, Single Redirect, SSL and Certificates, Workers Routes (all zones of the account, since this one does not exist yet). Export it as `CLOUDFLARE_API_TOKEN`. In `terraform.tfvars`, set `cloudflare_account_id` and `origin_secret` (from `openssl rand -hex 32`).
-2. Compare all current DNS records (email MX and TXT, WorkOS) with `extra_records` of the `cloudflare/zone` module, and add the missing ones. Run `tf init`, then `tf apply -target=module.cloudflare_zone -target=module.cloudflare_api_protection`. Nothing changes for users. The target includes the backend app it depends on: stop if the plan changes it.
-3. Check that DNSSEC is off, then set the `cloudflare_nameservers` output at the registrar. Wait until the zone is active, then about a day more, since resolvers may cache the old nameservers.
-4. Test the Worker: `curl -i https://<cloudflare_worker_name output>.<account subdomain>.workers.dev/api/v1/organizations` answers 401 (from the backend).
-5. Set `api_through_cloudflare = true` and run `tf apply -target=module.cloudflare_api_protection`, with `ignore_changes` of the backend still active. The API is unreachable until its certificate is ready. If the apply fails because the hostname already has a DNS record, run it again.
-6. At least 35 minutes later, do a [backend spec apply](#applying-backend-spec-changes): it sets `CLIENT_IP_HEADER=X-Client-IP` and `ORIGIN_SECRET` together. Not sooner: the old DNS record is cached for up to 30 minutes, and clients that still use it would get 403. Until then all users share one rate limit.
-7. Check that `https://api.deadun.site/.env` is blocked, `https://<app>.ondigitalocean.app/api/v1/organizations` answers 403, and the web app works.
-8. After a few days, remove `api.deadun.site` from the backend app (control panel: app > Networking > Domains), and the `domain` block of `app-backend` from Terraform. App Platform cannot renew its certificate for a domain behind another CDN.
-
-**Rollback (before step 8):** set `api_through_cloudflare = false` and do a [backend spec apply](#applying-backend-spec-changes) first, which removes `ORIGIN_SECRET`. Once it is live, put `ignore_changes` back and run `tf apply -target=module.cloudflare_api_protection`.
-
-**Rotating the secret:** remove `ORIGIN_SECRET` from the app in the control panel, change `origin_secret` and run `tf apply -target=module.cloudflare_api_protection`, then set the new value on the app (encrypted).
-
-### Web app
+## Web app
 
 The Worker `sumni-finance-prod-web` only serves the files of `web/dist`; it has no code. Terraform (`cloudflare/app-web`) creates it with a placeholder that answers 503, and owns `www`, the bare domain and its redirect. The **Deploy Cloudflare Web** workflow owns the content and settings of the Worker (`web/wrangler.jsonc`); Terraform ignores changes to them. If a plan wants to recreate the Worker, do not apply it: that would put the placeholder back.
 
 First deploy, once the zone is active:
 
-1. Create a Cloudflare API token for GitHub Actions with only Workers Scripts: Edit, limited to this account. It can also overwrite the API Worker, so keep it in the `prod` GitHub environment. Add it there as `CLOUDFLARE_API_TOKEN`, with the variables `CLOUDFLARE_ACCOUNT_ID` and `WEB_URL` (`https://www.deadun.site`).
-2. Run `tf plan -out=web.tfplan`. Stop if it changes the backend app, the database, the VPC, the zone or anything of the API protection (moves in the state are fine). Then run `tf apply web.tfplan` and delete `environments/prod/web.tfplan`: it contains secrets. If it fails because `www` already has a DNS record, plan and apply again. `www` is unreachable until its certificate is ready, then answers 503 until the next step.
+1. Create a Cloudflare API token for GitHub Actions with only Workers Scripts: Edit, limited to this account. Add it to the `prod` GitHub environment as `CLOUDFLARE_API_TOKEN`, with the variables `CLOUDFLARE_ACCOUNT_ID` and `WEB_URL` (`https://www.deadun.site`).
+2. Run `tf plan -out=web.tfplan`. Stop if it changes the backend server, the database, the VPC, the zone, the tunnel or anything of the API protection. Then run `tf apply web.tfplan` and delete `environments/prod/web.tfplan`: it contains secrets. If it fails because `www` already has a DNS record, plan and apply again. `www` is unreachable until its certificate is ready, then answers 503 until the next step.
 3. Run **Deploy Cloudflare Web**. GitHub only offers it once the workflow is on `main`; before that, deploy from `web/` (with `CLOUDFLARE_API_TOKEN` exported):
    ```sh
    npm ci
@@ -156,28 +221,12 @@ First deploy, once the zone is active:
 4. Set `workers_dev` to `false` in `web/wrangler.jsonc`, and deploy again. If the check fails because the deploy detached the domain, declare `www` as a `custom_domain` route in `web/wrangler.jsonc` and remove `cloudflare_workers_custom_domain.this` from `modules/cloudflare/app-web`.
 5. Check that `curl -I https://www.deadun.site/login` answers 200, that `curl -I 'https://deadun.site/login?a=1'` redirects to the same path on `www`, and that signing in works.
 
-## Alerts
-
-The backend app reports started, live, cancelled and failed deployments, and failed domains. It also reports CPU or memory above 80% for 5 minutes. The database reports CPU or disk above 80%, or memory above 90%, for 5 minutes. Everything goes to `slack_channel` and `alert_emails`. A failed web deploy shows only in GitHub Actions.
-
-- **Slack webhook:** create a Slack app with **Incoming Webhooks** turned on and add a webhook for the channel. A webhook belongs to one channel, so `slack_channel` must name the same one. Pass the URL as `TF_VAR_slack_webhook_url`; anyone who has it can post to the channel.
-- **Emails:** they must belong to members of the DigitalOcean team.
-- **Changing database alerts:** a normal apply; nothing restarts.
-- **Changing app alerts:** after the app exists, an apply ignores changes to its alerts, webhook, channel and emails without a warning. To apply one (this redeploys the backend):
-  1. Temporarily set `ignore_changes` to `[spec[0].service[0].image[0].tag]` in `modules/do/app-backend/main.tf`.
-  2. Run `tf plan -target=module.backend -out=alerts.tfplan`. Stop if it replaces the app, removes the VPC or changes anything else you do not expect.
-  3. Run `tf apply alerts.tfplan`, then delete `environments/prod/alerts.tfplan`: it contains secrets.
-  4. Put `ignore_changes` back.
-
 ## Good to know
 
-- **Backend app spec:** Terraform sets it only when it creates the app, so a normal apply never redeploys the backend. Later changes to it in Terraform (env vars, instance size, tokens, domain, alerts) are ignored without a warning. To apply one, see [Applying backend spec changes](#applying-backend-spec-changes).
-- **Client id:** `auth_client_id` in Terraform must equal the GitHub `AUTH_CLIENT_ID`. After changing it, deploy both the backend and the web.
-- **Secret changes:** the backend reads the secret only at startup. After a change (including a database password reset), restart it from the control panel.
-- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep a private backup: without it, every resource must be imported by hand. It holds the `secret:read` token, the GHCR token, the Loki credentials and the Slack webhook URL in plain text. `secret:read` covers every secret in the DigitalOcean team.
-- **GHCR token:** it must stay valid, because instances pull with it again when they restart.
-- **Plans after a deploy:** DigitalOcean returns secrets encrypted, so a plan may show a change on them in the backend while its spec is not ignored. Review the plan after the first workflow deploy before applying.
-- **Connections:** the smallest database allows 22; each backend instance opens up to 10, twice that during a deploy. Use a larger `size` before raising `instance_count`.
-- **Backend cannot reach the database** (`failed to ping db: context deadline exceeded`): check that the app is still in the VPC (control panel: app > Networking > Private Network). If no VPC is shown, select it again with **Edit network**, which redeploys the app; `tf apply` does not repair this. A `doctl` older than 2.7.0 may drop the VPC when it updates the app, so check `doctl version` before running `deploy/do-app-deploy.sh` by hand. The firewall trusts the whole VPC range. If DigitalOcean does not match the backend app against it, add the app's private address (control panel: app > Networking > Private IP) to `allowed_cidrs` of the `database` module, as `<ip>/32`.
-- **Deleting the VPC:** it must be empty first, so a `destroy` may need a second run.
+- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep the disk of that machine encrypted, and a backup encrypted with `age`: without it, every resource must be imported by hand. It holds the database password, the tunnel token, the Access service token and the R2 keys in plain text.
+- **Server updates:** security patches of Ubuntu install by themselves. Docker and `cloudflared` upgrades (`sudo apt update && sudo apt upgrade`) and reboots are manual; everything starts again after a reboot. After a `cloudflared` upgrade, run `sudo systemctl restart cloudflared`, which cuts the SSH connection and takes the API down for a few seconds. Cloudflare supports a version for one year.
+- **Replacing the server:** changes to cloud-init, the image or the SSH keys in Terraform are ignored for an existing server. To apply them, run `tf apply -replace=module.backend.linode_instance.this` and, after it, wait for the tunnel. Then update `DEPLOY_SSH_KNOWN_HOSTS`, deploy, and run **Rotate Server Keys** with `all`. It holds no data, but the API is down meanwhile.
+- **Client id:** after changing `AUTH_CLIENT_ID`, deploy both the backend and the web.
+- **Alerts:** a failed deploy shows in GitHub Actions, the result of each backup in Slack, and Linode emails about high CPU of the server. Nothing watches the database or 5xx answers.
+- **Deleting the database or a bucket:** Terraform refuses (`prevent_destroy`).
 - **Login domain:** `VITE_AUTH_API_HOSTNAME` is not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).

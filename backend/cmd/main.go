@@ -16,29 +16,15 @@ import (
 	"backend/internal"
 	"backend/internal/configs"
 	configsAuth "backend/internal/configs/auth"
-	"backend/internal/configs/logs"
 	"backend/internal/identity/adapters/workos"
 	"backend/internal/ledgers/adapters/bankverifier"
 )
 
 func main() {
-	logHandler, shutdownLogs := logs.NewHandler(slog.LevelInfo)
-	slog.SetDefault(slog.New(logHandler))
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
 
-	err := run()
-	if err != nil {
+	if err := run(); err != nil {
 		slog.Error("backend stopped", "error", err)
-	}
-
-	// os.Exit skips defers, so send the queued logs first: they explain the failure.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if shutdownErr := shutdownLogs(ctx); shutdownErr != nil {
-		fmt.Fprintln(os.Stderr, shutdownErr)
-	}
-
-	if err != nil {
-		cancel()
 		os.Exit(1)
 	}
 }
@@ -49,10 +35,6 @@ func run() error {
 
 	startCtx, cancelStart := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelStart()
-
-	if err := configs.LoadSecrets(startCtx, config); err != nil {
-		return fmt.Errorf("failed to load secrets: %w", err)
-	}
 
 	pgxDb, err := newDbConn(startCtx, config.DB)
 	if err != nil {

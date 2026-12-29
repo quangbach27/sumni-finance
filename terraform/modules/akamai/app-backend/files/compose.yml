@@ -1,0 +1,51 @@
+# The containers of the backend server. The tunnel is not one of them (cloudflared.service). Installed in /opt/sumni-finance by install.sh; the image tag of the
+# backend is in the .env file next to it, written by deploy-backend.sh.
+#
+# format: raw keeps the values as they are: no quotes, and "$" is not special.
+name: sumni-finance
+
+# Alloy reads the journal. Logs of a removed container stay in it.
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
+services:
+  backend:
+    image: ghcr.io/quangbach27/sumni-finance/backend:${BACKEND_TAG:-not-deployed}
+    container_name: sumni-finance-backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000" # for cloudflared and the health check of a deploy
+    env_file:
+      - path: /etc/sumni-finance/backend.env
+        required: false # does not exist before the first deploy
+        format: raw
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 300m
+    logging: *logging
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    container_name: alloy
+    restart: unless-stopped
+    command: run --storage.path=/var/lib/alloy/data --disable-reporting /etc/alloy/config.alloy
+    env_file:
+      - path: /etc/sumni-finance/alloy.env
+        required: false # does not exist before the first key rotation
+        format: raw
+    environment:
+      GOMEMLIMIT: 180MiB
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - alloy-data:/var/lib/alloy/data # position in the journal
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 220m
+    logging: *logging
+
+volumes:
+  alloy-data:

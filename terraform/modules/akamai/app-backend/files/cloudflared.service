@@ -1,0 +1,19 @@
+# Runs on the server itself, not in Docker, so that SSH through the tunnel works when Docker does not.
+[Unit]
+Description=Cloudflare Tunnel
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# TUNNEL_TOKEN. Read by systemd as root, so the file stays private.
+EnvironmentFile=/etc/sumni-finance/cloudflared.env
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run
+Restart=always
+RestartSec=5
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
