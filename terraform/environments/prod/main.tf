@@ -2,7 +2,7 @@ locals {
   name   = "sumni-finance-prod"
   domain = "deadun.site"
 
-  # Shared here so that neither app depends on the other.
+  # Shared here so that neither the backend nor the web depends on the other.
   web_domain = "www.${local.domain}"
   api_domain = "api.${local.domain}"
   web_url    = "https://${local.web_domain}"
@@ -60,39 +60,37 @@ module "backend" {
   slack_webhook_url    = var.slack_webhook_url
 }
 
-module "web" {
-  source = "../../modules/do/app-web"
+# DNS zone. See "Cloudflare" in the README.
+module "cloudflare_zone" {
+  source = "../../modules/cloudflare/zone"
+  count  = var.cloudflare_account_id == "" ? 0 : 1
 
-  name              = "${local.name}-web"
-  root_domain       = local.domain
-  web_domain        = local.web_domain
-  api_url           = local.api_url
-  auth_client_id    = var.auth_client_id
-  alert_emails      = var.alert_emails
-  slack_channel     = var.slack_channel
-  slack_webhook_url = var.slack_webhook_url
+  account_id = var.cloudflare_account_id
+  domain     = local.domain
 }
 
-# Replaces module.domain once the registrar points at Cloudflare. See "Cloudflare" in the README.
-module "cloudflare" {
-  source = "../../modules/cloudflare"
+# WAF, rate limit and Worker in front of the API.
+module "cloudflare_api_protection" {
+  source = "../../modules/cloudflare/api-protection"
   count  = var.cloudflare_account_id == "" ? 0 : 1
 
   name               = local.name
   account_id         = var.cloudflare_account_id
+  zone_id            = module.cloudflare_zone[0].zone_id
   domain             = local.domain
-  cname_targets      = { www = module.web.default_hostname }
   api_origin_host    = module.backend.default_hostname
   origin_secret      = var.origin_secret
   api_through_worker = var.api_through_cloudflare
 }
 
-module "domain" {
-  source = "../../modules/do/domain"
+# The React site. Terraform creates its Worker empty; the Deploy Cloudflare Web workflow fills it.
+module "cloudflare_web" {
+  source = "../../modules/cloudflare/app-web"
+  count  = var.cloudflare_account_id == "" ? 0 : 1
 
-  domain = local.domain
-  cname_targets = {
-    www = module.web.default_hostname
-    api = module.backend.default_hostname
-  }
+  account_id  = var.cloudflare_account_id
+  zone_id     = module.cloudflare_zone[0].zone_id
+  root_domain = local.domain
+  web_domain  = local.web_domain
+  worker_name = "${local.name}-web" # the name in web/wrangler.jsonc
 }

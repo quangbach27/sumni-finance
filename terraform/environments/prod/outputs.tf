@@ -2,28 +2,20 @@ output "backend_app_id" {
   value = module.backend.app_id
 }
 
-output "web_app_id" {
-  value = module.web.app_id
-}
-
 output "web_url" {
-  value = module.web.web_url
+  value = local.web_url
 }
 
 output "api_url" {
   value = module.backend.api_url
 }
 
-output "nameservers" {
-  value = module.domain.nameservers
-}
-
 output "cloudflare_nameservers" {
-  value = one(module.cloudflare[*].nameservers)
+  value = one(module.cloudflare_zone[*].nameservers)
 }
 
 output "cloudflare_worker_name" {
-  value = one(module.cloudflare[*].worker_name)
+  value = one(module.cloudflare_api_protection[*].worker_name)
 }
 
 output "db_cluster_id" {
