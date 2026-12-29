@@ -28,9 +28,9 @@ func TestMemberReadModel_ListMembers(t *testing.T) {
 	readModel, err := ledgerdb.NewMemberReadModel(pgxDb)
 	require.NoError(t, err)
 
-	campus := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus A")
-	finance := newGroup(t, groupID(), domain.MemberGroupTypeDepartment, "Finance")
-	foreign := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Other org")
+	campus := newGroup(t, groupID(), "Campus A")
+	finance := newGroup(t, groupID(), "Finance")
+	foreign := newGroup(t, groupID(), "Other org")
 	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{campus, finance}))
 	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*domain.MemberGroup{foreign}))
 
@@ -124,10 +124,10 @@ func TestMemberReadModel_ListMemberGroups(t *testing.T) {
 	require.NoError(t, err)
 
 	// Created out of order, so the sort is visible.
-	finance := newGroup(t, groupID(), domain.MemberGroupTypeDepartment, "Finance")
-	empty := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Đà Nẵng")
-	inactive := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "campus B")
-	foreign := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Other org")
+	finance := newGroup(t, groupID(), "Finance")
+	empty := newGroup(t, groupID(), "Đà Nẵng")
+	inactive := newGroup(t, groupID(), "campus B")
+	foreign := newGroup(t, groupID(), "Other org")
 	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{finance, empty, inactive}))
 	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*domain.MemberGroup{foreign}))
 
@@ -148,9 +148,9 @@ func TestMemberReadModel_ListMemberGroups(t *testing.T) {
 		groups, err := readModel.ListMemberGroups(ctx, orgID)
 		require.NoError(t, err)
 		assert.Equal(t, []queries.MemberGroup{
-			{UUID: inactive.UUID().String(), GroupType: domain.MemberGroupTypeCampus, DisplayName: "campus B", MemberCount: 0, TotalMemberCount: 1},
-			{UUID: empty.UUID().String(), GroupType: domain.MemberGroupTypeCampus, DisplayName: "Đà Nẵng", MemberCount: 0, TotalMemberCount: 0},
-			{UUID: finance.UUID().String(), GroupType: domain.MemberGroupTypeDepartment, DisplayName: "Finance", MemberCount: 2, TotalMemberCount: 3},
+			{UUID: inactive.UUID().String(), DisplayName: "campus B", MemberCount: 0, TotalMemberCount: 1},
+			{UUID: empty.UUID().String(), DisplayName: "Đà Nẵng", MemberCount: 0, TotalMemberCount: 0},
+			{UUID: finance.UUID().String(), DisplayName: "Finance", MemberCount: 2, TotalMemberCount: 3},
 		}, groups)
 	})
 
@@ -172,7 +172,7 @@ func TestMemberReadModel_GetMember(t *testing.T) {
 	readModel, err := ledgerdb.NewMemberReadModel(pgxDb)
 	require.NoError(t, err)
 
-	group := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus A")
+	group := newGroup(t, groupID(), "Campus A")
 	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{group}))
 	member := newMember(t, memberID(), group.UUID(), "Nguyễn An", nil)
 	require.NoError(t, repo.CreateMembers(ctx, orgID, []*domain.Member{member}))

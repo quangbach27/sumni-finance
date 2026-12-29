@@ -18,7 +18,7 @@ import {
   keyColumn,
 } from 'react-datasheet-grid';
 
-import { memberGroupQueries, type MemberGroupType } from '@/entities/members';
+import { memberGroupQueries } from '@/entities/members';
 
 import {
   RowErrorsContext,
@@ -52,11 +52,6 @@ type MembersGridProps = {
 
 const ROW_HEIGHT = 40;
 const MAX_HEIGHT = 400;
-
-const GROUP_TYPE_LABELS: Record<MemberGroupType, string> = {
-  campus: 'Cơ sở',
-  department: 'Phòng ban',
-};
 
 /** Collapses whitespace, and unquotes a cell whose own quotes were doubled by the spreadsheet. */
 const cleanCell = (value: string) => {
@@ -138,7 +133,6 @@ export function MembersGrid({ ref, rows, onChange }: MembersGridProps) {
     const options: SelectOption[] = (groups ?? []).map((group) => ({
       value: group.uuid,
       label: group.displayName,
-      description: GROUP_TYPE_LABELS[group.groupType],
     }));
 
     const getEmptyText = () => {

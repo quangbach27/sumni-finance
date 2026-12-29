@@ -4,7 +4,7 @@ import { getString, type TableParamsState } from '@/shared/ui/table-filters';
 
 type MembersQuery = NonNullable<Parameters<typeof memberQueries.list>[0]>;
 
-/** Table params -> list API query. Without a status, active and inactive members are listed. */
+/** Table params -> list API query. Without a status, only active members are listed. */
 export function toMembersQuery({
   activeFilters,
   page,
@@ -15,7 +15,7 @@ export function toMembersQuery({
   return {
     search: getString(activeFilters, 'search'),
     member_group_uuid: getString(activeFilters, 'memberGroupUuid'),
-    active: status ? status === 'active' : undefined,
+    active: status === 'all' ? undefined : status !== 'inactive',
     page,
     page_size: pageSize,
   };

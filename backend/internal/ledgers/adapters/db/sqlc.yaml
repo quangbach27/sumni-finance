@@ -132,11 +132,6 @@ sql:
               import: "backend/internal/ledgers/domain"
               type: "MemberGroupUUID"
 
-          - column: "ledgers.member_groups.group_type"
-            go_type:
-              import: "backend/internal/ledgers/domain"
-              type: "MemberGroupType"
-
           - column: "ledgers.members.uuid"
             go_type:
               import: "backend/internal/ledgers/domain"

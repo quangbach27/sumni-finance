@@ -17,11 +17,10 @@ type UpdateMemberGroup struct {
 	Session         *auth.Session
 	MemberGroupUUID domain.MemberGroupUUID
 
-	GroupType   *domain.MemberGroupType
 	DisplayName *string
 }
 
-// UpdateMemberGroup changes the type and display name of a group.
+// UpdateMemberGroup changes the display name of a group.
 func (h *Handlers) UpdateMemberGroup(ctx context.Context, cmd UpdateMemberGroup) error {
 	principal, err := h.modules.Authorize(ctx, client.AuthorizeRequest{
 		Session:  cmd.Session,
@@ -58,11 +57,8 @@ func buildMemberGroupUpdate(cmd UpdateMemberGroup) (domain.MemberGroupUpdate, er
 		details = append(details, common.ErrorDetails{EntityType: "member-group", ErrorSlug: slug, Message: msg})
 	}
 
-	update := domain.MemberGroupUpdate{GroupType: cmd.GroupType, DisplayName: trimSet(cmd.DisplayName)}
+	update := domain.MemberGroupUpdate{DisplayName: trimSet(cmd.DisplayName)}
 
-	if update.GroupType != nil && update.GroupType.IsZero() {
-		add("group-type-required", "group type is required")
-	}
 	if update.DisplayName != nil && *update.DisplayName == "" {
 		add("display-name-required", "display name is required")
 	}

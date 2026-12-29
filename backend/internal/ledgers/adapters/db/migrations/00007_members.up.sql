@@ -3,12 +3,9 @@ BEGIN;
 -- Used by the accent-insensitive member search.
 CREATE EXTENSION IF NOT EXISTS unaccent WITH SCHEMA public;
 
--- group_type has no check on purpose: the allowed values change often and are
--- validated by the backend (models.MemberGroupType).
 CREATE TABLE ledgers.member_groups (
     uuid         uuid PRIMARY KEY,
     org_id       text NOT NULL,
-    group_type   text NOT NULL,
     display_name text NOT NULL,
     created_at   timestamptz NOT NULL DEFAULT now(),
     -- target of the composite (org_id, member_group_uuid) foreign key

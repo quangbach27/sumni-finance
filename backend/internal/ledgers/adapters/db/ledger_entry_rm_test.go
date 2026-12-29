@@ -75,7 +75,7 @@ func TestLedgerEntryReadModel(t *testing.T) {
 		WHERE uuid = $3`, reversalID, now, voidedID)
 
 	groupID, memberID := uuid.New(), uuid.New()
-	exec(`INSERT INTO ledgers.member_groups (uuid, org_id, group_type, display_name) VALUES ($1, $2, 'campus', 'Campus')`, groupID, orgID)
+	exec(`INSERT INTO ledgers.member_groups (uuid, org_id, display_name) VALUES ($1, $2, 'Campus')`, groupID, orgID)
 	exec(`INSERT INTO ledgers.members (uuid, org_id, member_group_uuid, full_name) VALUES ($1, $2, $3, 'Nguyễn An')`, memberID, orgID, groupID)
 	exec(`UPDATE ledgers.ledger_entries SET member_uuid = $1 WHERE uuid = $2`, memberID, normalID)
 

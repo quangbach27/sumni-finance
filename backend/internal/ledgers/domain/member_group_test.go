@@ -35,28 +35,20 @@ func TestNewMemberGroup(t *testing.T) {
 	t.Run("valid, name is trimmed", func(t *testing.T) {
 		t.Parallel()
 
-		g, err := domain.NewMemberGroup(id, domain.MemberGroupTypeCampus, "  Campus A ")
+		g, err := domain.NewMemberGroup(id, "  Campus A ")
 		require.NoError(t, err)
 		assert.Equal(t, id, g.UUID())
-		assert.Equal(t, domain.MemberGroupTypeCampus, g.GroupType())
 		assert.Equal(t, "Campus A", g.DisplayName())
 	})
 
 	t.Run("collects every failure", func(t *testing.T) {
 		t.Parallel()
 
-		g, err := domain.NewMemberGroup(domain.MemberGroupUUID{}, domain.MemberGroupType{}, "  ")
+		g, err := domain.NewMemberGroup(domain.MemberGroupUUID{}, "  ")
 		assert.Nil(t, g)
 		assert.Equal(t,
-			[]string{"member-group-uuid-required", "group-type-required", "display-name-required"},
+			[]string{"member-group-uuid-required", "display-name-required"},
 			requireInvalid(t, err, "invalid-member-group"),
 		)
 	})
-}
-
-func TestMemberGroupType_RejectsUnknownValue(t *testing.T) {
-	t.Parallel()
-
-	_, err := common.NewEnum[domain.MemberGroupType]("unknown")
-	require.Error(t, err)
 }

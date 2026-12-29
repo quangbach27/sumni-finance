@@ -20,7 +20,6 @@ import (
 
 type storedGroup struct {
 	OrgID       string
-	GroupType   string
 	DisplayName string
 }
 
@@ -38,8 +37,8 @@ func readStoredGroup(t *testing.T, id domain.MemberGroupUUID) storedGroup {
 
 	var g storedGroup
 	require.NoError(t, utils.DB.QueryRow(context.Background(),
-		"SELECT org_id, group_type, display_name FROM ledgers.member_groups WHERE uuid = $1", id,
-	).Scan(&g.OrgID, &g.GroupType, &g.DisplayName))
+		"SELECT org_id, display_name FROM ledgers.member_groups WHERE uuid = $1", id,
+	).Scan(&g.OrgID, &g.DisplayName))
 
 	return g
 }
@@ -70,12 +69,12 @@ func createMemberGroups(
 	return resp
 }
 
-// createMemberGroup creates one campus group and requires a 201.
+// createMemberGroup creates one group and requires a 201.
 func createMemberGroup(t *testing.T, clients *utils.TestClients, token, name string) domain.MemberGroupUUID {
 	t.Helper()
 
 	resp := createMemberGroups(t, clients, token,
-		ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeCampus, DisplayName: name})
+		ledgersClients.MemberGroupInput{DisplayName: name})
 	require.Equal(t, http.StatusCreated, resp.StatusCode(), "body: %s", string(resp.Body))
 	require.Len(t, resp.JSON201.MemberGroupUuids, 1)
 
@@ -173,24 +172,24 @@ func TestMemberGroups(t *testing.T) {
 	}
 
 	created := createMemberGroups(t, clients, token,
-		ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeCampus, DisplayName: " Campus A "},
-		ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeDepartment, DisplayName: "Finance"},
+		ledgersClients.MemberGroupInput{DisplayName: " Campus A "},
+		ledgersClients.MemberGroupInput{DisplayName: "Finance"},
 	)
 	require.Equal(t, http.StatusCreated, created.StatusCode(), "body: %s", string(created.Body))
 	ids := created.JSON201.MemberGroupUuids
 	require.Len(t, ids, 2)
-	assert.Equal(t, storedGroup{orgID, "campus", "Campus A"}, readStoredGroup(t, ids[0]))
-	assert.Equal(t, storedGroup{orgID, "department", "Finance"}, readStoredGroup(t, ids[1]))
+	assert.Equal(t, storedGroup{orgID, "Campus A"}, readStoredGroup(t, ids[0]))
+	assert.Equal(t, storedGroup{orgID, "Finance"}, readStoredGroup(t, ids[1]))
 
 	t.Run("an invalid group fails the whole batch", func(t *testing.T) {
 		before := countGroups()
 
 		resp := createMemberGroups(t, clients, token,
-			ledgersClients.MemberGroupInput{GroupType: domain.MemberGroupTypeCampus, DisplayName: "Valid"},
+			ledgersClients.MemberGroupInput{DisplayName: "Valid"},
 			ledgersClients.MemberGroupInput{DisplayName: " "},
 		)
 		requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "invalid-member-groups")
-		assert.Equal(t, []string{"group-type-required", "display-name-required"}, errorSlugs(resp.JSON400))
+		assert.Equal(t, []string{"display-name-required"}, errorSlugs(resp.JSON400))
 		for _, d := range *resp.JSON400.Details {
 			assert.Equal(t, new("1"), d.EntityId)
 		}
@@ -202,24 +201,10 @@ func TestMemberGroups(t *testing.T) {
 		requireSlug(t, resp.StatusCode(), resp.JSON400, resp.Body, http.StatusBadRequest, "member-groups-required")
 	})
 
-	t.Run("an unknown group type is rejected", func(t *testing.T) {
-		before := countGroups()
-
-		resp, err := clients.Ledgers.CreateMemberGroupsWithBodyWithResponse(ctx, "application/json",
-			strings.NewReader(`{"groups":[{"group_type":"unknown","display_name":"X"}]}`), utils.AuthEditorFn(token))
-		require.NoError(t, err)
-		assert.Equal(t, http.StatusBadRequest, resp.StatusCode(), "body: %s", string(resp.Body))
-		assert.Equal(t, before, countGroups())
-	})
-
-	t.Run("update changes only the fields that are sent", func(t *testing.T) {
+	t.Run("update trims and stores the display name", func(t *testing.T) {
 		resp := updateMemberGroup(t, clients, token, ids[1], ledgersClients.UpdateMemberGroupRequest{DisplayName: new(" Media ")})
 		require.Equal(t, http.StatusNoContent, resp.StatusCode(), "body: %s", string(resp.Body))
-		assert.Equal(t, storedGroup{orgID, "department", "Media"}, readStoredGroup(t, ids[1]))
-
-		resp = updateMemberGroup(t, clients, token, ids[1], ledgersClients.UpdateMemberGroupRequest{GroupType: new(domain.MemberGroupTypeCampus)})
-		require.Equal(t, http.StatusNoContent, resp.StatusCode(), "body: %s", string(resp.Body))
-		assert.Equal(t, storedGroup{orgID, "campus", "Media"}, readStoredGroup(t, ids[1]))
+		assert.Equal(t, storedGroup{orgID, "Media"}, readStoredGroup(t, ids[1]))
 	})
 
 	t.Run("a blank display name is rejected", func(t *testing.T) {
@@ -408,7 +393,7 @@ func TestMembers_Permissions(t *testing.T) {
 		t.Helper()
 
 		groups, err := clients.Ledgers.CreateMemberGroupsWithResponse(ctx, ledgersClients.CreateMemberGroupsRequest{
-			Groups: []ledgersClients.MemberGroupInput{{GroupType: domain.MemberGroupTypeCampus, DisplayName: "X"}},
+			Groups: []ledgersClients.MemberGroupInput{{DisplayName: "X"}},
 		}, editors...)
 		require.NoError(t, err)
 		groupUpdate, err := clients.Ledgers.UpdateMemberGroupWithResponse(ctx, group, ledgersClients.UpdateMemberGroupRequest{DisplayName: new("X")}, editors...)
@@ -478,7 +463,7 @@ func TestListMembers(t *testing.T) {
 		assert.Equal(t, ledgersClients.ListMembersResponse{
 			Items: []ledgersClients.MemberListItem{{
 				Uuid: duc, FullName: "Nguyễn Văn Đức", Nickname: new("Dan"), Active: true,
-				MemberGroup: ledgersClients.MemberGroupRef{Uuid: first, GroupType: domain.MemberGroupTypeCampus, DisplayName: "Campus A"},
+				MemberGroup: ledgersClients.MemberGroupRef{Uuid: first, DisplayName: "Campus A"},
 			}},
 			PageInfo: ledgersClients.PageInfo{Page: 1, PageSize: 20, TotalCount: 1},
 		}, *resp.JSON200)
@@ -570,8 +555,8 @@ func TestListMemberGroups(t *testing.T) {
 			resp := list(t, utils.AuthEditorFn(newOrgRoleToken(orgID, role)))
 			require.Equal(t, http.StatusOK, resp.StatusCode(), "body: %s", string(resp.Body))
 			assert.Equal(t, ledgersClients.ListMemberGroupsResponse{Items: []ledgersClients.MemberGroupListItem{
-				{Uuid: first, GroupType: domain.MemberGroupTypeCampus, DisplayName: "Campus A", MemberCount: 2, TotalMemberCount: 3},
-				{Uuid: second, GroupType: domain.MemberGroupTypeCampus, DisplayName: "Campus B", MemberCount: 0, TotalMemberCount: 0},
+				{Uuid: first, DisplayName: "Campus A", MemberCount: 2, TotalMemberCount: 3},
+				{Uuid: second, DisplayName: "Campus B", MemberCount: 0, TotalMemberCount: 0},
 			}}, *resp.JSON200)
 		})
 	}

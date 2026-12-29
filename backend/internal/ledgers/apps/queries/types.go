@@ -154,7 +154,6 @@ type Member struct {
 
 type MemberGroup struct {
 	UUID             string
-	GroupType        domain.MemberGroupType
 	DisplayName      string
 	MemberCount      int // active members only
 	TotalMemberCount int // active and inactive members
@@ -163,6 +162,5 @@ type MemberGroup struct {
 // MemberGroupRef is the group a member belongs to.
 type MemberGroupRef struct {
 	UUID        string
-	GroupType   domain.MemberGroupType
 	DisplayName string
 }

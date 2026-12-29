@@ -1,9 +1,8 @@
 import { cn } from 'cn';
 
 import { useAuth } from '@/entities/identities';
-import { type Member, MemberInitialsAvatar } from '@/entities/members';
+import { type Member, MemberGroupBadge, MemberInitialsAvatar } from '@/entities/members';
 
-import { Badge } from '@/shared/ui/shadcn/badge';
 import {
   Table,
   TableBody,
@@ -60,9 +59,7 @@ export function MembersTable({ members }: MembersTableProps) {
               {member.nickname ?? <span className="text-muted-foreground">—</span>}
             </TableCell>
             <TableCell>
-              <Badge variant="outline" className="h-6 border-dashed px-2.5 font-normal">
-                {member.group.displayName}
-              </Badge>
+              <MemberGroupBadge group={member.group} />
             </TableCell>
             <TableCell>
               <span

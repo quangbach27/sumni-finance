@@ -34,6 +34,8 @@ export type FilterConfig =
       /** The option that clears the filter; "Tất cả" by default. */
       allLabel?: string;
       allCount?: number;
+      /** Shows `allLabel` in the control while unset, for when that is itself a filter. */
+      showAllLabel?: boolean;
     }
   /** A control supplied by the feature, e.g. a picker that loads its own options. */
   | {

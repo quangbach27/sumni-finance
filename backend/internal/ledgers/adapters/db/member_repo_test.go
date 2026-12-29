@@ -18,10 +18,10 @@ import (
 	"backend/internal/ledgers/domain"
 )
 
-func newGroup(t *testing.T, id domain.MemberGroupUUID, groupType domain.MemberGroupType, name string) *domain.MemberGroup {
+func newGroup(t *testing.T, id domain.MemberGroupUUID, name string) *domain.MemberGroup {
 	t.Helper()
 
-	g, err := domain.NewMemberGroup(id, groupType, name)
+	g, err := domain.NewMemberGroup(id, name)
 	require.NoError(t, err)
 
 	return g
@@ -53,8 +53,8 @@ func readGroup(t *testing.T, id domain.MemberGroupUUID) dbmodels.LedgersMemberGr
 
 	var g dbmodels.LedgersMemberGroup
 	require.NoError(t, pgxDb.QueryRow(context.Background(),
-		`SELECT uuid, org_id, group_type, display_name FROM ledgers.member_groups WHERE uuid = $1`, id,
-	).Scan(&g.Uuid, &g.OrgID, &g.GroupType, &g.DisplayName))
+		`SELECT uuid, org_id, display_name FROM ledgers.member_groups WHERE uuid = $1`, id,
+	).Scan(&g.Uuid, &g.OrgID, &g.DisplayName))
 
 	return g
 }
@@ -79,19 +79,19 @@ func TestMemberRepo_Groups(t *testing.T) {
 	repo, err := ledgerdb.NewMemberRepository(pgxDb)
 	require.NoError(t, err)
 
-	campus := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus A")
-	department := newGroup(t, groupID(), domain.MemberGroupTypeDepartment, "Finance")
+	campus := newGroup(t, groupID(), "Campus A")
+	department := newGroup(t, groupID(), "Finance")
 	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{campus, department}))
 
 	t.Run("create stores every group", func(t *testing.T) {
 		assert.Equal(t, dbmodels.LedgersMemberGroup{
-			Uuid: campus.UUID(), OrgID: orgID, GroupType: domain.MemberGroupTypeCampus, DisplayName: "Campus A",
+			Uuid: campus.UUID(), OrgID: orgID, DisplayName: "Campus A",
 		}, readGroup(t, campus.UUID()))
-		assert.Equal(t, domain.MemberGroupTypeDepartment, readGroup(t, department.UUID()).GroupType)
+		assert.Equal(t, "Finance", readGroup(t, department.UUID()).DisplayName)
 	})
 
 	t.Run("a failing group rolls back the batch", func(t *testing.T) {
-		fresh := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus B")
+		fresh := newGroup(t, groupID(), "Campus B")
 		require.Error(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{fresh, campus}))
 
 		var count int
@@ -108,10 +108,6 @@ func TestMemberRepo_Groups(t *testing.T) {
 
 		want.DisplayName = "Campus C"
 		require.NoError(t, repo.UpdateMemberGroup(ctx, orgID, department.UUID(), domain.MemberGroupUpdate{DisplayName: new("Campus C")}))
-		assert.Equal(t, want, readGroup(t, department.UUID()))
-
-		want.GroupType = domain.MemberGroupTypeCampus
-		require.NoError(t, repo.UpdateMemberGroup(ctx, orgID, department.UUID(), domain.MemberGroupUpdate{GroupType: new(domain.MemberGroupTypeCampus)}))
 		assert.Equal(t, want, readGroup(t, department.UUID()))
 	})
 
@@ -137,9 +133,9 @@ func TestMemberRepo_Members(t *testing.T) {
 	repo, err := ledgerdb.NewMemberRepository(pgxDb)
 	require.NoError(t, err)
 
-	first := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus A")
-	second := newGroup(t, groupID(), domain.MemberGroupTypeDepartment, "Finance")
-	foreign := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Other org")
+	first := newGroup(t, groupID(), "Campus A")
+	second := newGroup(t, groupID(), "Finance")
+	foreign := newGroup(t, groupID(), "Other org")
 	require.NoError(t, repo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{first, second}))
 	require.NoError(t, repo.CreateMemberGroups(ctx, otherOrgID, []*domain.MemberGroup{foreign}))
 

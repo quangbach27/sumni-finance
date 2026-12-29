@@ -22,6 +22,8 @@ const SLUG_MESSAGES: Record<string, string> = {
   'members-required': 'Vui lòng nhập ít nhất một thành viên',
   'invalid-members': 'Thông tin thành viên chưa hợp lệ',
   'member-group-not-found': 'Không tìm thấy nhóm thành viên',
+  'invalid-member-group': 'Thông tin nhóm chưa hợp lệ',
+  'invalid-member-groups': 'Thông tin nhóm chưa hợp lệ',
   'member-is-admin': 'Không thể đổi vai trò của Quản trị',
   'role-not-assignable': 'Mỗi tổ chức chỉ có một Quản trị',
 };

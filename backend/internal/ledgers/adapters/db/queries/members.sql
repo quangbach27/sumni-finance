@@ -2,22 +2,18 @@
 INSERT INTO ledgers.member_groups (
     org_id,
     uuid,
-    group_type,
     display_name
 )
 VALUES (
     @org_id,
     @uuid,
-    @group_type,
     @display_name
 );
 
--- A null argument keeps the column. The cast makes sqlc generate a pointer,
--- because the column's Go type override is not nullable.
+-- A null argument keeps the column.
 -- name: UpdateMemberGroup :execrows
 UPDATE ledgers.member_groups
-SET group_type = COALESCE(sqlc.narg('group_type')::text, group_type),
-    display_name = COALESCE(sqlc.narg('display_name'), display_name)
+SET display_name = COALESCE(sqlc.narg('display_name'), display_name)
 WHERE org_id = @org_id
   AND uuid = @uuid;
 
@@ -62,7 +58,6 @@ WHERE org_id = @org_id
 -- name: ListMembers :many
 SELECT
     m.*,
-    g.group_type,
     g.display_name AS group_display_name
 FROM ledgers.members m
 JOIN ledgers.member_groups g ON g.uuid = m.member_group_uuid
@@ -83,7 +78,6 @@ OFFSET @page_offset;
 -- name: GetMember :one
 SELECT
     m.*,
-    g.group_type,
     g.display_name AS group_display_name
 FROM ledgers.members m
 JOIN ledgers.member_groups g ON g.uuid = m.member_group_uuid
@@ -115,7 +109,6 @@ WHERE m.org_id = @org_id
 -- name: ListMemberGroups :many
 SELECT
     g.uuid,
-    g.group_type,
     g.display_name,
     count(m.uuid) FILTER (WHERE m.active) AS member_count,
     count(m.uuid) AS total_member_count

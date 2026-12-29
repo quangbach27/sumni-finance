@@ -15,7 +15,6 @@ import (
 )
 
 type MemberGroupInput struct {
-	GroupType   domain.MemberGroupType
 	DisplayName string
 }
 
@@ -67,7 +66,7 @@ func buildMemberGroups(inputs []MemberGroupInput) ([]*domain.MemberGroup, error)
 	var details []common.ErrorDetails
 
 	for i, in := range inputs {
-		group, err := domain.NewMemberGroup(domain.MemberGroupUUID{UUID: common.NewUUIDv7()}, in.GroupType, in.DisplayName)
+		group, err := domain.NewMemberGroup(domain.MemberGroupUUID{UUID: common.NewUUIDv7()}, in.DisplayName)
 		if err != nil {
 			cerr, ok := errors.AsType[common.Error](err)
 			if !ok {

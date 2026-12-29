@@ -5,7 +5,7 @@ export type Member = {
   fullName: string;
   nickname?: string;
   isActive: boolean;
-  group: Pick<MemberGroup, 'uuid' | 'groupType' | 'displayName'>;
+  group: Pick<MemberGroup, 'uuid' | 'displayName'>;
 };
 
 /** Enough to show a member. */

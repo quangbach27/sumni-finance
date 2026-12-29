@@ -387,7 +387,7 @@ export interface paths {
         head?: never;
         /**
          * Update a member group
-         * @description Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+         * @description Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
          */
         patch: operations["updateMemberGroup"];
         trace?: never;
@@ -821,10 +821,7 @@ export interface components {
         MemberGroupUUID: string;
         /** Format: uuid */
         MemberUUID: string;
-        /** @enum {string} */
-        MemberGroupType: "campus" | "department";
         MemberGroupInput: {
-            group_type: components["schemas"]["MemberGroupType"];
             display_name: string;
         };
         CreateMemberGroupsRequest: {
@@ -836,12 +833,10 @@ export interface components {
         };
         /** @description A field that is not sent stays unchanged. */
         UpdateMemberGroupRequest: {
-            group_type?: components["schemas"]["MemberGroupType"];
             display_name?: string;
         };
         MemberGroupListItem: {
             uuid: components["schemas"]["MemberGroupUUID"];
-            group_type: components["schemas"]["MemberGroupType"];
             display_name: string;
             /** @description Number of active members in the group. */
             member_count: number;
@@ -853,7 +848,6 @@ export interface components {
         };
         MemberGroupRef: {
             uuid: components["schemas"]["MemberGroupUUID"];
-            group_type: components["schemas"]["MemberGroupType"];
             display_name: string;
         };
         MemberListItem: {

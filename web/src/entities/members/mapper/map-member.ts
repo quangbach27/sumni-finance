@@ -12,7 +12,6 @@ export function mapMember(dto: MemberDto): Member {
     isActive: dto.active,
     group: {
       uuid: dto.member_group.uuid,
-      groupType: dto.member_group.group_type,
       displayName: dto.member_group.display_name,
     },
   };

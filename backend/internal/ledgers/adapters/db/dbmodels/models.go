@@ -108,7 +108,6 @@ type LedgersMember struct {
 type LedgersMemberGroup struct {
 	Uuid        domain.MemberGroupUUID
 	OrgID       string
-	GroupType   domain.MemberGroupType
 	DisplayName string
 	CreatedAt   time.Time
 }

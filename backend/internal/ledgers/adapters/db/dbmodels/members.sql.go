@@ -50,7 +50,6 @@ func (q *Queries) CountMembers(ctx context.Context, arg CountMembersParams) (int
 const getMember = `-- name: GetMember :one
 SELECT
     m.uuid, m.org_id, m.member_group_uuid, m.full_name, m.nickname, m.active, m.created_at,
-    g.group_type,
     g.display_name AS group_display_name
 FROM ledgers.members m
 JOIN ledgers.member_groups g ON g.uuid = m.member_group_uuid
@@ -71,7 +70,6 @@ type GetMemberRow struct {
 	Nickname         *string
 	Active           bool
 	CreatedAt        time.Time
-	GroupType        domain.MemberGroupType
 	GroupDisplayName string
 }
 
@@ -86,7 +84,6 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 		&i.Nickname,
 		&i.Active,
 		&i.CreatedAt,
-		&i.GroupType,
 		&i.GroupDisplayName,
 	)
 	return i, err
@@ -95,7 +92,6 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 type InsertMemberGroupsParams struct {
 	OrgID       string
 	Uuid        domain.MemberGroupUUID
-	GroupType   domain.MemberGroupType
 	DisplayName string
 }
 
@@ -180,7 +176,6 @@ func (q *Queries) ListMemberGroupUUIDs(ctx context.Context, arg ListMemberGroupU
 const listMemberGroups = `-- name: ListMemberGroups :many
 SELECT
     g.uuid,
-    g.group_type,
     g.display_name,
     count(m.uuid) FILTER (WHERE m.active) AS member_count,
     count(m.uuid) AS total_member_count
@@ -195,7 +190,6 @@ ORDER BY lower(unaccent(g.display_name)), g.uuid
 
 type ListMemberGroupsRow struct {
 	Uuid             domain.MemberGroupUUID
-	GroupType        domain.MemberGroupType
 	DisplayName      string
 	MemberCount      int64
 	TotalMemberCount int64
@@ -214,7 +208,6 @@ func (q *Queries) ListMemberGroups(ctx context.Context, orgID string) ([]ListMem
 		var i ListMemberGroupsRow
 		if err := rows.Scan(
 			&i.Uuid,
-			&i.GroupType,
 			&i.DisplayName,
 			&i.MemberCount,
 			&i.TotalMemberCount,
@@ -232,7 +225,6 @@ func (q *Queries) ListMemberGroups(ctx context.Context, orgID string) ([]ListMem
 const listMembers = `-- name: ListMembers :many
 SELECT
     m.uuid, m.org_id, m.member_group_uuid, m.full_name, m.nickname, m.active, m.created_at,
-    g.group_type,
     g.display_name AS group_display_name
 FROM ledgers.members m
 JOIN ledgers.member_groups g ON g.uuid = m.member_group_uuid
@@ -268,7 +260,6 @@ type ListMembersRow struct {
 	Nickname         *string
 	Active           bool
 	CreatedAt        time.Time
-	GroupType        domain.MemberGroupType
 	GroupDisplayName string
 }
 
@@ -299,7 +290,6 @@ func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]Lis
 			&i.Nickname,
 			&i.Active,
 			&i.CreatedAt,
-			&i.GroupType,
 			&i.GroupDisplayName,
 		); err != nil {
 			return nil, err
@@ -350,28 +340,20 @@ func (q *Queries) UpdateMember(ctx context.Context, arg UpdateMemberParams) (int
 
 const updateMemberGroup = `-- name: UpdateMemberGroup :execrows
 UPDATE ledgers.member_groups
-SET group_type = COALESCE($1::text, group_type),
-    display_name = COALESCE($2, display_name)
-WHERE org_id = $3
-  AND uuid = $4
+SET display_name = COALESCE($1, display_name)
+WHERE org_id = $2
+  AND uuid = $3
 `
 
 type UpdateMemberGroupParams struct {
-	GroupType   *string
 	DisplayName *string
 	OrgID       string
 	Uuid        domain.MemberGroupUUID
 }
 
-// A null argument keeps the column. The cast makes sqlc generate a pointer,
-// because the column's Go type override is not nullable.
+// A null argument keeps the column.
 func (q *Queries) UpdateMemberGroup(ctx context.Context, arg UpdateMemberGroupParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateMemberGroup,
-		arg.GroupType,
-		arg.DisplayName,
-		arg.OrgID,
-		arg.Uuid,
-	)
+	result, err := q.db.Exec(ctx, updateMemberGroup, arg.DisplayName, arg.OrgID, arg.Uuid)
 	if err != nil {
 		return 0, err
 	}

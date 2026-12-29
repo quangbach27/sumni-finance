@@ -804,7 +804,7 @@ func TestLedgerPeriodRepo_EntryMember(t *testing.T) {
 	seedMember := func(t *testing.T, orgID string) *domain.MemberUUID {
 		t.Helper()
 
-		group := newGroup(t, groupID(), domain.MemberGroupTypeCampus, "Campus")
+		group := newGroup(t, groupID(), "Campus")
 		require.NoError(t, memberRepo.CreateMemberGroups(ctx, orgID, []*domain.MemberGroup{group}))
 		member := newMember(t, memberID(), group.UUID(), "An", nil)
 		require.NoError(t, memberRepo.CreateMembers(ctx, orgID, []*domain.Member{member}))

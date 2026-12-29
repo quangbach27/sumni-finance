@@ -740,7 +740,7 @@ func (h *Handlers) CreateMemberGroups(ctx context.Context, request CreateMemberG
 
 	groups := make([]commands.MemberGroupInput, 0, len(request.Body.Groups))
 	for _, g := range request.Body.Groups {
-		groups = append(groups, commands.MemberGroupInput{GroupType: g.GroupType, DisplayName: g.DisplayName})
+		groups = append(groups, commands.MemberGroupInput{DisplayName: g.DisplayName})
 	}
 
 	groupUUIDs, err := h.commandHandlers.CreateMemberGroups(ctx, commands.CreateMemberGroups{
@@ -767,7 +767,6 @@ func (h *Handlers) UpdateMemberGroup(ctx context.Context, request UpdateMemberGr
 	if err := h.commandHandlers.UpdateMemberGroup(ctx, commands.UpdateMemberGroup{
 		Session:         session,
 		MemberGroupUUID: request.MemberGroupUuid,
-		GroupType:       request.Body.GroupType,
 		DisplayName:     request.Body.DisplayName,
 	}); err != nil {
 		return nil, err
@@ -883,7 +882,6 @@ func toAPIMember(m queries.Member) MemberListItem {
 		Active:   m.Active,
 		MemberGroup: MemberGroupRef{
 			Uuid:        domain.MemberGroupUUID{UUID: common.MustUUIDFromString(m.Group.UUID)},
-			GroupType:   m.Group.GroupType,
 			DisplayName: m.Group.DisplayName,
 		},
 	}
@@ -943,7 +941,6 @@ func (h *Handlers) ListMemberGroups(ctx context.Context, request ListMemberGroup
 	for _, g := range groups {
 		items = append(items, MemberGroupListItem{
 			Uuid:             domain.MemberGroupUUID{UUID: common.MustUUIDFromString(g.UUID)},
-			GroupType:        g.GroupType,
 			DisplayName:      g.DisplayName,
 			MemberCount:      g.MemberCount,
 			TotalMemberCount: g.TotalMemberCount,

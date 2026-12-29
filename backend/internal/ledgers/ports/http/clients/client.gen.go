@@ -412,14 +412,12 @@ type ListMembersResponse struct {
 
 // MemberGroupInput defines model for MemberGroupInput.
 type MemberGroupInput struct {
-	DisplayName string          `json:"display_name"`
-	GroupType   MemberGroupType `json:"group_type"`
+	DisplayName string `json:"display_name"`
 }
 
 // MemberGroupListItem defines model for MemberGroupListItem.
 type MemberGroupListItem struct {
-	DisplayName string          `json:"display_name"`
-	GroupType   MemberGroupType `json:"group_type"`
+	DisplayName string `json:"display_name"`
 
 	// MemberCount Number of active members in the group.
 	MemberCount int `json:"member_count"`
@@ -432,12 +430,8 @@ type MemberGroupListItem struct {
 // MemberGroupRef defines model for MemberGroupRef.
 type MemberGroupRef struct {
 	DisplayName string          `json:"display_name"`
-	GroupType   MemberGroupType `json:"group_type"`
 	Uuid        MemberGroupUUID `json:"uuid"`
 }
-
-// MemberGroupType defines model for MemberGroupType.
-type MemberGroupType = domain.MemberGroupType
 
 // MemberGroupUUID defines model for MemberGroupUUID.
 type MemberGroupUUID = domain.MemberGroupUUID
@@ -535,8 +529,7 @@ type UpdateLedgerEntryRequest struct {
 
 // UpdateMemberGroupRequest A field that is not sent stays unchanged.
 type UpdateMemberGroupRequest struct {
-	DisplayName *string          `json:"display_name,omitempty"`
-	GroupType   *MemberGroupType `json:"group_type,omitempty"`
+	DisplayName *string `json:"display_name,omitempty"`
 }
 
 // UpdateMemberRequest A field that is not sent stays unchanged.
@@ -994,7 +987,7 @@ type ClientInterface interface {
 
 	// UpdateMemberGroupWithBody Update a member group
 	//
-	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1003,7 +996,7 @@ type ClientInterface interface {
 
 	// UpdateMemberGroup Update a member group
 	//
-	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1647,7 +1640,7 @@ func (c *Client) CreateMemberGroups(ctx context.Context, body CreateMemberGroups
 
 // UpdateMemberGroupWithBody Update a member group
 //
-// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1666,7 +1659,7 @@ func (c *Client) UpdateMemberGroupWithBody(ctx context.Context, memberGroupUuid 
 
 // UpdateMemberGroup Update a member group
 //
-// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3504,7 +3497,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateMemberGroupWithBodyWithResponse Update a member group
 	//
-	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3513,7 +3506,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateMemberGroupWithResponse Update a member group
 	//
-	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -6079,7 +6072,7 @@ func (c *ClientWithResponses) CreateMemberGroupsWithResponse(ctx context.Context
 
 // UpdateMemberGroupWithBodyWithResponse Update a member group
 //
-// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6094,7 +6087,7 @@ func (c *ClientWithResponses) UpdateMemberGroupWithBodyWithResponse(ctx context.
 
 // UpdateMemberGroupWithResponse Update a member group
 //
-// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`, `group-type-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

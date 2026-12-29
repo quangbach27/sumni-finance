@@ -781,8 +781,7 @@ paths:
       summary: Update a member group
       description: >
         Changes only the fields that are sent. Fails with 400 `invalid-member-group`
-        (`display-name-required`, `group-type-required`) or 404
-        `member-group-not-found`. Needs `member_group` update.
+        (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
       parameters:
         - name: member_group_uuid
           in: path
@@ -1766,19 +1765,10 @@ components:
       x-go-type-import:
         path: backend/internal/ledgers/domain
 
-    MemberGroupType:
-      type: string
-      enum: [campus, department]
-      x-go-type: domain.MemberGroupType
-      x-go-type-import:
-        path: backend/internal/ledgers/domain
-
     MemberGroupInput:
       type: object
-      required: [group_type, display_name]
+      required: [display_name]
       properties:
-        group_type:
-          $ref: "#/components/schemas/MemberGroupType"
         display_name:
           type: string
 
@@ -1805,19 +1795,15 @@ components:
       description: A field that is not sent stays unchanged.
       type: object
       properties:
-        group_type:
-          $ref: "#/components/schemas/MemberGroupType"
         display_name:
           type: string
 
     MemberGroupListItem:
       type: object
-      required: [uuid, group_type, display_name, member_count, total_member_count]
+      required: [uuid, display_name, member_count, total_member_count]
       properties:
         uuid:
           $ref: "#/components/schemas/MemberGroupUUID"
-        group_type:
-          $ref: "#/components/schemas/MemberGroupType"
         display_name:
           type: string
         member_count:
@@ -1838,12 +1824,10 @@ components:
 
     MemberGroupRef:
       type: object
-      required: [uuid, group_type, display_name]
+      required: [uuid, display_name]
       properties:
         uuid:
           $ref: "#/components/schemas/MemberGroupUUID"
-        group_type:
-          $ref: "#/components/schemas/MemberGroupType"
         display_name:
           type: string
 

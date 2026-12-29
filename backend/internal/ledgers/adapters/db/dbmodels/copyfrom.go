@@ -112,7 +112,6 @@ func (r iteratorForInsertMemberGroups) Values() ([]interface{}, error) {
 	return []interface{}{
 		r.rows[0].OrgID,
 		r.rows[0].Uuid,
-		r.rows[0].GroupType,
 		r.rows[0].DisplayName,
 	}, nil
 }
@@ -122,7 +121,7 @@ func (r iteratorForInsertMemberGroups) Err() error {
 }
 
 func (q *Queries) InsertMemberGroups(ctx context.Context, arg []InsertMemberGroupsParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"ledgers", "member_groups"}, []string{"org_id", "uuid", "group_type", "display_name"}, &iteratorForInsertMemberGroups{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"ledgers", "member_groups"}, []string{"org_id", "uuid", "display_name"}, &iteratorForInsertMemberGroups{rows: arg})
 }
 
 // iteratorForInsertMembers implements pgx.CopyFromSource.

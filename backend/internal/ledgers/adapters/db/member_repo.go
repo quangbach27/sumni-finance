@@ -39,7 +39,6 @@ func (r *MemberRepo) CreateMemberGroups(ctx context.Context, orgID string, group
 		params = append(params, dbmodels.InsertMemberGroupsParams{
 			OrgID:       orgID,
 			Uuid:        g.UUID(),
-			GroupType:   g.GroupType(),
 			DisplayName: g.DisplayName(),
 		})
 	}
@@ -66,9 +65,6 @@ func (r *MemberRepo) UpdateMemberGroup(
 		OrgID:       orgID,
 		Uuid:        groupUUID,
 		DisplayName: update.DisplayName,
-	}
-	if update.GroupType != nil {
-		params.GroupType = new(update.GroupType.String())
 	}
 
 	var affected int64

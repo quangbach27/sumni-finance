@@ -410,14 +410,12 @@ type ListMembersResponse struct {
 
 // MemberGroupInput defines model for MemberGroupInput.
 type MemberGroupInput struct {
-	DisplayName string          `json:"display_name"`
-	GroupType   MemberGroupType `json:"group_type"`
+	DisplayName string `json:"display_name"`
 }
 
 // MemberGroupListItem defines model for MemberGroupListItem.
 type MemberGroupListItem struct {
-	DisplayName string          `json:"display_name"`
-	GroupType   MemberGroupType `json:"group_type"`
+	DisplayName string `json:"display_name"`
 
 	// MemberCount Number of active members in the group.
 	MemberCount int `json:"member_count"`
@@ -430,12 +428,8 @@ type MemberGroupListItem struct {
 // MemberGroupRef defines model for MemberGroupRef.
 type MemberGroupRef struct {
 	DisplayName string          `json:"display_name"`
-	GroupType   MemberGroupType `json:"group_type"`
 	Uuid        MemberGroupUUID `json:"uuid"`
 }
-
-// MemberGroupType defines model for MemberGroupType.
-type MemberGroupType = domain.MemberGroupType
 
 // MemberGroupUUID defines model for MemberGroupUUID.
 type MemberGroupUUID = domain.MemberGroupUUID
@@ -533,8 +527,7 @@ type UpdateLedgerEntryRequest struct {
 
 // UpdateMemberGroupRequest A field that is not sent stays unchanged.
 type UpdateMemberGroupRequest struct {
-	DisplayName *string          `json:"display_name,omitempty"`
-	GroupType   *MemberGroupType `json:"group_type,omitempty"`
+	DisplayName *string `json:"display_name,omitempty"`
 }
 
 // UpdateMemberRequest A field that is not sent stays unchanged.

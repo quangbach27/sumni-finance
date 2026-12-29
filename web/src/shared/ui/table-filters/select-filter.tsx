@@ -30,7 +30,8 @@ export function SelectFilter({ filter, value, onChange, className }: SelectFilte
   // Counts need more room than the trigger's width.
   const hasCounts = items.some((item) => item.count !== undefined);
   const selectedLabel = getOptionLabel(filter, value);
-  const fullText = selectedLabel ? `${filter.label}: ${selectedLabel}` : filter.label;
+  const shownLabel = selectedLabel ?? (filter.showAllLabel ? filter.allLabel : undefined);
+  const fullText = shownLabel ? `${filter.label}: ${shownLabel}` : filter.label;
 
   return (
     <ClearableControl
@@ -55,10 +56,10 @@ export function SelectFilter({ filter, value, onChange, className }: SelectFilte
         >
           <SelectValue>
             {() =>
-              selectedLabel ? (
+              shownLabel ? (
                 <>
                   <span>{filter.label}:</span>
-                  <span className="max-w-48 truncate font-semibold">{selectedLabel}</span>
+                  <span className="max-w-48 truncate font-semibold">{shownLabel}</span>
                 </>
               ) : (
                 filter.label
@@ -72,7 +73,7 @@ export function SelectFilter({ filter, value, onChange, className }: SelectFilte
           className={cn(hasCounts && 'w-auto min-w-(--anchor-width)')}
         >
           {items.map((item) => (
-            <SelectItem key={item.value ?? 'all'} value={item.value} className="py-2">
+            <SelectItem key={item.value ?? ''} value={item.value} className="py-2">
               {item.label}
               {item.count !== undefined && (
                 <span className="text-muted-foreground ml-auto pl-6 tabular-nums">

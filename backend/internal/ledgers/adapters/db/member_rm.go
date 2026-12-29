@@ -94,7 +94,6 @@ func toMember(row dbmodels.GetMemberRow) queries.Member {
 		Active:   row.Active,
 		Group: queries.MemberGroupRef{
 			UUID:        row.MemberGroupUuid.String(),
-			GroupType:   row.GroupType,
 			DisplayName: row.GroupDisplayName,
 		},
 	}
@@ -110,7 +109,6 @@ func (r *MemberReadModel) ListMemberGroups(ctx context.Context, orgID string) ([
 	for _, row := range rows {
 		groups = append(groups, queries.MemberGroup{
 			UUID:             row.Uuid.String(),
-			GroupType:        row.GroupType,
 			DisplayName:      row.DisplayName,
 			MemberCount:      int(row.MemberCount),
 			TotalMemberCount: int(row.TotalMemberCount),

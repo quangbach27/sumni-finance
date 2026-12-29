@@ -109,7 +109,6 @@ type MemberRepository interface {
 
 // MemberGroupUpdate holds the new values of a group; a nil field is unchanged.
 type MemberGroupUpdate struct {
-	GroupType   *MemberGroupType
 	DisplayName *string
 }
 

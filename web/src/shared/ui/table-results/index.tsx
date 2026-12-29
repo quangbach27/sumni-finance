@@ -41,7 +41,7 @@ export function TableResults({
   emptyTitle,
   children,
 }: TableResultsProps) {
-  const { page, pageSize } = useTableParamsState();
+  const { page, pageSize, hasActiveFilters } = useTableParamsState();
   const { setFilters, setPage, setPageSize } = useTableParamsActions();
 
   const totalCount = loadedCount ?? 0;
@@ -62,11 +62,13 @@ export function TableResults({
           <EmptyTitle>{emptyTitle}</EmptyTitle>
           <EmptyDescription>Thử đổi hoặc bỏ bớt bộ lọc.</EmptyDescription>
         </EmptyHeader>
-        <EmptyContent>
-          <Button variant="outline" onClick={() => setFilters(null)}>
-            Xóa bộ lọc
-          </Button>
-        </EmptyContent>
+        {hasActiveFilters && (
+          <EmptyContent>
+            <Button variant="outline" onClick={() => setFilters(null)}>
+              Xóa bộ lọc
+            </Button>
+          </EmptyContent>
+        )}
       </Empty>
     );
   }
