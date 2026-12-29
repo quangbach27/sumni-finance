@@ -2,9 +2,9 @@ terraform {
   required_version = ">= 1.10"
 
   required_providers {
-    digitalocean = {
-      source  = "digitalocean/digitalocean"
-      version = "~> 2.114"
+    linode = {
+      source  = "linode/linode"
+      version = "~> 4.11"
     }
     cloudflare = {
       source  = "cloudflare/cloudflare"
@@ -13,8 +13,8 @@ terraform {
   }
 }
 
-# Token from DIGITALOCEAN_TOKEN.
-provider "digitalocean" {}
+# Token from LINODE_TOKEN.
+provider "linode" {}
 
-# Token from CLOUDFLARE_API_TOKEN. Not needed while cloudflare_account_id is empty.
+# Token from CLOUDFLARE_API_TOKEN.
 provider "cloudflare" {}

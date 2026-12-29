@@ -1,0 +1,116 @@
+name: Rotate Server Keys
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to rotate the keys of"
+        type: choice
+        options:
+          - prod
+        default: prod
+      target:
+        description: "Keys to send to the server"
+        type: choice
+        options:
+          - all
+          - backup
+          - alloy
+        default: all
+
+# There is one server, so only one deploy or key rotation may run at a time.
+concurrency:
+  group: akamai-backend-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  rotate:
+    name: Rotate ${{ inputs.target }} (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    env:
+      CLOUDFLARED_VERSION: 2026.12.2
+      CLOUDFLARED_SHA256: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
+      SSH_HOST: ssh.deadun.site
+    steps:
+      - name: Install cloudflared
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/cloudflared" \
+            "https://github.com/cloudflare/cloudflared/releases/download/$CLOUDFLARED_VERSION/cloudflared-linux-amd64"
+          echo "$CLOUDFLARED_SHA256  $RUNNER_TEMP/cloudflared" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/cloudflared"
+
+      # Sends the values of the GitHub environment, so change them there first. They go through stdin
+      # and never appear in a command line. The backend is not touched.
+      - name: Rotate
+        shell: bash # turns on pipefail
+        env:
+          TARGET: ${{ inputs.target }}
+
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+          LOKI_URL: ${{ vars.LOKI_URL }}
+          LOKI_USER: ${{ vars.LOKI_USER }}
+          LOKI_PASSWORD: ${{ secrets.LOKI_PASSWORD }}
+
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
+        run: |
+          names=(TARGET)
+          if [[ "$TARGET" != alloy ]]; then
+            names+=(R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AGE_RECIPIENT SLACK_WEBHOOK_URL)
+          fi
+          if [[ "$TARGET" != backup ]]; then
+            names+=(LOKI_URL LOKI_USER LOKI_PASSWORD)
+          fi
+
+          missing=()
+          for name in "${names[@]}" SSH_PRIVATE_KEY SSH_KNOWN_HOSTS TUNNEL_SERVICE_TOKEN_ID TUNNEL_SERVICE_TOKEN_SECRET; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} > 0 )); then
+            echo "error: not set in the GitHub environment: ${missing[*]}" >&2
+            exit 1
+          fi
+
+          # Each value is one line of the input.
+          for name in "${names[@]}"; do
+            if [[ "${!name}" == *[$'\n\r']* ]]; then
+              echo "error: $name has a line break, which cannot be sent" >&2
+              exit 1
+            fi
+          done
+
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          trap 'rm -rf "$RUNNER_TEMP/ssh"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+
+          # The server accepts only this exact command, or the one of deploy-akamai-backend.yml.
+          for name in "${names[@]}"; do
+            printf '%s=%s\n' "$name" "${!name}"
+          done | ssh -T -i "$RUNNER_TEMP/ssh/key" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+            -o ServerAliveInterval=15 \
+            -o ProxyCommand="$RUNNER_TEMP/cloudflared access ssh --hostname %h" \
+            "deploy@$SSH_HOST" sudo /usr/local/sbin/rotate-keys
+
+      - name: Summary
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          {
+            echo "### Keys rotated: $TARGET"
+            echo "Check the result, then delete the old keys where they were issued."
+          } >> "$GITHUB_STEP_SUMMARY"

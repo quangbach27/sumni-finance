@@ -1,0 +1,44 @@
+// Sends the journal of the server to Loki: containers (Docker's journald log driver) and systemd
+// services. LOKI_* come from /etc/sumni-finance/alloy.env.
+
+loki.relabel "journal" {
+	forward_to = []
+
+	// Sources without a service, such as the kernel and login sessions.
+	rule {
+		target_label = "service_name"
+		replacement  = "system"
+	}
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "(.+)\\.service"
+		target_label  = "service_name"
+	}
+
+	// Containers run under docker.service, so this comes last.
+	rule {
+		source_labels = ["__journal_container_name"]
+		regex         = "(.+)"
+		target_label  = "service_name"
+	}
+}
+
+loki.source.journal "server" {
+	path          = "/var/log/journal"
+	max_age       = "24h"
+	labels        = {env = "prod"}
+	relabel_rules = loki.relabel.journal.rules
+	forward_to    = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+	endpoint {
+		url = sys.env("LOKI_URL")
+
+		basic_auth {
+			username = sys.env("LOKI_USER")
+			password = sys.env("LOKI_PASSWORD")
+		}
+	}
+}

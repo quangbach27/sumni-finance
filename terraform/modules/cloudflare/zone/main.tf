@@ -1,5 +1,5 @@
 # DNS zone of the apps and its settings. The records of the web and bare domains are in app-web, the
-# API's in api-protection.
+# API's and SSH's in tunnel.
 resource "cloudflare_zone" "this" {
   account = {
     id = var.account_id

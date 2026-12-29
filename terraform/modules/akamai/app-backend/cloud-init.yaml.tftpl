@@ -1,0 +1,119 @@
+#cloud-config
+# Stored in the state and readable from the server, so the tunnel token is the only secret here:
+# everything else arrives through the tunnel. block-metadata.service keeps containers from reading it.
+users:
+  - name: ${admin_user}
+    gecos: Administrator
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${jsonencode(admin_ssh_public_key)}
+  # GitHub Actions. Its key can only run what deploy-ssh.sh allows: the deploy and the key
+  # rotation, which read everything from stdin.
+  # Not in the docker group: that would equal root.
+  - name: deploy
+    gecos: Deploys
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: 'ALL=(root) NOPASSWD: /usr/local/sbin/deploy-backend "", /usr/local/sbin/rotate-keys ""'
+    ssh_authorized_keys:
+      - ${jsonencode("restrict,command=\"/usr/local/sbin/deploy-ssh\" ${deploy_ssh_public_key}")}
+
+disable_root: true
+ssh_pwauth: false
+
+package_update: true
+packages:
+  - age
+  - ca-certificates
+  - curl
+  - unattended-upgrades
+
+write_files:
+  # files/ as one JSON object of name and content: compressed together they are much smaller, and
+  # this config may not exceed 16 KB. Unpacked below.
+  - path: /opt/sumni-finance/setup.json
+    permissions: "0600"
+    encoding: gz+b64
+    content: ${setup_files}
+
+  - path: /etc/sumni-finance/cloudflared.env
+    permissions: "0600"
+    encoding: b64
+    content: ${base64encode("TUNNEL_TOKEN=${tunnel_token}\n")}
+
+  # sshd keeps the first value it reads, so this file sorts before the image's own.
+  - path: /etc/ssh/sshd_config.d/00-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AllowUsers ${admin_user} deploy
+      AllowTcpForwarding local
+      AllowAgentForwarding no
+      X11Forwarding no
+
+  # Alloy reads the logs from the journal, so it must survive a reboot but not fill the disk.
+  - path: /etc/systemd/journald.conf.d/00-size.conf
+    permissions: "0644"
+    content: |
+      [Journal]
+      Storage=persistent
+      SystemMaxUse=500M
+
+  # Containers keep running while Docker itself is upgraded.
+  - path: /etc/docker/daemon.json
+    permissions: "0644"
+    content: |
+      {
+        "live-restore": true,
+        "log-driver": "journald"
+      }
+
+  - path: /etc/apt/sources.list.d/docker.sources
+    permissions: "0644"
+    content: |
+      Types: deb
+      URIs: https://download.docker.com/linux/ubuntu
+      Suites: noble
+      Components: stable
+      Architectures: amd64
+      Signed-By: /etc/apt/keyrings/docker.asc
+
+  - path: /etc/apt/sources.list.d/cloudflared.sources
+    permissions: "0644"
+    content: |
+      Types: deb
+      URIs: https://pkg.cloudflare.com/cloudflared
+      Suites: any
+      Components: main
+      Architectures: amd64
+      Signed-By: /etc/apt/keyrings/cloudflare-main.gpg
+
+runcmd:
+  - - python3
+    - -c
+    - |
+      import json, os
+      source = "/opt/sumni-finance/setup.json"
+      target = "/opt/sumni-finance/setup"
+      os.makedirs(target, mode=0o755, exist_ok=True)
+      with open(source, encoding="utf-8") as f:
+          files = json.load(f)
+      for name, content in files.items():
+          path = os.path.join(target, name)
+          with open(path, "w", encoding="utf-8", newline="") as f:
+              f.write(content)
+          os.chmod(path, 0o755)
+      os.remove(source)
+  - systemctl restart ssh
+  - systemctl restart systemd-journald
+  - install -d -m 0755 /etc/apt/keyrings
+  - curl -fsSL --retry 5 https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  - curl -fsSL --retry 5 https://pkg.cloudflare.com/cloudflare-main.gpg -o /etc/apt/keyrings/cloudflare-main.gpg
+  - apt-get update
+  - DEBIAN_FRONTEND=noninteractive apt-get install -y cloudflared
+  - DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  - bash /opt/sumni-finance/setup/install.sh

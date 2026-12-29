@@ -7,6 +7,36 @@ locals {
   api_domain = "api.${local.domain}"
   web_url    = "https://${local.web_domain}"
   api_url    = "https://${local.api_domain}"
+
+  # Fixed, because the database accepts only this address. Inside the range of the vpc module.
+  backend_vpc_address = "10.200.0.10"
+}
+
+module "vpc" {
+  source = "../../modules/akamai/vpc"
+
+  name = local.name
+}
+
+module "database" {
+  source = "../../modules/akamai/database"
+
+  name          = local.name
+  vpc_id        = module.vpc.id
+  subnet_id     = module.vpc.subnet_id
+  allowed_cidrs = ["${local.backend_vpc_address}/32"]
+}
+
+module "backend" {
+  source = "../../modules/akamai/app-backend"
+
+  name                  = local.name
+  subnet_id             = module.vpc.subnet_id
+  vpc_address           = local.backend_vpc_address
+  admin_ssh_public_key  = var.admin_ssh_public_key
+  deploy_ssh_public_key = var.deploy_ssh_public_key
+  admin_ssh_cidrs       = var.admin_ssh_cidrs
+  tunnel_token          = module.cloudflare_tunnel[0].tunnel_token
 }
 
 # DNS zone. See "Cloudflare" in the README.
@@ -25,6 +55,36 @@ module "cloudflare_api_protection" {
 
   zone_id = module.cloudflare_zone[0].zone_id
   domain  = local.domain
+}
+
+# The way in to the backend server, for the API and for SSH.
+module "cloudflare_tunnel" {
+  source = "../../modules/cloudflare/tunnel"
+  count  = var.cloudflare_account_id == "" ? 0 : 1
+
+  name          = "${local.name}-backend"
+  account_id    = var.cloudflare_account_id
+  zone_id       = module.cloudflare_zone[0].zone_id
+  api_domain    = local.api_domain
+  api_enabled   = var.api_enabled
+  ssh_domain    = "ssh.${local.domain}"
+  access_emails = var.access_emails
+}
+
+module "r2_object_storage" {
+  source = "../../modules/cloudflare/r2-object-storage"
+  count  = var.cloudflare_account_id == "" ? 0 : 1
+
+  account_id = var.cloudflare_account_id
+
+  buckets = {
+    db-dumps = {
+      # daily/ is written by backup-db.sh of the backend server.
+      name              = "${local.name}-db-dumps"
+      lock_days         = { "daily/" = 30 }
+      expire_after_days = { "daily/" = 31 }
+    }
+  }
 }
 
 # The React site. Terraform creates its Worker empty; the Deploy Cloudflare Web workflow fills it.
