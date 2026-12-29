@@ -6,6 +6,7 @@
     "@fontsource-variable/geist",
     "@storybook/addon-docs",
     "prettier-plugin-tailwindcss",
-    "@types/babel__core"
+    "@types/babel__core",
+    "wrangler"
   ]
 }

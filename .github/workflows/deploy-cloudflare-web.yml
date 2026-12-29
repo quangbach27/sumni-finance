@@ -1,4 +1,4 @@
-name: Deploy DO Web
+name: Deploy Cloudflare Web
 on:
   workflow_dispatch:
     inputs:
@@ -14,25 +14,25 @@ on:
         required: true
         default: develop
 
-# A deploy edits the live app spec, so only one may run at a time.
+# Only one deploy may run at a time.
 concurrency:
-  group: deploy-do-web-${{ inputs.environment }}
+  group: deploy-cloudflare-web-${{ inputs.environment }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  # App Platform builds the site itself; this build only stops a broken commit from being deployed.
-  check:
-    name: Lint, Scan and Build (${{ inputs.environment }})
+  # One job, so that the build that was checked is the one that is deployed.
+  deploy:
+    name: Build and Deploy to Cloudflare (${{ inputs.environment }})
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
     permissions:
       contents: read
       security-events: write # upload the scan report
     steps:
-      # refs/heads/ accepts only a branch: App Platform cannot build a tag or a SHA.
+      # refs/heads/ accepts only a branch, not a tag or a SHA.
       - name: Checkout the branch to deploy
         uses: actions/checkout@v6
         id: checkout
@@ -79,34 +79,40 @@ jobs:
           VITE_API_BASE_URL: ${{ vars.API_URL }}
           VITE_AUTH_CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
 
-  deploy:
-    name: Deploy to App Platform (${{ inputs.environment }})
-    needs: [check]
-    runs-on: ubuntu-24.04
-    environment: ${{ inputs.environment }}
-    env:
-      DO_APP_ID: ${{ vars.DO_WEB_APP_ID }}
-      BRANCH: ${{ inputs.branch }}
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v6
-
-      # Pinned: without a version the action can fall back to an old doctl, which drops spec fields it
-      # does not know (such as the backend's vpc).
-      - name: Install doctl
-        uses: digitalocean/action-doctl@v2
-        with:
-          version: 2.20.0
-          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
-
-      - name: Deploy to App Platform
+      # The Worker's name and settings are in web/wrangler.jsonc.
+      - name: Deploy to Cloudflare
+        working-directory: web
+        run: npx wrangler deploy
         env:
-          AUTH_CLIENT_ID: ${{ vars.AUTH_CLIENT_ID }}
-        run: deploy/do-app-deploy.sh web
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+      # Looks for the entry script of this build, so an old version, or a domain that is no longer
+      # attached to the Worker, fails too.
+      - name: Check the site
+        env:
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: |
+          : "${WEB_URL:?is required (GitHub environment variable)}"
+          entry="$(grep -oE '/assets/[^"]+\.js' web/dist/index.html | head -n 1)"
+          : "${entry:?no entry script in web/dist/index.html}"
+          for _ in $(seq 12); do
+            if page="$(curl -fsS --max-time 10 "$WEB_URL/")" && grep -qF "$entry" <<< "$page"; then
+              echo "$WEB_URL serves $entry"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "error: $WEB_URL does not serve this build ($entry)" >&2
+          exit 1
 
       - name: Summary
+        env:
+          BRANCH: ${{ inputs.branch }}
+          COMMIT: ${{ steps.checkout.outputs.commit }}
+          WEB_URL: ${{ vars.WEB_URL }}
         run: |
           {
-            echo "### Web deployed"
-            echo "Branch: \`$BRANCH\`"
+            echo "### Web deployed to $WEB_URL"
+            echo "Branch: \`$BRANCH\` (\`$COMMIT\`)"
           } >> "$GITHUB_STEP_SUMMARY"
