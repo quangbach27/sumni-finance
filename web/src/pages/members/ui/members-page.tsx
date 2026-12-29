@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 
 import { getRouteApi } from '@tanstack/react-router';
 import { InfoIcon } from 'lucide-react';
@@ -14,8 +14,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/shadcn/tab
 
 import type { MembersTab } from '../model/search-schema';
 
-import { GroupsTable } from './groups-table';
-import { MembersList } from './members-list';
+import { MembersListSkeleton } from './members-list-skeleton';
+
+const MembersList = lazy(() => import('./members-list').then((m) => ({ default: m.MembersList })));
+const GroupsTable = lazy(() => import('./groups-table').then((m) => ({ default: m.GroupsTable })));
 
 const route = getRouteApi('/_app/members');
 
@@ -67,7 +69,9 @@ export function MembersPage() {
           </p>
           {/* One viewport tall: the page scrolls until the filter bar reaches the top, then the rows scroll. */}
           <div className="flex h-[100cqh] flex-col py-4">
-            <MembersList />
+            <Suspense fallback={<MembersListSkeleton />}>
+              <MembersList />
+            </Suspense>
           </div>
         </TabsContent>
 
