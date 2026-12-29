@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { fundSourceQueries } from '@/entities/fund-sources';
 import { ledgerEntryQueries, ledgerQueries } from '@/entities/ledgers';
+import { memberQueries } from '@/entities/members';
 
 import { client, unwrap } from '@/shared/api';
 
@@ -26,6 +27,9 @@ export function usePostLedgerEntries(periodUuid: string) {
           },
         }),
       ),
+
+    // A rejected member means the cached lists are stale.
+    onError: () => queryClient.invalidateQueries({ queryKey: memberQueries.lists() }),
 
     onSuccess: () =>
       Promise.all([

@@ -97,7 +97,12 @@ func (m *Module) Init(ctx context.Context) error {
 		return err
 	}
 
-	commandHandlers, err := commands.NewHandlers(m.contracts, fsRepo, periodRepo, periodRepo, categoryRepo, fsFactory)
+	memberRepo, err := db.NewMemberRepository(m.pgxDb)
+	if err != nil {
+		return err
+	}
+
+	commandHandlers, err := commands.NewHandlers(m.contracts, fsRepo, periodRepo, periodRepo, categoryRepo, memberRepo, fsFactory)
 	if err != nil {
 		return err
 	}
@@ -127,7 +132,12 @@ func (m *Module) Init(ctx context.Context) error {
 		return err
 	}
 
-	queryHandlers, err := queries.NewHandlers(m.contracts, fsReadModel, periodReadModel, statementReadModel, categoryReadModel, entryReadModel)
+	memberReadModel, err := db.NewMemberReadModel(m.pgxDb)
+	if err != nil {
+		return err
+	}
+
+	queryHandlers, err := queries.NewHandlers(m.contracts, fsReadModel, periodReadModel, statementReadModel, categoryReadModel, entryReadModel, memberReadModel)
 	if err != nil {
 		return err
 	}

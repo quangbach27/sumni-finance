@@ -18,6 +18,7 @@ export const entryRowSchema = z
       .string({ error: 'Vui lòng nhập diễn giải' })
       .trim()
       .min(1, 'Vui lòng nhập diễn giải'),
+    member: z.object({ uuid: z.string(), fullName: z.string() }).nullable(),
     inflow: amount,
     outflow: amount,
   })
@@ -58,5 +59,6 @@ export function toLedgerEntryInput(row: EntryRowSchema): LedgerEntryInput {
     occurred_at: fromIsoDate(row.occurredAt).toISOString(),
     // A tag is a sub-category; the API takes the most specific one.
     category_uuid: row.tagUuid ?? row.categoryUuid,
+    member_uuid: row.member?.uuid,
   };
 }

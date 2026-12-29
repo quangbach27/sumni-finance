@@ -78,7 +78,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a ledger entry
-         * @description Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+         * @description Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
          */
         patch: operations["updateLedgerEntry"];
         trace?: never;
@@ -178,7 +178,7 @@ export interface paths {
         put?: never;
         /**
          * Post ledger entries
-         * @description Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+         * @description Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
          */
         post: operations["postLedgerEntries"];
         delete?: never;
@@ -348,6 +348,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/member-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List member groups
+         * @description All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+         */
+        get: operations["listMemberGroups"];
+        put?: never;
+        /**
+         * Create member groups
+         * @description Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+         */
+        post: operations["createMemberGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member-groups/{member_group_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a member group
+         * @description Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+         */
+        patch: operations["updateMemberGroup"];
+        trace?: never;
+    };
+    "/api/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List members
+         * @description Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+         */
+        get: operations["listMembers"];
+        put?: never;
+        /**
+         * Create members
+         * @description Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+         */
+        post: operations["createMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a member
+         * @description One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+         */
+        get: operations["getMember"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a member
+         * @description Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+         */
+        patch: operations["updateMember"];
+        trace?: never;
+    };
+    "/api/v1/members/{member_uuid}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate a member
+         * @description Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+         */
+        post: operations["activateMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/{member_uuid}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate a member
+         * @description Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+         */
+        post: operations["deactivateMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -406,6 +538,10 @@ export interface components {
             uuid: components["schemas"]["CategoryUUID"];
             name: string;
         };
+        LedgerEntryMemberRef: {
+            uuid: components["schemas"]["MemberUUID"];
+            full_name: string;
+        };
         /** @enum {string} */
         LedgerEntryDirection: "inflow" | "outflow";
         /** @enum {string} */
@@ -438,6 +574,8 @@ export interface components {
             category?: components["schemas"]["LedgerEntryCategoryRef"];
             /** @description The sub-category, when the entry has one. */
             tag?: components["schemas"]["LedgerEntryCategoryRef"];
+            /** @description The member the entry is assigned to, when it has one. */
+            member?: components["schemas"]["LedgerEntryMemberRef"];
             status: components["schemas"]["LedgerEntryStatus"];
             kind: components["schemas"]["LedgerEntryKind"];
             /** Format: date-time */
@@ -542,6 +680,8 @@ export interface components {
             description: string;
             /** @description The most specific category of the entry, i.e. the sub-category (tag) when one is chosen. */
             category_uuid: components["schemas"]["CategoryUUID"];
+            /** @description The member of the entry; omit to remove it. */
+            member_uuid?: components["schemas"]["MemberUUID"];
         };
         VoidLedgerEntryRequest: {
             reason: string;
@@ -605,6 +745,8 @@ export interface components {
             occurred_at: string;
             /** @description The category or sub-category of the entry. Required. */
             category_uuid: components["schemas"]["CategoryUUID"];
+            /** @description The active member the entry is assigned to. Optional. */
+            member_uuid?: components["schemas"]["MemberUUID"];
         };
         PostLedgerEntriesRequest: {
             /** @description The one fund source all entries are posted to. Must belong to the period (have a statement in it). */
@@ -674,6 +816,72 @@ export interface components {
         };
         ReconcileFundSourceStatementsRequest: {
             statements: components["schemas"]["ReconcileStatementInput"][];
+        };
+        /** Format: uuid */
+        MemberGroupUUID: string;
+        /** Format: uuid */
+        MemberUUID: string;
+        MemberGroupInput: {
+            display_name: string;
+        };
+        CreateMemberGroupsRequest: {
+            groups: components["schemas"]["MemberGroupInput"][];
+        };
+        CreateMemberGroupsResponse: {
+            /** @description In the order of the request groups. */
+            member_group_uuids: components["schemas"]["MemberGroupUUID"][];
+        };
+        /** @description A field that is not sent stays unchanged. */
+        UpdateMemberGroupRequest: {
+            display_name?: string;
+        };
+        MemberGroupListItem: {
+            uuid: components["schemas"]["MemberGroupUUID"];
+            display_name: string;
+            /** @description Number of active members in the group. */
+            member_count: number;
+            /** @description Number of members in the group, active and inactive. */
+            total_member_count: number;
+        };
+        ListMemberGroupsResponse: {
+            items: components["schemas"]["MemberGroupListItem"][];
+        };
+        MemberGroupRef: {
+            uuid: components["schemas"]["MemberGroupUUID"];
+            display_name: string;
+        };
+        MemberListItem: {
+            uuid: components["schemas"]["MemberUUID"];
+            full_name: string;
+            nickname?: string;
+            active: boolean;
+            member_group: components["schemas"]["MemberGroupRef"];
+        };
+        GetMemberResponse: {
+            member: components["schemas"]["MemberListItem"];
+        };
+        ListMembersResponse: {
+            items: components["schemas"]["MemberListItem"][];
+            page_info: components["schemas"]["PageInfo"];
+        };
+        MemberInput: {
+            member_group_uuid: components["schemas"]["MemberGroupUUID"];
+            full_name: string;
+            nickname?: string;
+        };
+        CreateMembersRequest: {
+            members: components["schemas"]["MemberInput"][];
+        };
+        CreateMembersResponse: {
+            /** @description In the order of the request members. */
+            member_uuids: components["schemas"]["MemberUUID"][];
+        };
+        /** @description A field that is not sent stays unchanged. */
+        UpdateMemberRequest: {
+            member_group_uuid?: components["schemas"]["MemberGroupUUID"];
+            full_name?: string;
+            /** @description An empty string removes the nickname. */
+            nickname?: string;
         };
         ErrorDetail: {
             entity_id?: string;
@@ -830,6 +1038,8 @@ export interface operations {
                 fund_source_uuid?: components["schemas"]["FundSourceUUID"];
                 /** @description A category; also matches entries of its sub-categories (tags). */
                 category_uuid?: components["schemas"]["CategoryUUID"];
+                /** @description Only entries assigned to this member. */
+                member_uuid?: components["schemas"]["MemberUUID"];
                 ledger_period_uuid?: components["schemas"]["LedgerPeriodUUID"];
                 /** @description Inclusive lower bound of occurred_at. */
                 from_date?: string;
@@ -1314,6 +1524,253 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listMemberGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member groups with their member counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMemberGroupsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    createMemberGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMemberGroupsRequest"];
+            };
+        };
+        responses: {
+            /** @description Member groups created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateMemberGroupsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    updateMemberGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_group_uuid: components["schemas"]["MemberGroupUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemberGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Member group updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listMembers: {
+        parameters: {
+            query?: {
+                /** @description Only members of this group. */
+                member_group_uuid?: components["schemas"]["MemberGroupUUID"];
+                /** @description Only active or only inactive members; omit for both. */
+                active?: boolean;
+                /** @description Text contained in the full name or nickname, ignoring case and accents. */
+                search?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListMembersResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    createMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description Members created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateMembersResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_uuid: components["schemas"]["MemberUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetMemberResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_uuid: components["schemas"]["MemberUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Member updated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    activateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_uuid: components["schemas"]["MemberUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member is active */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    deactivateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_uuid: components["schemas"]["MemberUUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member is inactive */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalServerError"];
         };
     };

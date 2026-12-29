@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 
 import { Link } from '@tanstack/react-router';
-import { BookOpenIcon, ShieldCheck, WalletIcon } from 'lucide-react';
+import { BookOpenIcon, ShieldCheck, UsersIcon, WalletIcon } from 'lucide-react';
 
 import { useAuth } from '@/entities/identities';
 
@@ -50,13 +50,23 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Quản trị',
+    label: 'Cài đặt',
     adminOnly: true,
     items: [
       {
         title: 'Vai trò và quyền',
         to: '/settings/roles',
         icon: ShieldCheck,
+      },
+    ],
+  },
+  {
+    label: 'Văn Phòng',
+    items: [
+      {
+        title: 'Thành viên',
+        to: '/members',
+        icon: UsersIcon,
       },
     ],
   },

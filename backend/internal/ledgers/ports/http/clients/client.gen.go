@@ -104,6 +104,28 @@ type CreateFundSourceResponse struct {
 	FundSourceUuid FundSourceUUID `json:"fund_source_uuid"`
 }
 
+// CreateMemberGroupsRequest defines model for CreateMemberGroupsRequest.
+type CreateMemberGroupsRequest struct {
+	Groups []MemberGroupInput `json:"groups"`
+}
+
+// CreateMemberGroupsResponse defines model for CreateMemberGroupsResponse.
+type CreateMemberGroupsResponse struct {
+	// MemberGroupUuids In the order of the request groups.
+	MemberGroupUuids []MemberGroupUUID `json:"member_group_uuids"`
+}
+
+// CreateMembersRequest defines model for CreateMembersRequest.
+type CreateMembersRequest struct {
+	Members []MemberInput `json:"members"`
+}
+
+// CreateMembersResponse defines model for CreateMembersResponse.
+type CreateMembersResponse struct {
+	// MemberUuids In the order of the request members.
+	MemberUuids []MemberUUID `json:"member_uuids"`
+}
+
 // Currency defines model for Currency.
 type Currency = shared.Currency
 
@@ -200,6 +222,11 @@ type GetLedgerPeriodResponse struct {
 	LedgerPeriod LedgerPeriodDetail `json:"ledger_period"`
 }
 
+// GetMemberResponse defines model for GetMemberResponse.
+type GetMemberResponse struct {
+	Member MemberListItem `json:"member"`
+}
+
 // LedgerEntryCategoryRef defines model for LedgerEntryCategoryRef.
 type LedgerEntryCategoryRef struct {
 	Name string       `json:"name"`
@@ -215,6 +242,7 @@ type LedgerEntryInput struct {
 	CategoryUuid CategoryUUID `json:"category_uuid"`
 	Description  string       `json:"description"`
 	Direction    Direction    `json:"direction"`
+	MemberUuid   *MemberUUID  `json:"member_uuid,omitempty"`
 	OccurredAt   time.Time    `json:"occurred_at"`
 }
 
@@ -248,7 +276,10 @@ type LedgerEntryListItem struct {
 		Status LedgerStatus     `json:"status"`
 		Uuid   LedgerPeriodUUID `json:"uuid"`
 	} `json:"ledger_period"`
-	OccurredAt time.Time `json:"occurred_at"`
+
+	// Member The member the entry is assigned to, when it has one.
+	Member     *LedgerEntryMemberRef `json:"member,omitempty"`
+	OccurredAt time.Time             `json:"occurred_at"`
 
 	// ReversedByEntryUuid Set on a voided entry; its reversal entry.
 	ReversedByEntryUuid *openapi_types.UUID `json:"reversed_by_entry_uuid,omitempty"`
@@ -260,6 +291,12 @@ type LedgerEntryListItem struct {
 	VoidedAt     *time.Time              `json:"voided_at,omitempty"`
 	VoidedBy     *string                 `json:"voided_by,omitempty"`
 	VoidedReason *string                 `json:"voided_reason,omitempty"`
+}
+
+// LedgerEntryMemberRef defines model for LedgerEntryMemberRef.
+type LedgerEntryMemberRef struct {
+	FullName string     `json:"full_name"`
+	Uuid     MemberUUID `json:"uuid"`
 }
 
 // LedgerEntryStatus defines model for LedgerEntryStatus.
@@ -362,6 +399,62 @@ type ListLedgerPeriodsResponse struct {
 	PageInfo PageInfo       `json:"page_info"`
 }
 
+// ListMemberGroupsResponse defines model for ListMemberGroupsResponse.
+type ListMemberGroupsResponse struct {
+	Items []MemberGroupListItem `json:"items"`
+}
+
+// ListMembersResponse defines model for ListMembersResponse.
+type ListMembersResponse struct {
+	Items    []MemberListItem `json:"items"`
+	PageInfo PageInfo         `json:"page_info"`
+}
+
+// MemberGroupInput defines model for MemberGroupInput.
+type MemberGroupInput struct {
+	DisplayName string `json:"display_name"`
+}
+
+// MemberGroupListItem defines model for MemberGroupListItem.
+type MemberGroupListItem struct {
+	DisplayName string `json:"display_name"`
+
+	// MemberCount Number of active members in the group.
+	MemberCount int `json:"member_count"`
+
+	// TotalMemberCount Number of members in the group, active and inactive.
+	TotalMemberCount int             `json:"total_member_count"`
+	Uuid             MemberGroupUUID `json:"uuid"`
+}
+
+// MemberGroupRef defines model for MemberGroupRef.
+type MemberGroupRef struct {
+	DisplayName string          `json:"display_name"`
+	Uuid        MemberGroupUUID `json:"uuid"`
+}
+
+// MemberGroupUUID defines model for MemberGroupUUID.
+type MemberGroupUUID = domain.MemberGroupUUID
+
+// MemberInput defines model for MemberInput.
+type MemberInput struct {
+	FullName        string          `json:"full_name"`
+	MemberGroupUuid MemberGroupUUID `json:"member_group_uuid"`
+	Nickname        *string         `json:"nickname,omitempty"`
+}
+
+// MemberListItem defines model for MemberListItem.
+type MemberListItem struct {
+	Active      bool           `json:"active"`
+	FullName    string         `json:"full_name"`
+	MemberGroup MemberGroupRef `json:"member_group"`
+	Nickname    *string        `json:"nickname,omitempty"`
+	Uuid        MemberUUID     `json:"uuid"`
+}
+
+// MemberUUID defines model for MemberUUID.
+type MemberUUID = domain.MemberUUID
+
 // OpenLedgerPeriodRequest defines model for OpenLedgerPeriodRequest.
 type OpenLedgerPeriodRequest struct {
 	CloseDate       time.Time        `json:"close_date"`
@@ -431,6 +524,21 @@ type SubCategoryInput struct {
 type UpdateLedgerEntryRequest struct {
 	CategoryUuid CategoryUUID `json:"category_uuid"`
 	Description  string       `json:"description"`
+	MemberUuid   *MemberUUID  `json:"member_uuid,omitempty"`
+}
+
+// UpdateMemberGroupRequest A field that is not sent stays unchanged.
+type UpdateMemberGroupRequest struct {
+	DisplayName *string `json:"display_name,omitempty"`
+}
+
+// UpdateMemberRequest A field that is not sent stays unchanged.
+type UpdateMemberRequest struct {
+	FullName        *string          `json:"full_name,omitempty"`
+	MemberGroupUuid *MemberGroupUUID `json:"member_group_uuid,omitempty"`
+
+	// Nickname An empty string removes the nickname.
+	Nickname *string `json:"nickname,omitempty"`
 }
 
 // UpsertCategoriesRequest defines model for UpsertCategoriesRequest.
@@ -472,7 +580,10 @@ type ListLedgerEntriesParams struct {
 	FundSourceUuid *FundSourceUUID `form:"fund_source_uuid,omitempty" json:"fund_source_uuid,omitempty"`
 
 	// CategoryUuid A category; also matches entries of its sub-categories (tags).
-	CategoryUuid     *CategoryUUID     `form:"category_uuid,omitempty" json:"category_uuid,omitempty"`
+	CategoryUuid *CategoryUUID `form:"category_uuid,omitempty" json:"category_uuid,omitempty"`
+
+	// MemberUuid Only entries assigned to this member.
+	MemberUuid       *MemberUUID       `form:"member_uuid,omitempty" json:"member_uuid,omitempty"`
 	LedgerPeriodUuid *LedgerPeriodUUID `form:"ledger_period_uuid,omitempty" json:"ledger_period_uuid,omitempty"`
 
 	// FromDate Inclusive lower bound of occurred_at.
@@ -500,6 +611,20 @@ type ListLedgerPeriodsParams struct {
 	Status   *LedgerStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
+// ListMembersParams defines parameters for ListMembers.
+type ListMembersParams struct {
+	// MemberGroupUuid Only members of this group.
+	MemberGroupUuid *MemberGroupUUID `form:"member_group_uuid,omitempty" json:"member_group_uuid,omitempty"`
+
+	// Active Only active or only inactive members; omit for both.
+	Active *bool `form:"active,omitempty" json:"active,omitempty"`
+
+	// Search Text contained in the full name or nickname, ignoring case and accents.
+	Search   *string `form:"search,omitempty" json:"search,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
 // UpsertCategoriesJSONRequestBody defines body for UpsertCategories for application/json ContentType.
 type UpsertCategoriesJSONRequestBody = UpsertCategoriesRequest
 
@@ -523,6 +648,18 @@ type ReopenLedgerPeriodJSONRequestBody = ReopenLedgerPeriodRequest
 
 // ReconcileFundSourceStatementsJSONRequestBody defines body for ReconcileFundSourceStatements for application/json ContentType.
 type ReconcileFundSourceStatementsJSONRequestBody = ReconcileFundSourceStatementsRequest
+
+// CreateMemberGroupsJSONRequestBody defines body for CreateMemberGroups for application/json ContentType.
+type CreateMemberGroupsJSONRequestBody = CreateMemberGroupsRequest
+
+// UpdateMemberGroupJSONRequestBody defines body for UpdateMemberGroup for application/json ContentType.
+type UpdateMemberGroupJSONRequestBody = UpdateMemberGroupRequest
+
+// CreateMembersJSONRequestBody defines body for CreateMembers for application/json ContentType.
+type CreateMembersJSONRequestBody = CreateMembersRequest
+
+// UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
+type UpdateMemberJSONRequestBody = UpdateMemberRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -663,7 +800,7 @@ type ClientInterface interface {
 
 	// UpdateLedgerEntryWithBody Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -672,7 +809,7 @@ type ClientInterface interface {
 
 	// UpdateLedgerEntry Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -752,7 +889,7 @@ type ClientInterface interface {
 
 	// PostLedgerEntriesWithBody Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -761,7 +898,7 @@ type ClientInterface interface {
 
 	// PostLedgerEntries Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -822,6 +959,113 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile (the `ReconcileFundSourceStatements` operationId).
 	ReconcileFundSourceStatements(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, body ReconcileFundSourceStatementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMemberGroups List member groups
+	//
+	// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+	//
+	// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+	ListMemberGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMemberGroupsWithBody Create member groups
+	//
+	// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+	CreateMemberGroupsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMemberGroups Create member groups
+	//
+	// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+	CreateMemberGroups(ctx context.Context, body CreateMemberGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMemberGroupWithBody Update a member group
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+	UpdateMemberGroupWithBody(ctx context.Context, memberGroupUuid MemberGroupUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMemberGroup Update a member group
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+	UpdateMemberGroup(ctx context.Context, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMembers List members
+	//
+	// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+	//
+	// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMembersWithBody Create members
+	//
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMembers Create members
+	//
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembers(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMember Get a member
+	//
+	// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+	//
+	// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+	GetMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMemberWithBody Update a member
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+	UpdateMemberWithBody(ctx context.Context, memberUuid MemberUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMember Update a member
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+	UpdateMember(ctx context.Context, memberUuid MemberUUID, body UpdateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateMember Activate a member
+	//
+	// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+	ActivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeactivateMember Deactivate a member
+	//
+	// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+	DeactivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListCategories List all categories
@@ -979,7 +1223,7 @@ func (c *Client) GetLedgerEntry(ctx context.Context, ledgerEntryUuid openapi_typ
 
 // UpdateLedgerEntryWithBody Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes any type of body and a specified content type.
 //
@@ -998,7 +1242,7 @@ func (c *Client) UpdateLedgerEntryWithBody(ctx context.Context, ledgerEntryUuid 
 
 // UpdateLedgerEntry Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1178,7 +1422,7 @@ func (c *Client) CloseLedgerPeriod(ctx context.Context, ledgerPeriodUuid LedgerP
 
 // PostLedgerEntriesWithBody Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes any type of body and a specified content type.
 //
@@ -1197,7 +1441,7 @@ func (c *Client) PostLedgerEntriesWithBody(ctx context.Context, ledgerPeriodUuid
 
 // PostLedgerEntries Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1329,6 +1573,243 @@ func (c *Client) ReconcileFundSourceStatementsWithBody(ctx context.Context, ledg
 // Corresponds with POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile (the `ReconcileFundSourceStatements` operationId).
 func (c *Client) ReconcileFundSourceStatements(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, body ReconcileFundSourceStatementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReconcileFundSourceStatementsRequest(c.Server, ledgerPeriodUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMemberGroups List member groups
+//
+// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+//
+// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+func (c *Client) ListMemberGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMemberGroupsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMemberGroupsWithBody Create member groups
+//
+// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+func (c *Client) CreateMemberGroupsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMemberGroupsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMemberGroups Create member groups
+//
+// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+func (c *Client) CreateMemberGroups(ctx context.Context, body CreateMemberGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMemberGroupsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMemberGroupWithBody Update a member group
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+func (c *Client) UpdateMemberGroupWithBody(ctx context.Context, memberGroupUuid MemberGroupUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemberGroupRequestWithBody(c.Server, memberGroupUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMemberGroup Update a member group
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+func (c *Client) UpdateMemberGroup(ctx context.Context, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemberGroupRequest(c.Server, memberGroupUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMembers List members
+//
+// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+//
+// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+func (c *Client) ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMembersRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMembersWithBody Create members
+//
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *Client) CreateMembersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMembersRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMembers Create members
+//
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *Client) CreateMembers(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMembersRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMember Get a member
+//
+// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+//
+// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+func (c *Client) GetMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMemberRequest(c.Server, memberUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMemberWithBody Update a member
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+func (c *Client) UpdateMemberWithBody(ctx context.Context, memberUuid MemberUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemberRequestWithBody(c.Server, memberUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMember Update a member
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+func (c *Client) UpdateMember(ctx context.Context, memberUuid MemberUUID, body UpdateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemberRequest(c.Server, memberUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateMember Activate a member
+//
+// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+func (c *Client) ActivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateMemberRequest(c.Server, memberUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeactivateMember Deactivate a member
+//
+// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+func (c *Client) DeactivateMember(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeactivateMemberRequest(c.Server, memberUuid)
 	if err != nil {
 		return nil, err
 	}
@@ -1550,6 +2031,18 @@ func NewListLedgerEntriesRequest(server string, params *ListLedgerEntriesParams)
 		if params.CategoryUuid != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "category_uuid", *params.CategoryUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MemberUuid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "member_uuid", *params.MemberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -2275,6 +2768,411 @@ func NewReconcileFundSourceStatementsRequestWithBody(server string, ledgerPeriod
 	return req, nil
 }
 
+// NewListMemberGroupsRequest constructs an http.Request for the ListMemberGroups method
+func NewListMemberGroupsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/member-groups")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMemberGroupsRequest calls the generic CreateMemberGroups builder with application/json body
+func NewCreateMemberGroupsRequest(server string, body CreateMemberGroupsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMemberGroupsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMemberGroupsRequestWithBody constructs an http.Request for the CreateMemberGroups method, with any body, and a specified content type
+func NewCreateMemberGroupsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/member-groups")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUpdateMemberGroupRequest calls the generic UpdateMemberGroup builder with application/json body
+func NewUpdateMemberGroupRequest(server string, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateMemberGroupRequestWithBody(server, memberGroupUuid, "application/json", bodyReader)
+}
+
+// NewUpdateMemberGroupRequestWithBody constructs an http.Request for the UpdateMemberGroup method, with any body, and a specified content type
+func NewUpdateMemberGroupRequestWithBody(server string, memberGroupUuid MemberGroupUUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_group_uuid", memberGroupUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/member-groups/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMembersRequest constructs an http.Request for the ListMembers method
+func NewListMembersRequest(server string, params *ListMembersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.MemberGroupUuid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "member_group_uuid", *params.MemberGroupUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Active != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "active", *params.Active, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_size", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMembersRequest calls the generic CreateMembers builder with application/json body
+func NewCreateMembersRequest(server string, body CreateMembersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMembersRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMembersRequestWithBody constructs an http.Request for the CreateMembers method, with any body, and a specified content type
+func NewCreateMembersRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMemberRequest constructs an http.Request for the GetMember method
+func NewGetMemberRequest(server string, memberUuid MemberUUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_uuid", memberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateMemberRequest calls the generic UpdateMember builder with application/json body
+func NewUpdateMemberRequest(server string, memberUuid MemberUUID, body UpdateMemberJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateMemberRequestWithBody(server, memberUuid, "application/json", bodyReader)
+}
+
+// NewUpdateMemberRequestWithBody constructs an http.Request for the UpdateMember method, with any body, and a specified content type
+func NewUpdateMemberRequestWithBody(server string, memberUuid MemberUUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_uuid", memberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewActivateMemberRequest constructs an http.Request for the ActivateMember method
+func NewActivateMemberRequest(server string, memberUuid MemberUUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_uuid", memberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members/%s/activate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeactivateMemberRequest constructs an http.Request for the DeactivateMember method
+func NewDeactivateMemberRequest(server string, memberUuid MemberUUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "member_uuid", memberUuid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/members/%s/deactivate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2394,7 +3292,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLedgerEntryWithBodyWithResponse Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2403,7 +3301,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateLedgerEntryWithResponse Edit a ledger entry
 	//
-	// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+	// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2493,7 +3391,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostLedgerEntriesWithBodyWithResponse Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2502,7 +3400,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostLedgerEntriesWithResponse Post ledger entries
 	//
-	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+	// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2569,6 +3467,123 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile (the `ReconcileFundSourceStatements` operationId).
 	ReconcileFundSourceStatementsWithResponse(ctx context.Context, ledgerPeriodUuid LedgerPeriodUUID, body ReconcileFundSourceStatementsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReconcileFundSourceStatementsClientResponse, error)
+
+	// ListMemberGroupsWithResponse List member groups
+	//
+	// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+	ListMemberGroupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemberGroupsClientResponse, error)
+
+	// CreateMemberGroupsWithBodyWithResponse Create member groups
+	//
+	// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+	CreateMemberGroupsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemberGroupsClientResponse, error)
+
+	// CreateMemberGroupsWithResponse Create member groups
+	//
+	// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+	CreateMemberGroupsWithResponse(ctx context.Context, body CreateMemberGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemberGroupsClientResponse, error)
+
+	// UpdateMemberGroupWithBodyWithResponse Update a member group
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+	UpdateMemberGroupWithBodyWithResponse(ctx context.Context, memberGroupUuid MemberGroupUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemberGroupClientResponse, error)
+
+	// UpdateMemberGroupWithResponse Update a member group
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+	UpdateMemberGroupWithResponse(ctx context.Context, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemberGroupClientResponse, error)
+
+	// ListMembersWithResponse List members
+	//
+	// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersClientResponse, error)
+
+	// CreateMembersWithBodyWithResponse Create members
+	//
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error)
+
+	// CreateMembersWithResponse Create members
+	//
+	// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+	CreateMembersWithResponse(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error)
+
+	// GetMemberWithResponse Get a member
+	//
+	// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+	GetMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*GetMemberClientResponse, error)
+
+	// UpdateMemberWithBodyWithResponse Update a member
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+	UpdateMemberWithBodyWithResponse(ctx context.Context, memberUuid MemberUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemberClientResponse, error)
+
+	// UpdateMemberWithResponse Update a member
+	//
+	// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+	UpdateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, body UpdateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemberClientResponse, error)
+
+	// ActivateMemberWithResponse Activate a member
+	//
+	// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+	ActivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*ActivateMemberClientResponse, error)
+
+	// DeactivateMemberWithResponse Deactivate a member
+	//
+	// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+	DeactivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*DeactivateMemberClientResponse, error)
 }
 
 type ListCategoriesClientResponse struct {
@@ -3964,6 +4979,627 @@ func (r ReconcileFundSourceStatementsClientResponse) ContentType() string {
 	return ""
 }
 
+type ListMemberGroupsClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListMemberGroupsResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON200() *ListMemberGroupsResponse {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListMemberGroupsClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMemberGroupsClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMemberGroupsClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMemberGroupsClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMemberGroupsClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMemberGroupsClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreateMemberGroupsResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMemberGroupsClientResponse) GetJSON201() *CreateMemberGroupsResponse {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateMemberGroupsClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateMemberGroupsClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateMemberGroupsClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateMemberGroupsClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMemberGroupsClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMemberGroupsClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMemberGroupsClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMemberGroupsClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateMemberGroupClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateMemberGroupClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateMemberGroupClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateMemberGroupClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateMemberGroupClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateMemberGroupClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateMemberGroupClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateMemberGroupClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateMemberGroupClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateMemberGroupClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMembersClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListMembersResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMembersClientResponse) GetJSON200() *ListMembersResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListMembersClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMembersClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListMembersClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListMembersClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMembersClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMembersClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMembersClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMembersClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMembersClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *CreateMembersResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMembersClientResponse) GetJSON201() *CreateMembersResponse {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateMembersClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateMembersClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateMembersClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CreateMembersClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMembersClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMembersClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMembersClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMembersClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GetMemberResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMemberClientResponse) GetJSON200() *GetMemberResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMemberClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateMemberClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdateMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ActivateMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ActivateMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeactivateMemberClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalServerError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeactivateMemberClientResponse) GetJSON500() *InternalServerError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeactivateMemberClientResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeactivateMemberClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeactivateMemberClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeactivateMemberClientResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListCategoriesWithResponse List all categories
 //
 // Categories are shared by all ledger periods. Each category comes with its sub-categories.
@@ -4093,7 +5729,7 @@ func (c *ClientWithResponses) GetLedgerEntryWithResponse(ctx context.Context, le
 
 // UpdateLedgerEntryWithBodyWithResponse Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4108,7 +5744,7 @@ func (c *ClientWithResponses) UpdateLedgerEntryWithBodyWithResponse(ctx context.
 
 // UpdateLedgerEntryWithResponse Edit a ledger entry
 //
-// Changes the description and the category of a posted, normal entry. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`) or `category-not-found`. Needs `ledger_entry` update on the entry's fund source.
+// Changes the description, the category and the member of a posted, normal entry. All of them are replaced: without `member_uuid` the entry has no member afterwards. Amount, direction, fund source and date never change, so balances are not affected. Only allowed while the entry's period is opened (409 `period-not-open`). Fails with 400 `ledger-entry-already-voided`, `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit` (`description-required`, `category-required`), `category-not-found`, or, when the member changes, `member-not-found` / `member-inactive`. Needs `ledger_entry` update on the entry's fund source.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4258,7 +5894,7 @@ func (c *ClientWithResponses) CloseLedgerPeriodWithResponse(ctx context.Context,
 
 // PostLedgerEntriesWithBodyWithResponse Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4273,7 +5909,7 @@ func (c *ClientWithResponses) PostLedgerEntriesWithBodyWithResponse(ctx context.
 
 // PostLedgerEntriesWithResponse Post ledger entries
 //
-// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened.
+// Posts many entries of one period to one fund source at once, all or nothing. The fund source must belong to the period. Each entry is applied to it (inflow tops up, outflow withdraws) and stores the fund source balance before and after. Fails with 409 when the period is not opened, and with 400 `member-not-found` or `member-inactive` when an assigned member can't be used (one detail per entry, `entity_id` = entry index).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4387,6 +6023,201 @@ func (c *ClientWithResponses) ReconcileFundSourceStatementsWithResponse(ctx cont
 		return nil, err
 	}
 	return ParseReconcileFundSourceStatementsClientResponse(rsp)
+}
+
+// ListMemberGroupsWithResponse List member groups
+//
+// All member groups of the caller's org with their number of active members and of all members, sorted by display name (ignoring case and accents). Needs `member_group` read, which every role has.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/member-groups (the `ListMemberGroups` operationId).
+func (c *ClientWithResponses) ListMemberGroupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemberGroupsClientResponse, error) {
+	rsp, err := c.ListMemberGroups(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMemberGroupsClientResponse(rsp)
+}
+
+// CreateMemberGroupsWithBodyWithResponse Create member groups
+//
+// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+func (c *ClientWithResponses) CreateMemberGroupsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemberGroupsClientResponse, error) {
+	rsp, err := c.CreateMemberGroupsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMemberGroupsClientResponse(rsp)
+}
+
+// CreateMemberGroupsWithResponse Create member groups
+//
+// Creates all groups or none. Fails with 400 `member-groups-required` when the list is empty, or `invalid-member-groups` with one detail per problem whose `entity_id` is the index of the group. Needs `member_group` create.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/member-groups (the `CreateMemberGroups` operationId).
+func (c *ClientWithResponses) CreateMemberGroupsWithResponse(ctx context.Context, body CreateMemberGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemberGroupsClientResponse, error) {
+	rsp, err := c.CreateMemberGroups(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMemberGroupsClientResponse(rsp)
+}
+
+// UpdateMemberGroupWithBodyWithResponse Update a member group
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+func (c *ClientWithResponses) UpdateMemberGroupWithBodyWithResponse(ctx context.Context, memberGroupUuid MemberGroupUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemberGroupClientResponse, error) {
+	rsp, err := c.UpdateMemberGroupWithBody(ctx, memberGroupUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemberGroupClientResponse(rsp)
+}
+
+// UpdateMemberGroupWithResponse Update a member group
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member-group` (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/member-groups/{member_group_uuid} (the `UpdateMemberGroup` operationId).
+func (c *ClientWithResponses) UpdateMemberGroupWithResponse(ctx context.Context, memberGroupUuid MemberGroupUUID, body UpdateMemberGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemberGroupClientResponse, error) {
+	rsp, err := c.UpdateMemberGroup(ctx, memberGroupUuid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemberGroupClientResponse(rsp)
+}
+
+// ListMembersWithResponse List members
+//
+// Members of the caller's org, sorted by full name (ignoring case and accents). Filters are combined. Needs `member` read, which every role has.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/members (the `ListMembers` operationId).
+func (c *ClientWithResponses) ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersClientResponse, error) {
+	rsp, err := c.ListMembers(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMembersClientResponse(rsp)
+}
+
+// CreateMembersWithBodyWithResponse Create members
+//
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *ClientWithResponses) CreateMembersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error) {
+	rsp, err := c.CreateMembersWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMembersClientResponse(rsp)
+}
+
+// CreateMembersWithResponse Create members
+//
+// Adds active members to existing groups, all or none. Fails with 400 `members-required` when the list is empty, `invalid-members` (`full-name-required`, `member-group-required`) or `member-group-not-found`. The `entity_id` of each detail is the index of the member. Needs `member` create.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/members (the `CreateMembers` operationId).
+func (c *ClientWithResponses) CreateMembersWithResponse(ctx context.Context, body CreateMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMembersClientResponse, error) {
+	rsp, err := c.CreateMembers(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMembersClientResponse(rsp)
+}
+
+// GetMemberWithResponse Get a member
+//
+// One member of the caller's org, active or not. Fails with 404 `member-not-found`. Needs `member` read, which every role has.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/members/{member_uuid} (the `GetMember` operationId).
+func (c *ClientWithResponses) GetMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*GetMemberClientResponse, error) {
+	rsp, err := c.GetMember(ctx, memberUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMemberClientResponse(rsp)
+}
+
+// UpdateMemberWithBodyWithResponse Update a member
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+func (c *ClientWithResponses) UpdateMemberWithBodyWithResponse(ctx context.Context, memberUuid MemberUUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemberClientResponse, error) {
+	rsp, err := c.UpdateMemberWithBody(ctx, memberUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemberClientResponse(rsp)
+}
+
+// UpdateMemberWithResponse Update a member
+//
+// Changes only the fields that are sent. Fails with 400 `invalid-member` (`full-name-required`, `member-group-required`) or `member-group-not-found` (the new group does not exist), or 404 `member-not-found`. Needs `member` update.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/members/{member_uuid} (the `UpdateMember` operationId).
+func (c *ClientWithResponses) UpdateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, body UpdateMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemberClientResponse, error) {
+	rsp, err := c.UpdateMember(ctx, memberUuid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemberClientResponse(rsp)
+}
+
+// ActivateMemberWithResponse Activate a member
+//
+// Marks a member active; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/activate (the `ActivateMember` operationId).
+func (c *ClientWithResponses) ActivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*ActivateMemberClientResponse, error) {
+	rsp, err := c.ActivateMember(ctx, memberUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateMemberClientResponse(rsp)
+}
+
+// DeactivateMemberWithResponse Deactivate a member
+//
+// Marks a member inactive; succeeds when the member already is. Fails with 404 `member-not-found`. Needs `member` update.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/members/{member_uuid}/deactivate (the `DeactivateMember` operationId).
+func (c *ClientWithResponses) DeactivateMemberWithResponse(ctx context.Context, memberUuid MemberUUID, reqEditors ...RequestEditorFn) (*DeactivateMemberClientResponse, error) {
+	rsp, err := c.DeactivateMember(ctx, memberUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeactivateMemberClientResponse(rsp)
 }
 
 // ParseListCategoriesClientResponse parses an HTTP response from a ListCategoriesWithResponse call
@@ -5472,6 +7303,504 @@ func ParseReconcileFundSourceStatementsClientResponse(rsp *http.Response) (*Reco
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMemberGroupsClientResponse parses an HTTP response from a ListMemberGroupsWithResponse call
+func ParseListMemberGroupsClientResponse(rsp *http.Response) (*ListMemberGroupsClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMemberGroupsClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListMemberGroupsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMemberGroupsClientResponse parses an HTTP response from a CreateMemberGroupsWithResponse call
+func ParseCreateMemberGroupsClientResponse(rsp *http.Response) (*CreateMemberGroupsClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMemberGroupsClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CreateMemberGroupsResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateMemberGroupClientResponse parses an HTTP response from a UpdateMemberGroupWithResponse call
+func ParseUpdateMemberGroupClientResponse(rsp *http.Response) (*UpdateMemberGroupClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateMemberGroupClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMembersClientResponse parses an HTTP response from a ListMembersWithResponse call
+func ParseListMembersClientResponse(rsp *http.Response) (*ListMembersClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMembersClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListMembersResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMembersClientResponse parses an HTTP response from a CreateMembersWithResponse call
+func ParseCreateMembersClientResponse(rsp *http.Response) (*CreateMembersClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMembersClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest CreateMembersResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMemberClientResponse parses an HTTP response from a GetMemberWithResponse call
+func ParseGetMemberClientResponse(rsp *http.Response) (*GetMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GetMemberResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateMemberClientResponse parses an HTTP response from a UpdateMemberWithResponse call
+func ParseUpdateMemberClientResponse(rsp *http.Response) (*UpdateMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseActivateMemberClientResponse parses an HTTP response from a ActivateMemberWithResponse call
+func ParseActivateMemberClientResponse(rsp *http.Response) (*ActivateMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeactivateMemberClientResponse parses an HTTP response from a DeactivateMemberWithResponse call
+func ParseDeactivateMemberClientResponse(rsp *http.Response) (*DeactivateMemberClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeactivateMemberClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalServerError

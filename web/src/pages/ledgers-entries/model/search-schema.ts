@@ -12,6 +12,7 @@ export const searchSchema = z.object({
   toDate: day,
   fundSourceUuid: id,
   categoryUuid: id,
+  memberUuid: id,
   status: z.enum(['posted', 'voided']).optional().catch(undefined),
 });
 

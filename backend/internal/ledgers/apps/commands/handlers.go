@@ -19,6 +19,7 @@ type Handlers struct {
 	periodRepo   domain.LedgerPeriodRepository
 	reportRepo   LedgerPeriodReportRepository
 	categoryRepo CategoryRepository
+	memberRepo   domain.MemberRepository
 	fsFactory    *domain.FundSourceFactory
 }
 
@@ -28,6 +29,7 @@ func NewHandlers(
 	periodRepo domain.LedgerPeriodRepository,
 	reportRepo LedgerPeriodReportRepository,
 	categoryRepo CategoryRepository,
+	memberRepo domain.MemberRepository,
 	fsFactory *domain.FundSourceFactory,
 ) (*Handlers, error) {
 	var errs []error
@@ -52,6 +54,10 @@ func NewHandlers(
 		errs = append(errs, errors.New("category repo can't be nil"))
 	}
 
+	if memberRepo == nil {
+		errs = append(errs, errors.New("member repo can't be nil"))
+	}
+
 	if fsFactory == nil {
 		errs = append(errs, errors.New("fundsource factory can't be nil"))
 	}
@@ -66,6 +72,7 @@ func NewHandlers(
 		periodRepo:   periodRepo,
 		reportRepo:   reportRepo,
 		categoryRepo: categoryRepo,
+		memberRepo:   memberRepo,
 		fsFactory:    fsFactory,
 	}, nil
 }

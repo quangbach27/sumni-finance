@@ -11,6 +11,11 @@ export type LedgerEntryCategoryRef = {
   name: string;
 };
 
+export type LedgerEntryMemberRef = {
+  uuid: string;
+  fullName: string;
+};
+
 export type LedgerEntry = {
   uuid: string;
   ledgerPeriod: {
@@ -33,6 +38,8 @@ export type LedgerEntry = {
   category?: LedgerEntryCategoryRef;
   /** The sub-category, when the entry has one. */
   tag?: LedgerEntryCategoryRef;
+  /** The member the entry is assigned to, when it has one. */
+  member?: LedgerEntryMemberRef;
   status: LedgerEntryStatus;
   kind: LedgerEntryKind;
   createdAt: Date;

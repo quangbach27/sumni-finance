@@ -19,9 +19,10 @@ type UpdateLedgerEntry struct {
 	// CategoryUUID is the most specific category: the tag (sub-category) when
 	// one is chosen.
 	CategoryUUID domain.CategoryUUID
+	MemberUUID   *domain.MemberUUID // nil removes the member
 }
 
-// UpdateLedgerEntry changes the description and category of a posted, normal
+// UpdateLedgerEntry changes the description, category and member of a posted, normal
 // entry while its period is open. Amount, fund source and date never change.
 func (h *Handlers) UpdateLedgerEntry(ctx context.Context, cmd UpdateLedgerEntry) error {
 	if cmd.LedgerEntryUUID.IsZero() {
@@ -59,7 +60,7 @@ func (h *Handlers) UpdateLedgerEntry(ctx context.Context, cmd UpdateLedgerEntry)
 			return common.NewConflictError("period-not-open", "ledger period %s does not accept changes", period.UUID().String())
 		}
 
-		return entry.Edit(cmd.Description, cmd.CategoryUUID)
+		return entry.Edit(cmd.Description, cmd.CategoryUUID, cmd.MemberUUID)
 	}
 
 	if err := h.periodRepo.UpdateJournalEntry(ctx, principal.OrgID, cmd.LedgerEntryUUID, updateFn); err != nil {

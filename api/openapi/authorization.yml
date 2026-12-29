@@ -156,7 +156,7 @@ components:
 
     Resource:
       type: string
-      enum: [ledger_period, ledger_entry, fund_source, access_grant, ledger_category]
+      enum: [ledger_period, ledger_entry, fund_source, access_grant, ledger_category, member, member_group]
       x-go-type: shared.Resource
       x-go-type-import:
         path: backend/internal/shared

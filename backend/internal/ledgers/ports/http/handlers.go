@@ -137,6 +137,7 @@ func (h *Handlers) PostLedgerEntries(ctx context.Context, request PostLedgerEntr
 			Description:  e.Description,
 			OccurredAt:   e.OccurredAt,
 			CategoryUUID: e.CategoryUuid,
+			MemberUUID:   e.MemberUuid,
 		})
 	}
 
@@ -588,6 +589,7 @@ func (h *Handlers) ListLedgerEntries(ctx context.Context, request ListLedgerEntr
 		LedgerPeriodUUID: params.LedgerPeriodUuid,
 		FundSourceUUID:   params.FundSourceUuid,
 		CategoryUUID:     params.CategoryUuid,
+		MemberUUID:       params.MemberUuid,
 		FromDate:         params.FromDate,
 		ToDate:           params.ToDate,
 		Page:             page,
@@ -667,6 +669,7 @@ func (h *Handlers) UpdateLedgerEntry(ctx context.Context, request UpdateLedgerEn
 		LedgerEntryUUID: domain.LedgerEntryUUID{UUID: common.UUID(request.LedgerEntryUuid)},
 		Description:     request.Body.Description,
 		CategoryUUID:    request.Body.CategoryUuid,
+		MemberUUID:      request.Body.MemberUuid,
 	}); err != nil {
 		return nil, err
 	}
@@ -703,6 +706,13 @@ func toAPILedgerEntry(e queries.LedgerEntryListItem) LedgerEntryListItem {
 	item.FundSource.BankCode = e.FundSource.BankCode
 	item.FundSource.AccountNumber = e.FundSource.AccountNumber
 
+	if e.Member != nil {
+		item.Member = &LedgerEntryMemberRef{
+			Uuid:     domain.MemberUUID{UUID: common.MustUUIDFromString(e.Member.UUID)},
+			FullName: e.Member.FullName,
+		}
+	}
+
 	item.ReversedByEntryUuid = toOpenAPIUUID(e.ReversedByEntryUUID)
 
 	return item
@@ -716,4 +726,226 @@ func toOpenAPIUUID(id *string) *openapi_types.UUID {
 	u := openapi_types.UUID(common.MustUUIDFromString(*id))
 
 	return &u
+}
+
+func (h *Handlers) CreateMemberGroups(ctx context.Context, request CreateMemberGroupsRequestObject) (CreateMemberGroupsResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	groups := make([]commands.MemberGroupInput, 0, len(request.Body.Groups))
+	for _, g := range request.Body.Groups {
+		groups = append(groups, commands.MemberGroupInput{DisplayName: g.DisplayName})
+	}
+
+	groupUUIDs, err := h.commandHandlers.CreateMemberGroups(ctx, commands.CreateMemberGroups{
+		Session: session,
+		Groups:  groups,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return CreateMemberGroups201JSONResponse{MemberGroupUuids: groupUUIDs}, nil
+}
+
+func (h *Handlers) UpdateMemberGroup(ctx context.Context, request UpdateMemberGroupRequestObject) (UpdateMemberGroupResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	if err := h.commandHandlers.UpdateMemberGroup(ctx, commands.UpdateMemberGroup{
+		Session:         session,
+		MemberGroupUUID: request.MemberGroupUuid,
+		DisplayName:     request.Body.DisplayName,
+	}); err != nil {
+		return nil, err
+	}
+
+	return UpdateMemberGroup204Response{}, nil
+}
+
+func (h *Handlers) CreateMembers(ctx context.Context, request CreateMembersRequestObject) (CreateMembersResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	members := make([]commands.MemberInput, 0, len(request.Body.Members))
+	for _, m := range request.Body.Members {
+		members = append(members, commands.MemberInput{
+			MemberGroupUUID: m.MemberGroupUuid,
+			FullName:        m.FullName,
+			Nickname:        m.Nickname,
+		})
+	}
+
+	memberUUIDs, err := h.commandHandlers.CreateMembers(ctx, commands.CreateMembers{
+		Session: session,
+		Members: members,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return CreateMembers201JSONResponse{MemberUuids: memberUUIDs}, nil
+}
+
+func (h *Handlers) UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if request.Body == nil {
+		return nil, common.NewInvalidInputError("body-required", "request body is required")
+	}
+
+	if err := h.commandHandlers.UpdateMember(ctx, commands.UpdateMember{
+		Session:         session,
+		MemberUUID:      request.MemberUuid,
+		MemberGroupUUID: request.Body.MemberGroupUuid,
+		FullName:        request.Body.FullName,
+		Nickname:        request.Body.Nickname,
+	}); err != nil {
+		return nil, err
+	}
+
+	return UpdateMember204Response{}, nil
+}
+
+func (h *Handlers) ActivateMember(ctx context.Context, request ActivateMemberRequestObject) (ActivateMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.commandHandlers.ActivateMember(ctx, commands.ActivateMember{
+		Session:    session,
+		MemberUUID: request.MemberUuid,
+	}); err != nil {
+		return nil, err
+	}
+
+	return ActivateMember204Response{}, nil
+}
+
+func (h *Handlers) DeactivateMember(ctx context.Context, request DeactivateMemberRequestObject) (DeactivateMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.commandHandlers.DeactivateMember(ctx, commands.DeactivateMember{
+		Session:    session,
+		MemberUUID: request.MemberUuid,
+	}); err != nil {
+		return nil, err
+	}
+
+	return DeactivateMember204Response{}, nil
+}
+
+func (h *Handlers) GetMember(ctx context.Context, request GetMemberRequestObject) (GetMemberResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	member, err := h.queryHandlers.GetMember(ctx, queries.GetMember{Session: session, MemberUUID: request.MemberUuid})
+	if err != nil {
+		return nil, err
+	}
+
+	return GetMember200JSONResponse{Member: toAPIMember(member)}, nil
+}
+
+func toAPIMember(m queries.Member) MemberListItem {
+	return MemberListItem{
+		Uuid:     domain.MemberUUID{UUID: common.MustUUIDFromString(m.UUID)},
+		FullName: m.FullName,
+		Nickname: m.Nickname,
+		Active:   m.Active,
+		MemberGroup: MemberGroupRef{
+			Uuid:        domain.MemberGroupUUID{UUID: common.MustUUIDFromString(m.Group.UUID)},
+			DisplayName: m.Group.DisplayName,
+		},
+	}
+}
+
+func (h *Handlers) ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	params := request.Params
+
+	page, err := shared.NewPageRequest(utils.SafeDeref(params.Page, 0), utils.SafeDeref(params.PageSize, 0))
+	if err != nil {
+		return nil, err
+	}
+
+	result, err := h.queryHandlers.ListMembers(ctx, queries.ListMembers{
+		Session:         session,
+		MemberGroupUUID: params.MemberGroupUuid,
+		Active:          params.Active,
+		Search:          params.Search,
+		Page:            page,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]MemberListItem, 0, len(result.Items))
+	for _, m := range result.Items {
+		items = append(items, toAPIMember(m))
+	}
+
+	return ListMembers200JSONResponse{
+		Items: items,
+		PageInfo: PageInfo{
+			Page:       result.Page.Page,
+			PageSize:   result.Page.PageSize,
+			TotalCount: result.Page.TotalCount,
+		},
+	}, nil
+}
+
+func (h *Handlers) ListMemberGroups(ctx context.Context, request ListMemberGroupsRequestObject) (ListMemberGroupsResponseObject, error) {
+	session, err := sessionFromRequest(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	groups, err := h.queryHandlers.ListMemberGroups(ctx, queries.ListMemberGroups{Session: session})
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]MemberGroupListItem, 0, len(groups))
+	for _, g := range groups {
+		items = append(items, MemberGroupListItem{
+			Uuid:             domain.MemberGroupUUID{UUID: common.MustUUIDFromString(g.UUID)},
+			DisplayName:      g.DisplayName,
+			MemberCount:      g.MemberCount,
+			TotalMemberCount: g.TotalMemberCount,
+		})
+	}
+
+	return ListMemberGroups200JSONResponse{Items: items}, nil
 }

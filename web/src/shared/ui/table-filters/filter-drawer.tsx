@@ -19,6 +19,7 @@ import {
 } from '@/shared/ui/shadcn/drawer';
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/shadcn/toggle-group';
 
+import { CustomFilter } from './custom-filter';
 import {
   DEFAULT_DATE_RANGE_LABEL,
   FROM_DATE_KEY,
@@ -186,27 +187,40 @@ export function FilterDrawer({ activeCount }: FilterDrawerProps) {
                             });
                           }}
                         >
-                          {[{ value: ALL_VALUE, label: ALL_LABEL }, ...filter.options].map(
-                            (option) => (
-                              <ToggleGroupItem
-                                key={option.value}
-                                value={option.value}
-                                className="border-border bg-background hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary h-10 touch-manipulation rounded-full border px-4 text-sm transition-colors duration-100 aria-pressed:font-semibold"
-                              >
-                                {/* The hidden bold copy reserves the pressed width, so a tap never re-wraps the row. */}
-                                <span className="grid">
-                                  <span
-                                    aria-hidden
-                                    className="invisible col-start-1 row-start-1 font-semibold"
-                                  >
-                                    {option.label}
-                                  </span>
-                                  <span className="col-start-1 row-start-1">{option.label}</span>
+                          {[
+                            { value: ALL_VALUE, label: filter.allLabel ?? ALL_LABEL },
+                            ...filter.options,
+                          ].map((option) => (
+                            <ToggleGroupItem
+                              key={option.value}
+                              value={option.value}
+                              className="border-border bg-background hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary h-10 touch-manipulation rounded-full border px-4 text-sm transition-colors duration-100 aria-pressed:font-semibold"
+                            >
+                              {/* The hidden bold copy reserves the pressed width, so a tap never re-wraps the row. */}
+                              <span className="grid">
+                                <span
+                                  aria-hidden
+                                  className="invisible col-start-1 row-start-1 font-semibold"
+                                >
+                                  {option.label}
                                 </span>
-                              </ToggleGroupItem>
-                            ),
-                          )}
+                                <span className="col-start-1 row-start-1">{option.label}</span>
+                              </span>
+                            </ToggleGroupItem>
+                          ))}
                         </ToggleGroup>
+                      </section>
+                    );
+                  case 'custom':
+                    return (
+                      <section key={filter.key} className="flex flex-col gap-2">
+                        <h3 className="text-muted-foreground font-medium">{filter.label}</h3>
+                        <CustomFilter
+                          filter={filter}
+                          value={draft[filter.key]}
+                          onChange={(next) => patchDraft({ [filter.key]: next })}
+                          className="flex h-12 w-full"
+                        />
                       </section>
                     );
                 }

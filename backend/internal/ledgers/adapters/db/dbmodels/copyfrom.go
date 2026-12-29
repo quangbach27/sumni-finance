@@ -73,6 +73,7 @@ func (r iteratorForInsertLedgerEntries) Values() ([]interface{}, error) {
 		r.rows[0].Description,
 		r.rows[0].OccurredAt,
 		r.rows[0].CategoryUuid,
+		r.rows[0].MemberUuid,
 		r.rows[0].FsBalanceBefore,
 		r.rows[0].FsBalanceAfter,
 		r.rows[0].Status,
@@ -86,5 +87,76 @@ func (r iteratorForInsertLedgerEntries) Err() error {
 }
 
 func (q *Queries) InsertLedgerEntries(ctx context.Context, arg []InsertLedgerEntriesParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"ledgers", "ledger_entries"}, []string{"uuid", "org_id", "ledger_period_uuid", "fund_source_uuid", "amount", "direction", "description", "occurred_at", "category_uuid", "fs_balance_before", "fs_balance_after", "status", "kind", "created_by"}, &iteratorForInsertLedgerEntries{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"ledgers", "ledger_entries"}, []string{"uuid", "org_id", "ledger_period_uuid", "fund_source_uuid", "amount", "direction", "description", "occurred_at", "category_uuid", "member_uuid", "fs_balance_before", "fs_balance_after", "status", "kind", "created_by"}, &iteratorForInsertLedgerEntries{rows: arg})
+}
+
+// iteratorForInsertMemberGroups implements pgx.CopyFromSource.
+type iteratorForInsertMemberGroups struct {
+	rows                 []InsertMemberGroupsParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertMemberGroups) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertMemberGroups) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].OrgID,
+		r.rows[0].Uuid,
+		r.rows[0].DisplayName,
+	}, nil
+}
+
+func (r iteratorForInsertMemberGroups) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertMemberGroups(ctx context.Context, arg []InsertMemberGroupsParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"ledgers", "member_groups"}, []string{"org_id", "uuid", "display_name"}, &iteratorForInsertMemberGroups{rows: arg})
+}
+
+// iteratorForInsertMembers implements pgx.CopyFromSource.
+type iteratorForInsertMembers struct {
+	rows                 []InsertMembersParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertMembers) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertMembers) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].OrgID,
+		r.rows[0].Uuid,
+		r.rows[0].MemberGroupUuid,
+		r.rows[0].FullName,
+		r.rows[0].Nickname,
+		r.rows[0].Active,
+	}, nil
+}
+
+func (r iteratorForInsertMembers) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertMembers(ctx context.Context, arg []InsertMembersParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"ledgers", "members"}, []string{"org_id", "uuid", "member_group_uuid", "full_name", "nickname", "active"}, &iteratorForInsertMembers{rows: arg})
 }

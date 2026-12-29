@@ -74,6 +74,11 @@ func TestLedgerEntryReadModel(t *testing.T) {
 		SET status = 'voided', reversed_by_entry_uuid = $1, voided_reason = 'typo', voided_by = 'user_1', voided_at = $2
 		WHERE uuid = $3`, reversalID, now, voidedID)
 
+	groupID, memberID := uuid.New(), uuid.New()
+	exec(`INSERT INTO ledgers.member_groups (uuid, org_id, display_name) VALUES ($1, $2, 'Campus')`, groupID, orgID)
+	exec(`INSERT INTO ledgers.members (uuid, org_id, member_group_uuid, full_name) VALUES ($1, $2, $3, 'Nguyễn An')`, memberID, orgID, groupID)
+	exec(`UPDATE ledgers.ledger_entries SET member_uuid = $1 WHERE uuid = $2`, memberID, normalID)
+
 	kindNormal := domain.EntryKindNormal
 	page, err := shared.NewPageRequest(1, 10)
 	require.NoError(t, err)
@@ -100,6 +105,25 @@ func TestLedgerEntryReadModel(t *testing.T) {
 		assert.Equal(t, "typo", *got.Items[0].VoidedReason)
 		assert.Equal(t, "Tháng 10/2026", got.Items[0].LedgerPeriod.Name)
 		assert.Equal(t, "user_1", got.Items[0].CreatedBy)
+	})
+
+	t.Run("member filter lists and counts only the member's entries", func(t *testing.T) {
+		t.Parallel()
+
+		got, err := readModel.ListLedgerEntries(ctx, orgID, queries.ListLedgerEntries{
+			MemberUUID: &domain.MemberUUID{UUID: common.UUID(memberID)},
+			Page:       page,
+		})
+		require.NoError(t, err)
+
+		assert.Equal(t, 1, got.Page.TotalCount)
+		require.Len(t, got.Items, 1)
+		assert.Equal(t, normalID.String(), got.Items[0].UUID)
+		assert.Equal(t, &queries.MemberRef{UUID: memberID.String(), FullName: "Nguyễn An"}, got.Items[0].Member)
+
+		without, err := readModel.GetLedgerEntry(ctx, orgID, domain.LedgerEntryUUID{UUID: common.UUID(voidedID)})
+		require.NoError(t, err)
+		assert.Nil(t, without.Member)
 	})
 
 	t.Run("without kind both are listed", func(t *testing.T) {

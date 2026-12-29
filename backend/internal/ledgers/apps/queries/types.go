@@ -109,6 +109,7 @@ type LedgerEntryListItem struct {
 	BalanceAfter        decimal.Decimal
 	Category            *CategoryRef
 	Tag                 *CategoryRef
+	Member              *MemberRef // nil when no member is assigned
 	Status              domain.EntryStatus
 	Kind                domain.EntryKind
 	CreatedAt           time.Time
@@ -135,4 +136,31 @@ type LedgerEntryFundSource struct {
 type CategoryRef struct {
 	UUID string
 	Name string
+}
+
+// MemberRef is the member an entry is assigned to.
+type MemberRef struct {
+	UUID     string
+	FullName string
+}
+
+type Member struct {
+	UUID     string
+	FullName string
+	Nickname *string
+	Active   bool
+	Group    MemberGroupRef
+}
+
+type MemberGroup struct {
+	UUID             string
+	DisplayName      string
+	MemberCount      int // active members only
+	TotalMemberCount int // active and inactive members
+}
+
+// MemberGroupRef is the group a member belongs to.
+type MemberGroupRef struct {
+	UUID        string
+	DisplayName string
 }

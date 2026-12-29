@@ -1,5 +1,7 @@
 import { cn } from 'cn';
 
+import { MemberLabel } from '@/entities/members';
+
 import { formatDate } from '@/shared/lib/format-date';
 import { formatNumber } from '@/shared/lib/format-money';
 import { Badge } from '@/shared/ui/shadcn/badge';
@@ -41,6 +43,7 @@ export function LedgersEntriesTable({ scope }: LedgersEntriesTableProps) {
           <TableHead className="text-muted-foreground h-10 pl-4 font-medium">Ngày</TableHead>
           <TableHead className="text-muted-foreground font-medium">Nội dung</TableHead>
           <TableHead className="text-muted-foreground font-medium">Danh mục</TableHead>
+          <TableHead className="text-muted-foreground font-medium">Thành viên</TableHead>
           {isPeriod && (
             <TableHead className="text-muted-foreground font-medium">Nguồn quỹ</TableHead>
           )}
@@ -84,6 +87,13 @@ export function LedgersEntriesTable({ scope }: LedgersEntriesTableProps) {
                   <span>{entry.category?.name ?? '—'}</span>
                   {entry.tag && <TagChip name={entry.tag.name} className="text-muted-foreground" />}
                 </div>
+              </TableCell>
+              <TableCell>
+                {entry.member ? (
+                  <MemberLabel member={entry.member} className="max-w-48" />
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
               </TableCell>
               {isPeriod && (
                 <TableCell>

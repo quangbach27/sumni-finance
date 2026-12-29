@@ -34,6 +34,7 @@ export function toListQuery(
         }
       : { fund_source_uuid: scope.fundSourceUuid }),
     category_uuid: getString(activeFilters, 'categoryUuid'),
+    member_uuid: getString(activeFilters, 'memberUuid'),
     status: getString(activeFilters, 'status') as ListQuery['status'],
     from_date: fromDate ? `${fromDate}T00:00:00${APP_UTC_OFFSET}` : undefined,
     to_date: toDate ? `${toDate}T23:59:59.999${APP_UTC_OFFSET}` : undefined,

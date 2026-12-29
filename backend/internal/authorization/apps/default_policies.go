@@ -13,42 +13,24 @@ import (
 
 // administratorAccess allows every action on every resource.
 func administratorAccess() (domain.Policy, error) {
-	var errs []error
-
-	rules := make([]domain.Rule, 0, len(shared.AllResources()))
-	for _, resource := range shared.AllResources() {
-		rule, err := domain.NewRule(resource, shared.AllActions()...)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-
-		rules = append(rules, rule)
-	}
-
-	if err := errors.Join(errs...); err != nil {
-		return domain.Policy{}, err
-	}
-
-	return domain.NewPolicy("AdministratorAccess", rules...)
+	return allResourcesPolicy("AdministratorAccess", shared.AllActions()...)
 }
 
-// readOnlyAccess allows read on ledger resources and on access grants (so members can
-// see who may write where). Changing grants stays admin-only.
+// readOnlyAccess allows read on every resource, including ones added later. A
+// resource that some roles must not see has to be excluded here. Access grants are
+// readable so members can see who may write where; changing them stays admin-only.
 func readOnlyAccess() (domain.Policy, error) {
-	resources := []shared.Resource{
-		shared.ResourceFundSource,
-		shared.ResourceLedgerPeriod,
-		shared.ResourceLedgerEntry,
-		shared.ResourceLedgerCategory,
-		shared.ResourceAccessGrant,
-	}
+	return allResourcesPolicy("ReadOnlyAccess", shared.ActionRead)
+}
 
+// allResourcesPolicy allows the actions on every resource.
+func allResourcesPolicy(name string, actions ...shared.Action) (domain.Policy, error) {
 	var errs []error
 
+	resources := shared.AllResources()
 	rules := make([]domain.Rule, 0, len(resources))
 	for _, resource := range resources {
-		rule, err := domain.NewRule(resource, shared.ActionRead)
+		rule, err := domain.NewRule(resource, actions...)
 		if err != nil {
 			errs = append(errs, err)
 			continue
@@ -61,7 +43,7 @@ func readOnlyAccess() (domain.Policy, error) {
 		return domain.Policy{}, err
 	}
 
-	return domain.NewPolicy("ReadOnlyAccess", rules...)
+	return domain.NewPolicy(name, rules...)
 }
 
 // defaultRolePolicies maps each role to its baseline policies.

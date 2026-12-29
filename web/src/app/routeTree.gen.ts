@@ -15,6 +15,7 @@ import { Route as CallbackRouteImport } from './routes/callback'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppFundSourcesRouteImport } from './routes/_app/fund-sources'
 import { Route as AppLedgersRouteImport } from './routes/_app/ledgers'
+import { Route as AppMembersRouteImport } from './routes/_app/members'
 import { Route as AppFundSourcesUuidRouteImport } from './routes/_app/fund-sources_.$uuid'
 import { Route as AppLedgersCategoriesRouteImport } from './routes/_app/ledgers_.categories'
 import { Route as AppSettingsRolesRouteImport } from './routes/_app/settings.roles'
@@ -49,6 +50,11 @@ const AppFundSourcesRoute = AppFundSourcesRouteImport.update({
 const AppLedgersRoute = AppLedgersRouteImport.update({
   id: '/ledgers',
   path: '/ledgers',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppMembersRoute = AppMembersRouteImport.update({
+  id: '/members',
+  path: '/members',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppFundSourcesUuidRoute = AppFundSourcesUuidRouteImport.update({
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/fund-sources': typeof AppFundSourcesRoute
   '/ledgers': typeof AppLedgersRoute
+  '/members': typeof AppMembersRoute
   '/fund-sources/$uuid': typeof AppFundSourcesUuidRoute
   '/ledgers/categories': typeof AppLedgersCategoriesRoute
   '/settings/roles': typeof AppSettingsRolesRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/fund-sources': typeof AppFundSourcesRoute
   '/ledgers': typeof AppLedgersRoute
+  '/members': typeof AppMembersRoute
   '/fund-sources/$uuid': typeof AppFundSourcesUuidRoute
   '/ledgers/categories': typeof AppLedgersCategoriesRoute
   '/settings/roles': typeof AppSettingsRolesRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/fund-sources': typeof AppFundSourcesRoute
   '/_app/ledgers': typeof AppLedgersRoute
+  '/_app/members': typeof AppMembersRoute
   '/_app/fund-sources_/$uuid': typeof AppFundSourcesUuidRoute
   '/_app/ledgers_/categories': typeof AppLedgersCategoriesRoute
   '/_app/settings/roles': typeof AppSettingsRolesRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/fund-sources'
     | '/ledgers'
+    | '/members'
     | '/fund-sources/$uuid'
     | '/ledgers/categories'
     | '/settings/roles'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/fund-sources'
     | '/ledgers'
+    | '/members'
     | '/fund-sources/$uuid'
     | '/ledgers/categories'
     | '/settings/roles'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/fund-sources'
     | '/_app/ledgers'
+    | '/_app/members'
     | '/_app/fund-sources_/$uuid'
     | '/_app/ledgers_/categories'
     | '/_app/settings/roles'
@@ -219,6 +231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLedgersRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/members': {
+      id: '/_app/members'
+      path: '/members'
+      fullPath: '/members'
+      preLoaderRoute: typeof AppMembersRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/fund-sources_/$uuid': {
       id: '/_app/fund-sources_/$uuid'
       path: '/fund-sources/$uuid'
@@ -267,6 +286,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppFundSourcesRoute: typeof AppFundSourcesRoute
   AppLedgersRoute: typeof AppLedgersRoute
+  AppMembersRoute: typeof AppMembersRoute
   AppFundSourcesUuidRoute: typeof AppFundSourcesUuidRoute
   AppLedgersCategoriesRoute: typeof AppLedgersCategoriesRoute
   AppSettingsRolesRoute: typeof AppSettingsRolesRoute
@@ -278,6 +298,7 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppFundSourcesRoute: AppFundSourcesRoute,
   AppLedgersRoute: AppLedgersRoute,
+  AppMembersRoute: AppMembersRoute,
   AppFundSourcesUuidRoute: AppFundSourcesUuidRoute,
   AppLedgersCategoriesRoute: AppLedgersCategoriesRoute,
   AppSettingsRolesRoute: AppSettingsRolesRoute,

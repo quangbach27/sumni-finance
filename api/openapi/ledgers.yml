@@ -8,6 +8,8 @@ tags:
   - name: ledger-periods
   - name: categories
   - name: ledger-entries
+  - name: member-groups
+  - name: members
 
 paths:
   /api/v1/fund-sources:
@@ -98,6 +100,13 @@ paths:
           description: A category; also matches entries of its sub-categories (tags).
           schema:
             $ref: "#/components/schemas/CategoryUUID"
+        - name: member_uuid
+          in: query
+          required: false
+          explode: false
+          description: Only entries assigned to this member.
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
         - name: ledger_period_uuid
           in: query
           required: false
@@ -194,12 +203,15 @@ paths:
       operationId: updateLedgerEntry
       summary: Edit a ledger entry
       description: >
-        Changes the description and the category of a posted, normal entry.
+        Changes the description, the category and the member of a posted, normal
+        entry. All of them are replaced: without `member_uuid` the entry has no
+        member afterwards.
         Amount, direction, fund source and date never change, so balances are
         not affected. Only allowed while the entry's period is opened (409
         `period-not-open`). Fails with 400 `ledger-entry-already-voided`,
         `reversal-entry-cannot-be-edited`, `invalid-ledger-entry-edit`
-        (`description-required`, `category-required`) or `category-not-found`.
+        (`description-required`, `category-required`), `category-not-found`, or,
+        when the member changes, `member-not-found` / `member-inactive`.
         Needs `ledger_entry` update on the entry's fund source.
       parameters:
         - name: ledger_entry_uuid
@@ -402,7 +414,9 @@ paths:
         nothing. The fund source must belong to the period. Each entry is
         applied to it (inflow tops up, outflow withdraws) and
         stores the fund source balance before and after. Fails with 409 when the
-        period is not opened.
+        period is not opened, and with 400 `member-not-found` or
+        `member-inactive` when an assigned member can't be used (one detail per
+        entry, `entity_id` = entry index).
       parameters:
         - name: ledger_period_uuid
           in: path
@@ -708,6 +722,304 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /api/v1/member-groups:
+    get:
+      tags: [member-groups]
+      operationId: listMemberGroups
+      summary: List member groups
+      description: >
+        All member groups of the caller's org with their number of active members and
+        of all members, sorted by display name (ignoring case and accents). Needs `member_group`
+        read, which every role has.
+      responses:
+        "200":
+          description: Member groups with their member counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMemberGroupsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags: [member-groups]
+      operationId: createMemberGroups
+      summary: Create member groups
+      description: >
+        Creates all groups or none. Fails with 400 `member-groups-required` when the
+        list is empty, or `invalid-member-groups` with one detail per problem whose
+        `entity_id` is the index of the group. Needs `member_group` create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMemberGroupsRequest"
+      responses:
+        "201":
+          description: Member groups created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMemberGroupsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/member-groups/{member_group_uuid}:
+    patch:
+      tags: [member-groups]
+      operationId: updateMemberGroup
+      summary: Update a member group
+      description: >
+        Changes only the fields that are sent. Fails with 400 `invalid-member-group`
+        (`display-name-required`) or 404 `member-group-not-found`. Needs `member_group` update.
+      parameters:
+        - name: member_group_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberGroupUUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMemberGroupRequest"
+      responses:
+        "204":
+          description: Member group updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members:
+    get:
+      tags: [members]
+      operationId: listMembers
+      summary: List members
+      description: >
+        Members of the caller's org, sorted by full name (ignoring case and
+        accents). Filters are combined. Needs `member` read, which every role has.
+      parameters:
+        - name: member_group_uuid
+          in: query
+          required: false
+          explode: false
+          description: Only members of this group.
+          schema:
+            $ref: "#/components/schemas/MemberGroupUUID"
+        - name: active
+          in: query
+          required: false
+          description: Only active or only inactive members; omit for both.
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          required: false
+          description: Text contained in the full name or nickname, ignoring case and accents.
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: page_size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: A page of members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMembersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      tags: [members]
+      operationId: createMembers
+      summary: Create members
+      description: >
+        Adds active members to existing groups, all or none. Fails with 400
+        `members-required` when the list is empty, `invalid-members`
+        (`full-name-required`, `member-group-required`) or `member-group-not-found`.
+        The `entity_id` of each detail is the index of the member. Needs `member`
+        create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMembersRequest"
+      responses:
+        "201":
+          description: Members created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMembersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members/{member_uuid}:
+    get:
+      tags: [members]
+      operationId: getMember
+      summary: Get a member
+      description: >
+        One member of the caller's org, active or not. Fails with 404
+        `member-not-found`. Needs `member` read, which every role has.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      responses:
+        "200":
+          description: The member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetMemberResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    patch:
+      tags: [members]
+      operationId: updateMember
+      summary: Update a member
+      description: >
+        Changes only the fields that are sent. Fails with 400 `invalid-member`
+        (`full-name-required`, `member-group-required`) or `member-group-not-found`
+        (the new group does not exist), or 404 `member-not-found`. Needs `member`
+        update.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMemberRequest"
+      responses:
+        "204":
+          description: Member updated
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members/{member_uuid}/activate:
+    post:
+      tags: [members]
+      operationId: activateMember
+      summary: Activate a member
+      description: >
+        Marks a member active; succeeds when the member already is. Fails with 404
+        `member-not-found`. Needs `member` update.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      responses:
+        "204":
+          description: Member is active
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/v1/members/{member_uuid}/deactivate:
+    post:
+      tags: [members]
+      operationId: deactivateMember
+      summary: Deactivate a member
+      description: >
+        Marks a member inactive; succeeds when the member already is. Fails with 404
+        `member-not-found`. Needs `member` update.
+      parameters:
+        - name: member_uuid
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MemberUUID"
+      responses:
+        "204":
+          description: Member is inactive
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
 components:
   schemas:
     FundSourceUUID:
@@ -825,6 +1137,15 @@ components:
         name:
           type: string
 
+    LedgerEntryMemberRef:
+      type: object
+      required: [uuid, full_name]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberUUID"
+        full_name:
+          type: string
+
     LedgerEntryDirection:
       type: string
       enum: [inflow, outflow]
@@ -906,6 +1227,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/LedgerEntryCategoryRef"
           description: The sub-category, when the entry has one.
+        member:
+          allOf:
+            - $ref: "#/components/schemas/LedgerEntryMemberRef"
+          description: The member the entry is assigned to, when it has one.
         status:
           $ref: "#/components/schemas/LedgerEntryStatus"
         kind:
@@ -1106,6 +1431,9 @@ components:
         category_uuid:
           description: The most specific category of the entry, i.e. the sub-category (tag) when one is chosen.
           $ref: "#/components/schemas/CategoryUUID"
+        member_uuid:
+          description: The member of the entry; omit to remove it.
+          $ref: "#/components/schemas/MemberUUID"
 
     VoidLedgerEntryRequest:
       type: object
@@ -1258,6 +1586,9 @@ components:
         category_uuid:
           description: The category or sub-category of the entry. Required.
           $ref: "#/components/schemas/CategoryUUID"
+        member_uuid:
+          description: The active member the entry is assigned to. Optional.
+          $ref: "#/components/schemas/MemberUUID"
 
     PostLedgerEntriesRequest:
       type: object
@@ -1419,6 +1750,161 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/ReconcileStatementInput"
+
+    MemberGroupUUID:
+      type: string
+      format: uuid
+      x-go-type: domain.MemberGroupUUID
+      x-go-type-import:
+        path: backend/internal/ledgers/domain
+
+    MemberUUID:
+      type: string
+      format: uuid
+      x-go-type: domain.MemberUUID
+      x-go-type-import:
+        path: backend/internal/ledgers/domain
+
+    MemberGroupInput:
+      type: object
+      required: [display_name]
+      properties:
+        display_name:
+          type: string
+
+    CreateMemberGroupsRequest:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberGroupInput"
+
+    CreateMemberGroupsResponse:
+      type: object
+      required: [member_group_uuids]
+      properties:
+        member_group_uuids:
+          description: In the order of the request groups.
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberGroupUUID"
+
+    UpdateMemberGroupRequest:
+      description: A field that is not sent stays unchanged.
+      type: object
+      properties:
+        display_name:
+          type: string
+
+    MemberGroupListItem:
+      type: object
+      required: [uuid, display_name, member_count, total_member_count]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        display_name:
+          type: string
+        member_count:
+          type: integer
+          description: Number of active members in the group.
+        total_member_count:
+          type: integer
+          description: Number of members in the group, active and inactive.
+
+    ListMemberGroupsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberGroupListItem"
+
+    MemberGroupRef:
+      type: object
+      required: [uuid, display_name]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        display_name:
+          type: string
+
+    MemberListItem:
+      type: object
+      required: [uuid, full_name, active, member_group]
+      properties:
+        uuid:
+          $ref: "#/components/schemas/MemberUUID"
+        full_name:
+          type: string
+        nickname:
+          type: string
+        active:
+          type: boolean
+        member_group:
+          $ref: "#/components/schemas/MemberGroupRef"
+
+    GetMemberResponse:
+      type: object
+      required: [member]
+      properties:
+        member:
+          $ref: "#/components/schemas/MemberListItem"
+
+    ListMembersResponse:
+      type: object
+      required: [items, page_info]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberListItem"
+        page_info:
+          $ref: "#/components/schemas/PageInfo"
+
+    MemberInput:
+      type: object
+      required: [member_group_uuid, full_name]
+      properties:
+        member_group_uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        full_name:
+          type: string
+        nickname:
+          type: string
+
+    CreateMembersRequest:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberInput"
+
+    CreateMembersResponse:
+      type: object
+      required: [member_uuids]
+      properties:
+        member_uuids:
+          description: In the order of the request members.
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberUUID"
+
+    UpdateMemberRequest:
+      description: A field that is not sent stays unchanged.
+      type: object
+      properties:
+        member_group_uuid:
+          $ref: "#/components/schemas/MemberGroupUUID"
+        full_name:
+          type: string
+        nickname:
+          description: An empty string removes the nickname.
+          type: string
 
     ErrorDetail:
       type: object

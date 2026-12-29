@@ -21,7 +21,7 @@ func newEntry(t *testing.T) *domain.LedgerEntry {
 	cat := newID()
 	e, err := domain.NewLedgerEntry(
 		period, fs.UUID(), decimal.NewFromInt(50), shared.DirectionOutflow,
-		"  lunch  ", time.Now().Add(-time.Hour), cat, "  user-1  ",
+		"  lunch  ", time.Now().Add(-time.Hour), cat, nil, "  user-1  ",
 	)
 	require.NoError(t, err)
 
@@ -50,7 +50,7 @@ func TestNewLedgerEntry(t *testing.T) {
 		t.Parallel()
 		_, err := domain.NewLedgerEntry(
 			domain.LedgerPeriodUUID{}, domain.FundSourceUUID{}, decimal.Zero, shared.Direction{},
-			"  ", time.Time{}, domain.CategoryUUID{}, "  ",
+			"  ", time.Time{}, domain.CategoryUUID{}, nil, "  ",
 		)
 		require.Error(t, err)
 	})
@@ -60,7 +60,7 @@ func TestNewLedgerEntry(t *testing.T) {
 		fs := newFundSource(t, 100)
 		_, err := domain.NewLedgerEntry(
 			newPeriodUUID(), fs.UUID(), decimal.NewFromInt(1), shared.DirectionInflow,
-			"lunch", time.Now().Add(-time.Hour), domain.CategoryUUID{}, "user-1",
+			"lunch", time.Now().Add(-time.Hour), domain.CategoryUUID{}, nil, "user-1",
 		)
 		var cerr common.Error
 		require.ErrorAs(t, err, &cerr)
@@ -73,7 +73,7 @@ func TestNewLedgerEntry(t *testing.T) {
 		fs := newFundSource(t, 100)
 		_, err := domain.NewLedgerEntry(
 			newPeriodUUID(), fs.UUID(), decimal.NewFromInt(1), shared.DirectionInflow,
-			"lunch", time.Now().Add(-time.Hour), newID(), " ",
+			"lunch", time.Now().Add(-time.Hour), newID(), nil, " ",
 		)
 		require.Error(t, err)
 		var cerr common.Error
@@ -208,7 +208,7 @@ func TestLedgerEntry_RecordFundSourceSnapshot(t *testing.T) {
 
 		e, err := domain.NewLedgerEntry(
 			period, fs.UUID(), decimal.NewFromInt(30), shared.DirectionOutflow,
-			"lunch", time.Now().Add(-time.Hour), newID(), "user-1",
+			"lunch", time.Now().Add(-time.Hour), newID(), nil, "user-1",
 		)
 		require.NoError(t, err)
 
@@ -230,7 +230,7 @@ func TestLedgerEntry_Edit(t *testing.T) {
 		amount, direction, occurredAt := e.Amount(), e.Direction(), e.OccurredAt()
 		cat := newID()
 
-		require.NoError(t, e.Edit("  dinner  ", cat))
+		require.NoError(t, e.Edit("  dinner  ", cat, nil))
 
 		assert.Equal(t, "dinner", e.Description())
 		assert.Equal(t, cat, e.CategoryUUID())
@@ -244,7 +244,7 @@ func TestLedgerEntry_Edit(t *testing.T) {
 		e := newEntry(t)
 		cat := e.CategoryUUID()
 
-		err := e.Edit("  ", domain.CategoryUUID{})
+		err := e.Edit("  ", domain.CategoryUUID{}, nil)
 		require.Error(t, err)
 		assert.ElementsMatch(t, []string{"description-required", "category-required"}, slugs(t, err))
 		assert.Equal(t, "lunch", e.Description())
@@ -257,7 +257,7 @@ func TestLedgerEntry_Edit(t *testing.T) {
 		_, err := e.Void("r", "u")
 		require.NoError(t, err)
 
-		err = e.Edit("dinner", newID())
+		err = e.Edit("dinner", newID(), nil)
 		require.Error(t, err)
 		assert.Equal(t, "lunch", e.Description())
 	})
@@ -269,8 +269,61 @@ func TestLedgerEntry_Edit(t *testing.T) {
 		require.NoError(t, err)
 
 		desc := rev.Description()
-		err = rev.Edit("dinner", newID())
+		err = rev.Edit("dinner", newID(), nil)
 		require.Error(t, err)
 		assert.Equal(t, desc, rev.Description())
+	})
+}
+
+func TestLedgerEntry_Member(t *testing.T) {
+	t.Parallel()
+
+	newMemberUUID := func() *domain.MemberUUID { return &domain.MemberUUID{UUID: common.NewUUIDv7()} }
+	create := func(member *domain.MemberUUID) (*domain.LedgerEntry, error) {
+		return domain.NewLedgerEntry(
+			newPeriodUUID(), newFundSource(t, 100).UUID(), decimal.NewFromInt(1), shared.DirectionInflow,
+			"lunch", time.Now().Add(-time.Hour), newID(), member, "user-1",
+		)
+	}
+
+	t.Run("is optional", func(t *testing.T) {
+		t.Parallel()
+		e, err := create(nil)
+		require.NoError(t, err)
+		assert.Nil(t, e.MemberUUID())
+	})
+
+	t.Run("an empty uuid is rejected", func(t *testing.T) {
+		t.Parallel()
+		_, err := create(&domain.MemberUUID{})
+		assert.Equal(t, []string{"member-required"}, slugs(t, err))
+
+		member := newMemberUUID()
+		e, err := create(member)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"member-required"}, slugs(t, e.Edit("dinner", newID(), &domain.MemberUUID{})))
+		assert.Equal(t, member, e.MemberUUID())
+	})
+
+	t.Run("edit sets, changes and removes it", func(t *testing.T) {
+		t.Parallel()
+		e, err := create(nil)
+		require.NoError(t, err)
+
+		for _, member := range []*domain.MemberUUID{newMemberUUID(), newMemberUUID(), nil} {
+			require.NoError(t, e.Edit("dinner", newID(), member))
+			assert.Equal(t, member, e.MemberUUID())
+		}
+	})
+
+	t.Run("void copies it to the reversal", func(t *testing.T) {
+		t.Parallel()
+		member := newMemberUUID()
+		e, err := create(member)
+		require.NoError(t, err)
+
+		reversal, err := e.Void("typo", "user-1")
+		require.NoError(t, err)
+		assert.Equal(t, member, reversal.MemberUUID())
 	})
 }

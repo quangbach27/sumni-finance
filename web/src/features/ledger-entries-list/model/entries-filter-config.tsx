@@ -7,6 +7,8 @@ import { type Category, categoryQueries, ledgerQueries } from '@/entities/ledger
 
 import type { FilterConfig } from '@/shared/ui/table-filters';
 
+import { MemberFilter } from '../ui/member-filter';
+
 const SEARCH_FILTER: FilterConfig = {
   type: 'search',
   key: 'search',
@@ -32,6 +34,13 @@ const toCategoryFilter = (categories: Category[]): FilterConfig => ({
   // A category also matches the entries of its tags.
   options: categories.map(({ uuid, name }) => ({ value: uuid, label: name })),
 });
+
+const MEMBER_FILTER: FilterConfig = {
+  type: 'custom',
+  key: 'memberUuid',
+  label: 'Thành viên',
+  render: (props) => <MemberFilter {...props} />,
+};
 
 /*
  * The entries table's filters, one hook per scope. Memoized on the data behind the
@@ -61,6 +70,7 @@ export function usePeriodFilterConfig(periodUuid: string): FilterConfig[] {
       },
       STATUS_FILTER,
       toCategoryFilter(categories),
+      MEMBER_FILTER,
     ],
     [categories, statements],
   );
@@ -76,6 +86,7 @@ export function useFundSourceFilterConfig(): FilterConfig[] {
       { type: 'dateRange', label: 'Thời gian' },
       STATUS_FILTER,
       toCategoryFilter(categories),
+      MEMBER_FILTER,
     ],
     [categories],
   );

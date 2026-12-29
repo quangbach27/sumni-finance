@@ -102,6 +102,28 @@ type CreateFundSourceResponse struct {
 	FundSourceUuid FundSourceUUID `json:"fund_source_uuid"`
 }
 
+// CreateMemberGroupsRequest defines model for CreateMemberGroupsRequest.
+type CreateMemberGroupsRequest struct {
+	Groups []MemberGroupInput `json:"groups"`
+}
+
+// CreateMemberGroupsResponse defines model for CreateMemberGroupsResponse.
+type CreateMemberGroupsResponse struct {
+	// MemberGroupUuids In the order of the request groups.
+	MemberGroupUuids []MemberGroupUUID `json:"member_group_uuids"`
+}
+
+// CreateMembersRequest defines model for CreateMembersRequest.
+type CreateMembersRequest struct {
+	Members []MemberInput `json:"members"`
+}
+
+// CreateMembersResponse defines model for CreateMembersResponse.
+type CreateMembersResponse struct {
+	// MemberUuids In the order of the request members.
+	MemberUuids []MemberUUID `json:"member_uuids"`
+}
+
 // Currency defines model for Currency.
 type Currency = shared.Currency
 
@@ -198,6 +220,11 @@ type GetLedgerPeriodResponse struct {
 	LedgerPeriod LedgerPeriodDetail `json:"ledger_period"`
 }
 
+// GetMemberResponse defines model for GetMemberResponse.
+type GetMemberResponse struct {
+	Member MemberListItem `json:"member"`
+}
+
 // LedgerEntryCategoryRef defines model for LedgerEntryCategoryRef.
 type LedgerEntryCategoryRef struct {
 	Name string       `json:"name"`
@@ -213,6 +240,7 @@ type LedgerEntryInput struct {
 	CategoryUuid CategoryUUID `json:"category_uuid"`
 	Description  string       `json:"description"`
 	Direction    Direction    `json:"direction"`
+	MemberUuid   *MemberUUID  `json:"member_uuid,omitempty"`
 	OccurredAt   time.Time    `json:"occurred_at"`
 }
 
@@ -246,7 +274,10 @@ type LedgerEntryListItem struct {
 		Status LedgerStatus     `json:"status"`
 		Uuid   LedgerPeriodUUID `json:"uuid"`
 	} `json:"ledger_period"`
-	OccurredAt time.Time `json:"occurred_at"`
+
+	// Member The member the entry is assigned to, when it has one.
+	Member     *LedgerEntryMemberRef `json:"member,omitempty"`
+	OccurredAt time.Time             `json:"occurred_at"`
 
 	// ReversedByEntryUuid Set on a voided entry; its reversal entry.
 	ReversedByEntryUuid *openapi_types.UUID `json:"reversed_by_entry_uuid,omitempty"`
@@ -258,6 +289,12 @@ type LedgerEntryListItem struct {
 	VoidedAt     *time.Time              `json:"voided_at,omitempty"`
 	VoidedBy     *string                 `json:"voided_by,omitempty"`
 	VoidedReason *string                 `json:"voided_reason,omitempty"`
+}
+
+// LedgerEntryMemberRef defines model for LedgerEntryMemberRef.
+type LedgerEntryMemberRef struct {
+	FullName string     `json:"full_name"`
+	Uuid     MemberUUID `json:"uuid"`
 }
 
 // LedgerEntryStatus defines model for LedgerEntryStatus.
@@ -360,6 +397,62 @@ type ListLedgerPeriodsResponse struct {
 	PageInfo PageInfo       `json:"page_info"`
 }
 
+// ListMemberGroupsResponse defines model for ListMemberGroupsResponse.
+type ListMemberGroupsResponse struct {
+	Items []MemberGroupListItem `json:"items"`
+}
+
+// ListMembersResponse defines model for ListMembersResponse.
+type ListMembersResponse struct {
+	Items    []MemberListItem `json:"items"`
+	PageInfo PageInfo         `json:"page_info"`
+}
+
+// MemberGroupInput defines model for MemberGroupInput.
+type MemberGroupInput struct {
+	DisplayName string `json:"display_name"`
+}
+
+// MemberGroupListItem defines model for MemberGroupListItem.
+type MemberGroupListItem struct {
+	DisplayName string `json:"display_name"`
+
+	// MemberCount Number of active members in the group.
+	MemberCount int `json:"member_count"`
+
+	// TotalMemberCount Number of members in the group, active and inactive.
+	TotalMemberCount int             `json:"total_member_count"`
+	Uuid             MemberGroupUUID `json:"uuid"`
+}
+
+// MemberGroupRef defines model for MemberGroupRef.
+type MemberGroupRef struct {
+	DisplayName string          `json:"display_name"`
+	Uuid        MemberGroupUUID `json:"uuid"`
+}
+
+// MemberGroupUUID defines model for MemberGroupUUID.
+type MemberGroupUUID = domain.MemberGroupUUID
+
+// MemberInput defines model for MemberInput.
+type MemberInput struct {
+	FullName        string          `json:"full_name"`
+	MemberGroupUuid MemberGroupUUID `json:"member_group_uuid"`
+	Nickname        *string         `json:"nickname,omitempty"`
+}
+
+// MemberListItem defines model for MemberListItem.
+type MemberListItem struct {
+	Active      bool           `json:"active"`
+	FullName    string         `json:"full_name"`
+	MemberGroup MemberGroupRef `json:"member_group"`
+	Nickname    *string        `json:"nickname,omitempty"`
+	Uuid        MemberUUID     `json:"uuid"`
+}
+
+// MemberUUID defines model for MemberUUID.
+type MemberUUID = domain.MemberUUID
+
 // OpenLedgerPeriodRequest defines model for OpenLedgerPeriodRequest.
 type OpenLedgerPeriodRequest struct {
 	CloseDate       time.Time        `json:"close_date"`
@@ -429,6 +522,21 @@ type SubCategoryInput struct {
 type UpdateLedgerEntryRequest struct {
 	CategoryUuid CategoryUUID `json:"category_uuid"`
 	Description  string       `json:"description"`
+	MemberUuid   *MemberUUID  `json:"member_uuid,omitempty"`
+}
+
+// UpdateMemberGroupRequest A field that is not sent stays unchanged.
+type UpdateMemberGroupRequest struct {
+	DisplayName *string `json:"display_name,omitempty"`
+}
+
+// UpdateMemberRequest A field that is not sent stays unchanged.
+type UpdateMemberRequest struct {
+	FullName        *string          `json:"full_name,omitempty"`
+	MemberGroupUuid *MemberGroupUUID `json:"member_group_uuid,omitempty"`
+
+	// Nickname An empty string removes the nickname.
+	Nickname *string `json:"nickname,omitempty"`
 }
 
 // UpsertCategoriesRequest defines model for UpsertCategoriesRequest.
@@ -470,7 +578,10 @@ type ListLedgerEntriesParams struct {
 	FundSourceUuid *FundSourceUUID `form:"fund_source_uuid,omitempty" json:"fund_source_uuid,omitempty"`
 
 	// CategoryUuid A category; also matches entries of its sub-categories (tags).
-	CategoryUuid     *CategoryUUID     `form:"category_uuid,omitempty" json:"category_uuid,omitempty"`
+	CategoryUuid *CategoryUUID `form:"category_uuid,omitempty" json:"category_uuid,omitempty"`
+
+	// MemberUuid Only entries assigned to this member.
+	MemberUuid       *MemberUUID       `form:"member_uuid,omitempty" json:"member_uuid,omitempty"`
 	LedgerPeriodUuid *LedgerPeriodUUID `form:"ledger_period_uuid,omitempty" json:"ledger_period_uuid,omitempty"`
 
 	// FromDate Inclusive lower bound of occurred_at.
@@ -498,6 +609,20 @@ type ListLedgerPeriodsParams struct {
 	Status   *LedgerStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
+// ListMembersParams defines parameters for ListMembers.
+type ListMembersParams struct {
+	// MemberGroupUuid Only members of this group.
+	MemberGroupUuid *MemberGroupUUID `form:"member_group_uuid,omitempty" json:"member_group_uuid,omitempty"`
+
+	// Active Only active or only inactive members; omit for both.
+	Active *bool `form:"active,omitempty" json:"active,omitempty"`
+
+	// Search Text contained in the full name or nickname, ignoring case and accents.
+	Search   *string `form:"search,omitempty" json:"search,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
 // UpsertCategoriesJSONRequestBody defines body for UpsertCategories for application/json ContentType.
 type UpsertCategoriesJSONRequestBody = UpsertCategoriesRequest
 
@@ -521,6 +646,18 @@ type ReopenLedgerPeriodJSONRequestBody = ReopenLedgerPeriodRequest
 
 // ReconcileFundSourceStatementsJSONRequestBody defines body for ReconcileFundSourceStatements for application/json ContentType.
 type ReconcileFundSourceStatementsJSONRequestBody = ReconcileFundSourceStatementsRequest
+
+// CreateMemberGroupsJSONRequestBody defines body for CreateMemberGroups for application/json ContentType.
+type CreateMemberGroupsJSONRequestBody = CreateMemberGroupsRequest
+
+// UpdateMemberGroupJSONRequestBody defines body for UpdateMemberGroup for application/json ContentType.
+type UpdateMemberGroupJSONRequestBody = UpdateMemberGroupRequest
+
+// CreateMembersJSONRequestBody defines body for CreateMembers for application/json ContentType.
+type CreateMembersJSONRequestBody = CreateMembersRequest
+
+// UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
+type UpdateMemberJSONRequestBody = UpdateMemberRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -587,6 +724,33 @@ type ServerInterface interface {
 	// ReconcileFundSourceStatements Reconcile fund source statements
 	// (POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile)
 	ReconcileFundSourceStatements(ctx *echo.Context, ledgerPeriodUuid LedgerPeriodUUID) error
+	// ListMemberGroups List member groups
+	// (GET /api/v1/member-groups)
+	ListMemberGroups(ctx *echo.Context) error
+	// CreateMemberGroups Create member groups
+	// (POST /api/v1/member-groups)
+	CreateMemberGroups(ctx *echo.Context) error
+	// UpdateMemberGroup Update a member group
+	// (PATCH /api/v1/member-groups/{member_group_uuid})
+	UpdateMemberGroup(ctx *echo.Context, memberGroupUuid MemberGroupUUID) error
+	// ListMembers List members
+	// (GET /api/v1/members)
+	ListMembers(ctx *echo.Context, params ListMembersParams) error
+	// CreateMembers Create members
+	// (POST /api/v1/members)
+	CreateMembers(ctx *echo.Context) error
+	// GetMember Get a member
+	// (GET /api/v1/members/{member_uuid})
+	GetMember(ctx *echo.Context, memberUuid MemberUUID) error
+	// UpdateMember Update a member
+	// (PATCH /api/v1/members/{member_uuid})
+	UpdateMember(ctx *echo.Context, memberUuid MemberUUID) error
+	// ActivateMember Activate a member
+	// (POST /api/v1/members/{member_uuid}/activate)
+	ActivateMember(ctx *echo.Context, memberUuid MemberUUID) error
+	// DeactivateMember Deactivate a member
+	// (POST /api/v1/members/{member_uuid}/deactivate)
+	DeactivateMember(ctx *echo.Context, memberUuid MemberUUID) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -664,6 +828,13 @@ func (w *ServerInterfaceWrapper) ListLedgerEntries(ctx *echo.Context) error {
 	err = runtime.BindQueryParameterWithOptions("form", false, false, "category_uuid", ctx.QueryParams(), &params.CategoryUuid, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter category_uuid: %s", err))
+	}
+
+	// ------------- Optional query parameter "member_uuid" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "member_uuid", ctx.QueryParams(), &params.MemberUuid, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_uuid: %s", err))
 	}
 
 	// ------------- Optional query parameter "ledger_period_uuid" -------------
@@ -962,6 +1133,159 @@ func (w *ServerInterfaceWrapper) ReconcileFundSourceStatements(ctx *echo.Context
 	return err
 }
 
+// ListMemberGroups converts echo context to params.
+func (w *ServerInterfaceWrapper) ListMemberGroups(ctx *echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListMemberGroups(ctx)
+	return err
+}
+
+// CreateMemberGroups converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateMemberGroups(ctx *echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateMemberGroups(ctx)
+	return err
+}
+
+// UpdateMemberGroup converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateMemberGroup(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "member_group_uuid" -------------
+	var memberGroupUuid MemberGroupUUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_group_uuid", ctx.Param("member_group_uuid"), &memberGroupUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_group_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateMemberGroup(ctx, memberGroupUuid)
+	return err
+}
+
+// ListMembers converts echo context to params.
+func (w *ServerInterfaceWrapper) ListMembers(ctx *echo.Context) error {
+	var err error
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMembersParams
+	// ------------- Optional query parameter "member_group_uuid" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "member_group_uuid", ctx.QueryParams(), &params.MemberGroupUuid, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_group_uuid: %s", err))
+	}
+
+	// ------------- Optional query parameter "active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "active", ctx.QueryParams(), &params.Active, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter active: %s", err))
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", ctx.QueryParams(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter search: %s", err))
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", ctx.QueryParams(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter page: %s", err))
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", ctx.QueryParams(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter page_size: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListMembers(ctx, params)
+	return err
+}
+
+// CreateMembers converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateMembers(ctx *echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateMembers(ctx)
+	return err
+}
+
+// GetMember converts echo context to params.
+func (w *ServerInterfaceWrapper) GetMember(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "member_uuid" -------------
+	var memberUuid MemberUUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_uuid", ctx.Param("member_uuid"), &memberUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetMember(ctx, memberUuid)
+	return err
+}
+
+// UpdateMember converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateMember(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "member_uuid" -------------
+	var memberUuid MemberUUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_uuid", ctx.Param("member_uuid"), &memberUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateMember(ctx, memberUuid)
+	return err
+}
+
+// ActivateMember converts echo context to params.
+func (w *ServerInterfaceWrapper) ActivateMember(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "member_uuid" -------------
+	var memberUuid MemberUUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_uuid", ctx.Param("member_uuid"), &memberUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ActivateMember(ctx, memberUuid)
+	return err
+}
+
+// DeactivateMember converts echo context to params.
+func (w *ServerInterfaceWrapper) DeactivateMember(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "member_uuid" -------------
+	var memberUuid MemberUUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "member_uuid", ctx.Param("member_uuid"), &memberUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter member_uuid: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeactivateMember(ctx, memberUuid)
+	return err
+}
+
 // This is a simple interface which specifies echo.Route addition functions which
 // are present on both echo.Echo and echo.Group, since we want to allow using
 // either of them for path registration
@@ -1030,6 +1354,15 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/api/v1/ledger-periods/:ledger_period_uuid/statements", wrapper.ListFundSourceStatements, options.OperationMiddlewares["listFundSourceStatements"]...)
 	router.POST(options.BaseURL+"/api/v1/ledger-periods/:ledger_period_uuid/statements/reconcile", wrapper.ReconcileFundSourceStatements, options.OperationMiddlewares["reconcileFundSourceStatements"]...)
 	router.POST(options.BaseURL+"/api/v1/ledger-periods/:ledger_period_uuid/reconcile", wrapper.ReconcileLedgerPeriod, options.OperationMiddlewares["reconcileLedgerPeriod"]...)
+	router.GET(options.BaseURL+"/api/v1/member-groups", wrapper.ListMemberGroups, options.OperationMiddlewares["listMemberGroups"]...)
+	router.POST(options.BaseURL+"/api/v1/member-groups", wrapper.CreateMemberGroups, options.OperationMiddlewares["createMemberGroups"]...)
+	router.PATCH(options.BaseURL+"/api/v1/member-groups/:member_group_uuid", wrapper.UpdateMemberGroup, options.OperationMiddlewares["updateMemberGroup"]...)
+	router.GET(options.BaseURL+"/api/v1/members", wrapper.ListMembers, options.OperationMiddlewares["listMembers"]...)
+	router.POST(options.BaseURL+"/api/v1/members", wrapper.CreateMembers, options.OperationMiddlewares["createMembers"]...)
+	router.GET(options.BaseURL+"/api/v1/members/:member_uuid", wrapper.GetMember, options.OperationMiddlewares["getMember"]...)
+	router.PATCH(options.BaseURL+"/api/v1/members/:member_uuid", wrapper.UpdateMember, options.OperationMiddlewares["updateMember"]...)
+	router.POST(options.BaseURL+"/api/v1/members/:member_uuid/activate", wrapper.ActivateMember, options.OperationMiddlewares["activateMember"]...)
+	router.POST(options.BaseURL+"/api/v1/members/:member_uuid/deactivate", wrapper.DeactivateMember, options.OperationMiddlewares["deactivateMember"]...)
 
 }
 
@@ -2663,6 +2996,759 @@ func (response ReconcileFundSourceStatements500JSONResponse) VisitReconcileFundS
 	return err
 }
 
+type ListMemberGroupsRequestObject struct {
+}
+
+type ListMemberGroupsResponseObject interface {
+	VisitListMemberGroupsResponse(w http.ResponseWriter) error
+}
+
+type ListMemberGroups200JSONResponse ListMemberGroupsResponse
+
+func (response ListMemberGroups200JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberGroups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMemberGroups401JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberGroups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListMemberGroups403JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMemberGroups500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ListMemberGroups500JSONResponse) VisitListMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemberGroupsRequestObject struct {
+	Body *CreateMemberGroupsJSONRequestBody
+}
+
+type CreateMemberGroupsResponseObject interface {
+	VisitCreateMemberGroupsResponse(w http.ResponseWriter) error
+}
+
+type CreateMemberGroups201JSONResponse CreateMemberGroupsResponse
+
+func (response CreateMemberGroups201JSONResponse) VisitCreateMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemberGroups400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateMemberGroups400JSONResponse) VisitCreateMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemberGroups401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateMemberGroups401JSONResponse) VisitCreateMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemberGroups403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateMemberGroups403JSONResponse) VisitCreateMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemberGroups500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response CreateMemberGroups500JSONResponse) VisitCreateMemberGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberGroupRequestObject struct {
+	MemberGroupUuid MemberGroupUUID `json:"member_group_uuid"`
+	Body            *UpdateMemberGroupJSONRequestBody
+}
+
+type UpdateMemberGroupResponseObject interface {
+	VisitUpdateMemberGroupResponse(w http.ResponseWriter) error
+}
+
+type UpdateMemberGroup204Response struct {
+}
+
+func (response UpdateMemberGroup204Response) VisitUpdateMemberGroupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateMemberGroup400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateMemberGroup400JSONResponse) VisitUpdateMemberGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberGroup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateMemberGroup401JSONResponse) VisitUpdateMemberGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberGroup403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateMemberGroup403JSONResponse) VisitUpdateMemberGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberGroup404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateMemberGroup404JSONResponse) VisitUpdateMemberGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberGroup500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response UpdateMemberGroup500JSONResponse) VisitUpdateMemberGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembersRequestObject struct {
+	Params ListMembersParams
+}
+
+type ListMembersResponseObject interface {
+	VisitListMembersResponse(w http.ResponseWriter) error
+}
+
+type ListMembers200JSONResponse ListMembersResponse
+
+func (response ListMembers200JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListMembers400JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMembers401JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListMembers403JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembers500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ListMembers500JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMembersRequestObject struct {
+	Body *CreateMembersJSONRequestBody
+}
+
+type CreateMembersResponseObject interface {
+	VisitCreateMembersResponse(w http.ResponseWriter) error
+}
+
+type CreateMembers201JSONResponse CreateMembersResponse
+
+func (response CreateMembers201JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMembers400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateMembers400JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMembers401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateMembers401JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMembers403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response CreateMembers403JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMembers500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response CreateMembers500JSONResponse) VisitCreateMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMemberRequestObject struct {
+	MemberUuid MemberUUID `json:"member_uuid"`
+}
+
+type GetMemberResponseObject interface {
+	VisitGetMemberResponse(w http.ResponseWriter) error
+}
+
+type GetMember200JSONResponse GetMemberResponse
+
+func (response GetMember200JSONResponse) VisitGetMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetMember400JSONResponse) VisitGetMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMember401JSONResponse) VisitGetMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetMember403JSONResponse) VisitGetMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetMember404JSONResponse) VisitGetMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMember500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response GetMember500JSONResponse) VisitGetMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberRequestObject struct {
+	MemberUuid MemberUUID `json:"member_uuid"`
+	Body       *UpdateMemberJSONRequestBody
+}
+
+type UpdateMemberResponseObject interface {
+	VisitUpdateMemberResponse(w http.ResponseWriter) error
+}
+
+type UpdateMember204Response struct {
+}
+
+func (response UpdateMember204Response) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateMember400JSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateMember401JSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateMember403JSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UpdateMember404JSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMember500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response UpdateMember500JSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMemberRequestObject struct {
+	MemberUuid MemberUUID `json:"member_uuid"`
+}
+
+type ActivateMemberResponseObject interface {
+	VisitActivateMemberResponse(w http.ResponseWriter) error
+}
+
+type ActivateMember204Response struct {
+}
+
+func (response ActivateMember204Response) VisitActivateMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ActivateMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ActivateMember400JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ActivateMember401JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ActivateMember403JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ActivateMember404JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateMember500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ActivateMember500JSONResponse) VisitActivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMemberRequestObject struct {
+	MemberUuid MemberUUID `json:"member_uuid"`
+}
+
+type DeactivateMemberResponseObject interface {
+	VisitDeactivateMemberResponse(w http.ResponseWriter) error
+}
+
+type DeactivateMember204Response struct {
+}
+
+func (response DeactivateMember204Response) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeactivateMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeactivateMember400JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeactivateMember401JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response DeactivateMember403JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeactivateMember404JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeactivateMember500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response DeactivateMember500JSONResponse) VisitDeactivateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListCategories List all categories
@@ -2728,6 +3814,33 @@ type StrictServerInterface interface {
 	// ReconcileFundSourceStatements Reconcile fund source statements
 	// (POST /api/v1/ledger-periods/{ledger_period_uuid}/statements/reconcile)
 	ReconcileFundSourceStatements(ctx context.Context, request ReconcileFundSourceStatementsRequestObject) (ReconcileFundSourceStatementsResponseObject, error)
+	// ListMemberGroups List member groups
+	// (GET /api/v1/member-groups)
+	ListMemberGroups(ctx context.Context, request ListMemberGroupsRequestObject) (ListMemberGroupsResponseObject, error)
+	// CreateMemberGroups Create member groups
+	// (POST /api/v1/member-groups)
+	CreateMemberGroups(ctx context.Context, request CreateMemberGroupsRequestObject) (CreateMemberGroupsResponseObject, error)
+	// UpdateMemberGroup Update a member group
+	// (PATCH /api/v1/member-groups/{member_group_uuid})
+	UpdateMemberGroup(ctx context.Context, request UpdateMemberGroupRequestObject) (UpdateMemberGroupResponseObject, error)
+	// ListMembers List members
+	// (GET /api/v1/members)
+	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
+	// CreateMembers Create members
+	// (POST /api/v1/members)
+	CreateMembers(ctx context.Context, request CreateMembersRequestObject) (CreateMembersResponseObject, error)
+	// GetMember Get a member
+	// (GET /api/v1/members/{member_uuid})
+	GetMember(ctx context.Context, request GetMemberRequestObject) (GetMemberResponseObject, error)
+	// UpdateMember Update a member
+	// (PATCH /api/v1/members/{member_uuid})
+	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
+	// ActivateMember Activate a member
+	// (POST /api/v1/members/{member_uuid}/activate)
+	ActivateMember(ctx context.Context, request ActivateMemberRequestObject) (ActivateMemberResponseObject, error)
+	// DeactivateMember Deactivate a member
+	// (POST /api/v1/members/{member_uuid}/deactivate)
+	DeactivateMember(ctx context.Context, request DeactivateMemberRequestObject) (DeactivateMemberResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx *echo.Context, request any) (any, error)
@@ -3433,6 +4546,317 @@ func (sh *strictHandler) ReconcileFundSourceStatements(ctx *echo.Context, ledger
 		return err
 	} else if validResponse, ok := response.(ReconcileFundSourceStatementsResponseObject); ok {
 		return validResponse.VisitReconcileFundSourceStatementsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ListMemberGroups operation middleware
+func (sh *strictHandler) ListMemberGroups(ctx *echo.Context) error {
+	var request ListMemberGroupsRequestObject
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMemberGroups(ctx.Request().Context(), request.(ListMemberGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMemberGroups")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListMemberGroupsResponseObject); ok {
+		return validResponse.VisitListMemberGroupsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// CreateMemberGroups operation middleware
+func (sh *strictHandler) CreateMemberGroups(ctx *echo.Context) error {
+	var request CreateMemberGroupsRequestObject
+
+	var body CreateMemberGroupsJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateMemberGroups(ctx.Request().Context(), request.(CreateMemberGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMemberGroups")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(CreateMemberGroupsResponseObject); ok {
+		return validResponse.VisitCreateMemberGroupsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// UpdateMemberGroup operation middleware
+func (sh *strictHandler) UpdateMemberGroup(ctx *echo.Context, memberGroupUuid MemberGroupUUID) error {
+	var request UpdateMemberGroupRequestObject
+
+	request.MemberGroupUuid = memberGroupUuid
+
+	var body UpdateMemberGroupJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateMemberGroup(ctx.Request().Context(), request.(UpdateMemberGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMemberGroup")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(UpdateMemberGroupResponseObject); ok {
+		return validResponse.VisitUpdateMemberGroupResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ListMembers operation middleware
+func (sh *strictHandler) ListMembers(ctx *echo.Context, params ListMembersParams) error {
+	var request ListMembersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMembers(ctx.Request().Context(), request.(ListMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMembers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListMembersResponseObject); ok {
+		return validResponse.VisitListMembersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// CreateMembers operation middleware
+func (sh *strictHandler) CreateMembers(ctx *echo.Context) error {
+	var request CreateMembersRequestObject
+
+	var body CreateMembersJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateMembers(ctx.Request().Context(), request.(CreateMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMembers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(CreateMembersResponseObject); ok {
+		return validResponse.VisitCreateMembersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetMember operation middleware
+func (sh *strictHandler) GetMember(ctx *echo.Context, memberUuid MemberUUID) error {
+	var request GetMemberRequestObject
+
+	request.MemberUuid = memberUuid
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMember(ctx.Request().Context(), request.(GetMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetMemberResponseObject); ok {
+		return validResponse.VisitGetMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// UpdateMember operation middleware
+func (sh *strictHandler) UpdateMember(ctx *echo.Context, memberUuid MemberUUID) error {
+	var request UpdateMemberRequestObject
+
+	request.MemberUuid = memberUuid
+
+	var body UpdateMemberJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateMember(ctx.Request().Context(), request.(UpdateMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(UpdateMemberResponseObject); ok {
+		return validResponse.VisitUpdateMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ActivateMember operation middleware
+func (sh *strictHandler) ActivateMember(ctx *echo.Context, memberUuid MemberUUID) error {
+	var request ActivateMemberRequestObject
+
+	request.MemberUuid = memberUuid
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ActivateMember(ctx.Request().Context(), request.(ActivateMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActivateMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ActivateMemberResponseObject); ok {
+		return validResponse.VisitActivateMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// DeactivateMember operation middleware
+func (sh *strictHandler) DeactivateMember(ctx *echo.Context, memberUuid MemberUUID) error {
+	var request DeactivateMemberRequestObject
+
+	request.MemberUuid = memberUuid
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeactivateMember(ctx.Request().Context(), request.(DeactivateMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeactivateMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(DeactivateMemberResponseObject); ok {
+		return validResponse.VisitDeactivateMemberResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

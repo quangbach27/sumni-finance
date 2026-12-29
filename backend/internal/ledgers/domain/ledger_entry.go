@@ -55,6 +55,7 @@ type LedgerEntry struct {
 	occurredAt  time.Time
 
 	categoryUUID CategoryUUID
+	memberUUID   *MemberUUID // optional
 
 	// fund source balance around this entry, recorded when the entry is
 	// applied to the fund source
@@ -83,6 +84,7 @@ func NewLedgerEntry(
 	description string,
 	occurredAt time.Time,
 	categoryUUID CategoryUUID,
+	memberUUID *MemberUUID,
 	createdBy string,
 ) (*LedgerEntry, error) {
 	description = strings.TrimSpace(description)
@@ -118,6 +120,9 @@ func NewLedgerEntry(
 	if categoryUUID.IsZero() {
 		add("category-required", "category is required")
 	}
+	if memberUUID != nil && memberUUID.IsZero() {
+		add("member-required", "member uuid can't be empty")
+	}
 	if createdBy == "" {
 		add("created-by-required", "created by is required")
 	}
@@ -134,6 +139,7 @@ func NewLedgerEntry(
 		description:      description,
 		occurredAt:       occurredAt,
 		categoryUUID:     categoryUUID,
+		memberUUID:       memberUUID,
 		status:           EntryStatusPosted,
 		kind:             EntryKindNormal,
 		createdBy:        createdBy,
@@ -148,6 +154,7 @@ func (e *LedgerEntry) Direction() shared.Direction         { return e.direction 
 func (e *LedgerEntry) Description() string                 { return e.description }
 func (e *LedgerEntry) OccurredAt() time.Time               { return e.occurredAt }
 func (e *LedgerEntry) CategoryUUID() CategoryUUID          { return e.categoryUUID }
+func (e *LedgerEntry) MemberUUID() *MemberUUID             { return e.memberUUID }
 func (e *LedgerEntry) Status() EntryStatus                 { return e.status }
 func (e *LedgerEntry) Kind() EntryKind                     { return e.kind }
 func (e *LedgerEntry) ReversedByEntryID() *LedgerEntryUUID { return e.reversedByEntryID }
@@ -235,6 +242,7 @@ func (e *LedgerEntry) Void(reason, voidedBy string) (*LedgerEntry, error) {
 		description:      "Reversal of " + originalUUID.String(),
 		occurredAt:       now,
 		categoryUUID:     e.categoryUUID,
+		memberUUID:       e.memberUUID,
 		status:           EntryStatusPosted,
 		kind:             EntryKindReversal,
 		createdBy:        voidedBy,
@@ -250,11 +258,12 @@ func (e *LedgerEntry) Void(reason, voidedBy string) (*LedgerEntry, error) {
 	return reversal, nil
 }
 
-// Edit changes the description and the category of a posted, normal entry.
+// Edit changes the description, the category and the member (nil = none) of a
+// posted, normal entry.
 // Amount, direction, fund source and date never change, so balances are not
 // affected. Whether the entry's period accepts changes is the caller's check.
 // On error the entry is left unchanged.
-func (e *LedgerEntry) Edit(description string, categoryUUID CategoryUUID) error {
+func (e *LedgerEntry) Edit(description string, categoryUUID CategoryUUID, memberUUID *MemberUUID) error {
 	description = strings.TrimSpace(description)
 
 	if e.IsVoided() {
@@ -279,12 +288,20 @@ func (e *LedgerEntry) Edit(description string, categoryUUID CategoryUUID) error 
 			Message:    "category is required",
 		})
 	}
+	if memberUUID != nil && memberUUID.IsZero() {
+		errDetails = append(errDetails, common.ErrorDetails{
+			EntityType: "LedgerEntry",
+			ErrorSlug:  "member-required",
+			Message:    "member uuid can't be empty",
+		})
+	}
 	if len(errDetails) > 0 {
 		return common.NewInvalidInputError("invalid-ledger-entry-edit", "invalid ledger entry edit").WithDetails(errDetails)
 	}
 
 	e.description = description
 	e.categoryUUID = categoryUUID
+	e.memberUUID = memberUUID
 
 	return nil
 }

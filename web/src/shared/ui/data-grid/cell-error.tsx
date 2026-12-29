@@ -5,39 +5,45 @@ import type { CellComponent, CellProps, Column } from 'react-datasheet-grid';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/shadcn/tooltip';
 
-import type { DraftRow } from '../model/draft-row';
-import type { RowErrors } from '../model/schema';
-
 import { areCellPropsEqual } from './cell-props-equal';
 
 type RowWithId = { id: string };
 
+/** Message of each invalid field (the grid column) of a row. */
+type RowErrors = Partial<Record<string, string>>;
+
 export const RowErrorsContext = createContext<ReadonlyMap<string, RowErrors>>(new Map());
 
 /** Whether both maps hold the same message for every row and field. */
-export function areRowErrorsEqual(
-  a: ReadonlyMap<string, RowErrors>,
-  b: ReadonlyMap<string, RowErrors>,
-) {
+function areRowErrorsEqual(a: ReadonlyMap<string, RowErrors>, b: ReadonlyMap<string, RowErrors>) {
   if (a.size !== b.size) return false;
   for (const [id, errorsA] of a) {
     const errorsB = b.get(id);
     if (!errorsB) return false;
-    const fields = Object.keys(errorsA) as (keyof RowErrors)[];
+    const fields = Object.keys(errorsA);
     if (fields.length !== Object.keys(errorsB).length) return false;
     if (fields.some((field) => errorsA[field] !== errorsB[field])) return false;
   }
   return true;
 }
 
+/**
+ * Keeps the previous map while the errors are the same. Every edit builds a new map, which
+ * would re-render every cell reading `RowErrorsContext` on each keystroke.
+ */
+export function useStableRowErrors<T extends ReadonlyMap<string, RowErrors>>(rowErrors: T): T {
+  const [stable, setStable] = useState(rowErrors);
+  if (stable === rowErrors || areRowErrorsEqual(stable, rowErrors)) return stable;
+
+  setStable(rowErrors);
+  return rowErrors;
+}
+
 // Wrapped components must keep a stable identity, or the grid would remount
 // (and unfocus) cells whenever the errors change.
-const cache = new WeakMap<object, Map<keyof DraftRow, CellComponent>>();
+const cache = new WeakMap<object, Map<string, CellComponent>>();
 
-function createCellWithError<T extends RowWithId, C>(
-  Cell: CellComponent<T, C>,
-  field: keyof DraftRow,
-) {
+function createCellWithError<T extends RowWithId, C>(Cell: CellComponent<T, C>, field: string) {
   function CellWithError(props: CellProps<T, C>) {
     const message = useContext(RowErrorsContext).get(props.rowData.id)?.[field];
     const [hovered, setHovered] = useState(false);
@@ -55,7 +61,8 @@ function createCellWithError<T extends RowWithId, C>(
       >
         <Cell {...props} />
         {message && (
-          <Tooltip open={hovered || props.active}>
+          // Not hoverable: it covers the cell above, which must stay clickable.
+          <Tooltip open={hovered || props.active} disableHoverablePopup>
             <TooltipTrigger render={<span className="pointer-events-none absolute inset-0" />} />
             <TooltipContent side="top" className="bg-destructive text-muted">
               {message}
@@ -70,7 +77,7 @@ function createCellWithError<T extends RowWithId, C>(
 
 function withCellError<T extends RowWithId, C>(
   Cell: CellComponent<T, C>,
-  field: keyof DraftRow,
+  field: string,
 ): CellComponent<T, C> {
   let byField = cache.get(Cell);
   if (!byField) {
@@ -88,7 +95,7 @@ function withCellError<T extends RowWithId, C>(
 /** Shows the cell's validation message in a tooltip while it is hovered or selected. */
 export function withErrorTooltip<T extends RowWithId, C>(
   column: Partial<Column<T, C>>,
-  field: keyof DraftRow,
+  field: string,
 ): Partial<Column<T, C>> {
   return column.component
     ? { ...column, component: withCellError(column.component, field) }

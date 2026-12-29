@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 
 import { MemberName } from '@/entities/identities';
 import { ledgerEntryQueries } from '@/entities/ledgers';
+import { MemberLabel } from '@/entities/members';
 
 import { formatDateTime } from '@/shared/lib/format-date';
 
@@ -31,6 +32,11 @@ export function ReversalEntryFields({
       </DetailItem>
       <DetailItem label="Nguồn quỹ">{fundSourceLabel}</DetailItem>
       <DetailItem label="Danh mục">{reversal.category?.name ?? '—'}</DetailItem>
+      {reversal.member && (
+        <DetailItem label="Thành viên" className="col-span-2">
+          <MemberLabel member={reversal.member} />
+        </DetailItem>
+      )}
       <DetailItem label="Người ghi">
         <MemberName userId={reversal.createdBy} />
       </DetailItem>

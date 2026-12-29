@@ -27,6 +27,7 @@ WHERE e.org_id = $1
   AND ($6::text IS NULL OR e.kind = $6::text)
   AND ($7::text IS NULL OR e.status = $7::text)
   AND ($8::uuid IS NULL OR c.uuid = $8::uuid OR c.parent_uuid = $8::uuid)
+  AND ($9::uuid IS NULL OR e.member_uuid = $9::uuid)
 `
 
 type CountLedgerEntriesParams struct {
@@ -38,6 +39,7 @@ type CountLedgerEntriesParams struct {
 	Kind             *string
 	Status           *string
 	CategoryUuid     *golang_common.UUID
+	MemberUuid       *golang_common.UUID
 }
 
 // Same predicate order as ListLedgerEntries.
@@ -51,6 +53,7 @@ func (q *Queries) CountLedgerEntries(ctx context.Context, arg CountLedgerEntries
 		arg.Kind,
 		arg.Status,
 		arg.CategoryUuid,
+		arg.MemberUuid,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -80,7 +83,7 @@ func (q *Queries) GetLatestLedgerEntryOccurredAt(ctx context.Context, arg GetLat
 
 const getLedgerEntry = `-- name: GetLedgerEntry :one
 SELECT
-    e.uuid, e.org_id, e.ledger_period_uuid, e.fund_source_uuid, e.amount, e.direction, e.description, e.occurred_at, e.category_uuid, e.fs_balance_before, e.fs_balance_after, e.status, e.kind, e.reversed_by_entry_uuid, e.voided_reason, e.voided_by, e.voided_at, e.created_by, e.created_at,
+    e.uuid, e.org_id, e.ledger_period_uuid, e.fund_source_uuid, e.amount, e.direction, e.description, e.occurred_at, e.category_uuid, e.fs_balance_before, e.fs_balance_after, e.status, e.kind, e.reversed_by_entry_uuid, e.voided_reason, e.voided_by, e.voided_at, e.created_by, e.created_at, e.member_uuid,
     fs.name AS fund_source_name,
     fs.bank_code AS fund_source_bank_code,
     fs.account_number AS fund_source_account_number,
@@ -88,12 +91,14 @@ SELECT
     lp.status AS period_status,
     c.name AS entry_category_name,
     c.parent_uuid AS parent_category_uuid,
-    p.name AS parent_category_name
+    p.name AS parent_category_name,
+    m.full_name AS member_full_name
 FROM ledgers.ledger_entries e
 JOIN ledgers.fund_sources fs ON fs.uuid = e.fund_source_uuid
 JOIN ledgers.ledger_periods lp ON lp.uuid = e.ledger_period_uuid
 JOIN ledgers.categories c ON c.uuid = e.category_uuid
 LEFT JOIN ledgers.categories p ON p.uuid = c.parent_uuid
+LEFT JOIN ledgers.members m ON m.uuid = e.member_uuid
 WHERE e.org_id = $1
   AND e.uuid = $2
 `
@@ -123,6 +128,7 @@ type GetLedgerEntryRow struct {
 	VoidedAt                *time.Time
 	CreatedBy               string
 	CreatedAt               time.Time
+	MemberUuid              *domain.MemberUUID
 	FundSourceName          string
 	FundSourceBankCode      *string
 	FundSourceAccountNumber *string
@@ -131,6 +137,7 @@ type GetLedgerEntryRow struct {
 	EntryCategoryName       string
 	ParentCategoryUuid      *domain.CategoryUUID
 	ParentCategoryName      *string
+	MemberFullName          *string
 }
 
 func (q *Queries) GetLedgerEntry(ctx context.Context, arg GetLedgerEntryParams) (GetLedgerEntryRow, error) {
@@ -156,6 +163,7 @@ func (q *Queries) GetLedgerEntry(ctx context.Context, arg GetLedgerEntryParams) 
 		&i.VoidedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.MemberUuid,
 		&i.FundSourceName,
 		&i.FundSourceBankCode,
 		&i.FundSourceAccountNumber,
@@ -164,12 +172,13 @@ func (q *Queries) GetLedgerEntry(ctx context.Context, arg GetLedgerEntryParams) 
 		&i.EntryCategoryName,
 		&i.ParentCategoryUuid,
 		&i.ParentCategoryName,
+		&i.MemberFullName,
 	)
 	return i, err
 }
 
 const getLedgerEntryByUUID = `-- name: GetLedgerEntryByUUID :one
-SELECT uuid, org_id, ledger_period_uuid, fund_source_uuid, amount, direction, description, occurred_at, category_uuid, fs_balance_before, fs_balance_after, status, kind, reversed_by_entry_uuid, voided_reason, voided_by, voided_at, created_by, created_at
+SELECT uuid, org_id, ledger_period_uuid, fund_source_uuid, amount, direction, description, occurred_at, category_uuid, fs_balance_before, fs_balance_after, status, kind, reversed_by_entry_uuid, voided_reason, voided_by, voided_at, created_by, created_at, member_uuid
 FROM ledgers.ledger_entries
 WHERE org_id = $1
   AND uuid = $2
@@ -203,6 +212,7 @@ func (q *Queries) GetLedgerEntryByUUID(ctx context.Context, arg GetLedgerEntryBy
 		&i.VoidedAt,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.MemberUuid,
 	)
 	return i, err
 }
@@ -217,6 +227,7 @@ type InsertLedgerEntriesParams struct {
 	Description      string
 	OccurredAt       time.Time
 	CategoryUuid     domain.CategoryUUID
+	MemberUuid       *domain.MemberUUID
 	FsBalanceBefore  decimal.Decimal
 	FsBalanceAfter   decimal.Decimal
 	Status           domain.EntryStatus
@@ -226,7 +237,7 @@ type InsertLedgerEntriesParams struct {
 
 const listLedgerEntries = `-- name: ListLedgerEntries :many
 SELECT
-    e.uuid, e.org_id, e.ledger_period_uuid, e.fund_source_uuid, e.amount, e.direction, e.description, e.occurred_at, e.category_uuid, e.fs_balance_before, e.fs_balance_after, e.status, e.kind, e.reversed_by_entry_uuid, e.voided_reason, e.voided_by, e.voided_at, e.created_by, e.created_at,
+    e.uuid, e.org_id, e.ledger_period_uuid, e.fund_source_uuid, e.amount, e.direction, e.description, e.occurred_at, e.category_uuid, e.fs_balance_before, e.fs_balance_after, e.status, e.kind, e.reversed_by_entry_uuid, e.voided_reason, e.voided_by, e.voided_at, e.created_by, e.created_at, e.member_uuid,
     fs.name AS fund_source_name,
     fs.bank_code AS fund_source_bank_code,
     fs.account_number AS fund_source_account_number,
@@ -234,12 +245,14 @@ SELECT
     lp.status AS period_status,
     c.name AS entry_category_name,
     c.parent_uuid AS parent_category_uuid,
-    p.name AS parent_category_name
+    p.name AS parent_category_name,
+    m.full_name AS member_full_name
 FROM ledgers.ledger_entries e
 JOIN ledgers.fund_sources fs ON fs.uuid = e.fund_source_uuid
 JOIN ledgers.ledger_periods lp ON lp.uuid = e.ledger_period_uuid
 JOIN ledgers.categories c ON c.uuid = e.category_uuid
 LEFT JOIN ledgers.categories p ON p.uuid = c.parent_uuid
+LEFT JOIN ledgers.members m ON m.uuid = e.member_uuid
 WHERE e.org_id = $1
   AND ($2::timestamptz IS NULL OR e.occurred_at >= $2::timestamptz)
   AND ($3::timestamptz IS NULL OR e.occurred_at <= $3::timestamptz)
@@ -248,9 +261,10 @@ WHERE e.org_id = $1
   AND ($6::text IS NULL OR e.kind = $6::text)
   AND ($7::text IS NULL OR e.status = $7::text)
   AND ($8::uuid IS NULL OR c.uuid = $8::uuid OR c.parent_uuid = $8::uuid)
+  AND ($9::uuid IS NULL OR e.member_uuid = $9::uuid)
 ORDER BY e.occurred_at DESC, e.uuid DESC
-LIMIT $10
-OFFSET $9
+LIMIT $11
+OFFSET $10
 `
 
 type ListLedgerEntriesParams struct {
@@ -262,6 +276,7 @@ type ListLedgerEntriesParams struct {
 	Kind             *string
 	Status           *string
 	CategoryUuid     *golang_common.UUID
+	MemberUuid       *golang_common.UUID
 	PageOffset       int32
 	PageLimit        int32
 }
@@ -286,6 +301,7 @@ type ListLedgerEntriesRow struct {
 	VoidedAt                *time.Time
 	CreatedBy               string
 	CreatedAt               time.Time
+	MemberUuid              *domain.MemberUUID
 	FundSourceName          string
 	FundSourceBankCode      *string
 	FundSourceAccountNumber *string
@@ -294,6 +310,7 @@ type ListLedgerEntriesRow struct {
 	EntryCategoryName       string
 	ParentCategoryUuid      *domain.CategoryUUID
 	ParentCategoryName      *string
+	MemberFullName          *string
 }
 
 // A tag is a sub-category: when the entry's category has a parent, the parent is
@@ -312,6 +329,7 @@ func (q *Queries) ListLedgerEntries(ctx context.Context, arg ListLedgerEntriesPa
 		arg.Kind,
 		arg.Status,
 		arg.CategoryUuid,
+		arg.MemberUuid,
 		arg.PageOffset,
 		arg.PageLimit,
 	)
@@ -342,6 +360,7 @@ func (q *Queries) ListLedgerEntries(ctx context.Context, arg ListLedgerEntriesPa
 			&i.VoidedAt,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.MemberUuid,
 			&i.FundSourceName,
 			&i.FundSourceBankCode,
 			&i.FundSourceAccountNumber,
@@ -350,6 +369,7 @@ func (q *Queries) ListLedgerEntries(ctx context.Context, arg ListLedgerEntriesPa
 			&i.EntryCategoryName,
 			&i.ParentCategoryUuid,
 			&i.ParentCategoryName,
+			&i.MemberFullName,
 		); err != nil {
 			return nil, err
 		}
@@ -398,14 +418,16 @@ func (q *Queries) MarkLedgerEntryVoided(ctx context.Context, arg MarkLedgerEntry
 const updateLedgerEntryDetails = `-- name: UpdateLedgerEntryDetails :exec
 UPDATE ledgers.ledger_entries
 SET description = $1,
-    category_uuid = $2
-WHERE org_id = $3
-  AND uuid = $4
+    category_uuid = $2,
+    member_uuid = $3
+WHERE org_id = $4
+  AND uuid = $5
 `
 
 type UpdateLedgerEntryDetailsParams struct {
 	Description  string
 	CategoryUuid domain.CategoryUUID
+	MemberUuid   *domain.MemberUUID
 	OrgID        string
 	Uuid         domain.LedgerEntryUUID
 }
@@ -415,6 +437,7 @@ func (q *Queries) UpdateLedgerEntryDetails(ctx context.Context, arg UpdateLedger
 	_, err := q.db.Exec(ctx, updateLedgerEntryDetails,
 		arg.Description,
 		arg.CategoryUuid,
+		arg.MemberUuid,
 		arg.OrgID,
 		arg.Uuid,
 	)

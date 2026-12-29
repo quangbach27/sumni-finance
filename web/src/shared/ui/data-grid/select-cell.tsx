@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo } from 'react';
 
 import { cn } from 'cn';
 import { ChevronDownIcon } from 'lucide-react';
@@ -16,14 +16,22 @@ import {
 } from '@/shared/ui/shadcn/combobox';
 
 import { areCellPropsEqual } from './cell-props-equal';
+import { useFinishPick } from './use-finish-pick';
 
-export type SelectOption = { value: string; label: string };
+export type SelectOption = {
+  value: string;
+  label: string;
+  /** Second line under the label in the popover. */
+  description?: string;
+};
 
 export type SelectColumnOptions<T> = {
   getOptions: (rowData: T) => SelectOption[];
   getValue: (rowData: T) => string | null;
   setValue: (rowData: T, value: string | null) => T;
   searchPlaceholder: string;
+  /** Shown in the popover when there are no options; without it, an empty cell does not open. */
+  emptyText?: string;
 };
 
 type SelectCellProps<T> = CellProps<T, SelectColumnOptions<T>>;
@@ -35,27 +43,15 @@ function SelectCellComponent<T>({
   active,
   disabled,
   stopEditing,
-  columnData: { getOptions, getValue, setValue, searchPlaceholder },
+  columnData: { getOptions, getValue, setValue, searchPlaceholder, emptyText },
 }: SelectCellProps<T>) {
   const options = getOptions(rowData);
   const value = getValue(rowData);
   const selected = options.find((option) => option.value === value) ?? null;
   const label = selected?.label ?? '';
+  const canOpen = options.length > 0 || Boolean(emptyText);
 
-  // The grid has no API to move the active cell and ignores Tab while a `disableKeys`
-  // cell is being edited, so after a pick we press Tab once editing has really ended.
-  const advanceRef = useRef(false);
-  useEffect(() => {
-    if (focus || !advanceRef.current) return;
-    advanceRef.current = false;
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    // Child effects run before the grid's own, so its key listener still sees the old
-    // `editing` state here; wait a frame for it to be refreshed.
-    const frame = requestAnimationFrame(() =>
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [focus]);
+  const finishPick = useFinishPick(focus, stopEditing);
 
   if (disabled) {
     return <span className="truncate px-2.5">{label}</span>;
@@ -64,7 +60,7 @@ function SelectCellComponent<T>({
   const content = (
     <>
       <span className="truncate">{label}</span>
-      {options.length > 0 && (
+      {canOpen && (
         <ChevronDownIcon
           aria-hidden
           className={cn(
@@ -80,14 +76,13 @@ function SelectCellComponent<T>({
 
   // `focus` means the grid is editing this cell (Enter / double click). Other cells skip the
   // popover entirely, which keeps scrolling cheap.
-  if (!focus || options.length === 0) {
+  if (!focus || !canOpen) {
     return <div className={cellClassName}>{content}</div>;
   }
 
   const handleSelect = (next: string) => {
     setRowData(setValue(rowData, next));
-    advanceRef.current = true;
-    stopEditing({ nextRow: false });
+    finishPick();
   };
 
   return (
@@ -119,6 +114,9 @@ function SelectCellComponent<T>({
       </ComboboxTrigger>
       <ComboboxContent
         className="min-w-60"
+        // The grid tracks its own active cell. Inside a dialog, returning the focus would land on
+        // the grid's first tab stop and select the first row.
+        finalFocus={false}
         // The grid deselects its cell on clicks outside its DOM; keep picks inside the popup.
         onMouseDown={(event) => event.stopPropagation()}
         // Same for Enter: once a pick ends editing, the grid would see this very keydown
@@ -128,11 +126,18 @@ function SelectCellComponent<T>({
         }}
       >
         <ComboboxInput showTrigger={false} placeholder={searchPlaceholder} />
-        <ComboboxEmpty>Không tìm thấy.</ComboboxEmpty>
+        <ComboboxEmpty>{(options.length === 0 && emptyText) || 'Không tìm thấy.'}</ComboboxEmpty>
         <ComboboxList className="mt-1">
           {(option: SelectOption) => (
             <ComboboxItem key={option.value} value={option}>
-              {option.label}
+              {option.description ? (
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">{option.label}</div>
+                  <div className="text-muted-foreground text-xs">{option.description}</div>
+                </div>
+              ) : (
+                option.label
+              )}
             </ComboboxItem>
           )}
         </ComboboxList>

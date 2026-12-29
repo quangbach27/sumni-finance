@@ -112,6 +112,10 @@ func (r *LedgerPeriodRepo) PostJournalEntries(
 			return err
 		}
 
+		if err := validateEntryMembers(ctx, q, orgID, entries); err != nil {
+			return err
+		}
+
 		if err := saveEntries(ctx, q, orgID, entries); err != nil {
 			return err
 		}
@@ -328,6 +332,72 @@ func validateEntryCategories(
 	}
 
 	return nil
+}
+
+// validateEntryMembers fails unless every member assigned to the entries exists
+// and is active. Each failure carries the entry index.
+func validateEntryMembers(
+	ctx context.Context,
+	q *dbmodels.Queries,
+	orgID string,
+	entries []*domain.LedgerEntry,
+) error {
+	var uuids []common.UUID
+	for _, e := range entries {
+		if e != nil && e.MemberUUID() != nil {
+			uuids = append(uuids, e.MemberUUID().UUID)
+		}
+	}
+	if len(uuids) == 0 {
+		return nil
+	}
+
+	rows, err := q.ListMemberActiveStates(ctx, dbmodels.ListMemberActiveStatesParams{OrgID: orgID, Uuids: uuids})
+	if err != nil {
+		return err
+	}
+
+	activeByUUID := make(map[domain.MemberUUID]bool, len(rows))
+	for _, row := range rows {
+		activeByUUID[row.Uuid] = row.Active
+	}
+
+	var details []common.ErrorDetails
+	for i, e := range entries {
+		if e == nil || e.MemberUUID() == nil {
+			continue
+		}
+
+		active, found := activeByUUID[*e.MemberUUID()]
+		if active {
+			continue
+		}
+
+		slug, message := "member-inactive", "member is inactive"
+		if !found {
+			slug, message = "member-not-found", "member was not found"
+		}
+
+		details = append(details, common.ErrorDetails{
+			EntityType: "ledger-entry",
+			EntityID:   strconv.Itoa(i),
+			ErrorSlug:  slug,
+			Message:    message,
+		})
+	}
+	if len(details) > 0 {
+		return common.NewInvalidInputError(details[0].ErrorSlug, "one or more members can't be assigned").WithDetails(details)
+	}
+
+	return nil
+}
+
+func isSameMember(a, b *domain.MemberUUID) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return *a == *b
 }
 
 // saveEntries inserts the entries. Each entry must have its fund source
@@ -1009,6 +1079,8 @@ func (r *LedgerPeriodRepo) UpdateJournalEntry(
 			return err
 		}
 
+		memberBefore := entry.MemberUUID()
+
 		if err := updateFn(ctx, entry, period); err != nil {
 			return err
 		}
@@ -1017,11 +1089,20 @@ func (r *LedgerPeriodRepo) UpdateJournalEntry(
 			return err
 		}
 
+		// An unchanged member may have been deactivated since; that must not block
+		// editing the other fields.
+		if !isSameMember(memberBefore, entry.MemberUUID()) {
+			if err := validateEntryMembers(ctx, q, orgID, []*domain.LedgerEntry{entry}); err != nil {
+				return err
+			}
+		}
+
 		return q.UpdateLedgerEntryDetails(ctx, dbmodels.UpdateLedgerEntryDetailsParams{
 			OrgID:        orgID,
 			Uuid:         entry.UUID(),
 			Description:  entry.Description(),
 			CategoryUuid: entry.CategoryUUID(),
+			MemberUuid:   entry.MemberUUID(),
 		})
 	})
 	if err != nil {

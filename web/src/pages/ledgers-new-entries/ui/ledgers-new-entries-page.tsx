@@ -7,6 +7,7 @@ import { ArrowLeftIcon, BookOpenIcon, ListTreeIcon, LockIcon, PlusIcon } from 'l
 import { categoryQueries, ledgerEntryQueries, ledgerQueries } from '@/entities/ledgers';
 
 import { useIsMobile } from '@/shared/lib/hooks/use-mobile';
+import { ApiError } from '@/shared/model/api-error';
 import { getErrorMessage } from '@/shared/model/error-message';
 import { ContentLayout } from '@/shared/ui/layout/content-layout';
 import { Button } from '@/shared/ui/shadcn/button';
@@ -29,10 +30,16 @@ import { useEntriesDraft } from '../model/use-entries-draft';
 import { CompactBalanceSummary } from './balance-summary';
 import { ConfirmSaveDialog } from './confirm-save-dialog';
 import { DiscardDraftDialog } from './discard-draft-dialog';
-import { EntriesGrid } from './entries-grid';
+import { EntriesGrid, type RejectedMember } from './entries-grid';
 import { FundSourceBar } from './fund-source-bar';
 
 const route = getRouteApi('/_app/ledgers_/$uuid/entries/new');
+
+/** Backend error slug -> the message shown on the row's member. */
+const MEMBER_ERRORS: Record<string, string> = {
+  'member-inactive': 'Thành viên đã ngừng hoạt động',
+  'member-not-found': 'Thành viên không còn tồn tại',
+};
 
 /** The draft grid of one period's fund source, with its balance effect and save actions. */
 export function LedgersNewEntriesPage() {
@@ -59,6 +66,9 @@ export function LedgersNewEntriesPage() {
   // The route remounts this page per period, so each period loads its own draft.
   const { rows, setRows, addRows, clear } = useEntriesDraft(periodUuid);
   const [checkedRowIds, setCheckedRowIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [rejectedMembers, setRejectedMembers] = useState<ReadonlyMap<string, RejectedMember>>(
+    () => new Map(),
+  );
   const [discardOpen, setDiscardOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -130,6 +140,19 @@ export function LedgersNewEntriesPage() {
     setConfirmOpen(true);
   };
 
+  /** Marks the rows whose member the server refused. Returns false when there are none. */
+  const showRejectedMembers = (error: unknown) => {
+    const rejected = new Map<string, RejectedMember>();
+    for (const detail of error instanceof ApiError ? error.details : []) {
+      // `entity_id` is the entry's index in the request, which holds the filled rows in order.
+      const row = filledRows[Number(detail.entity_id)];
+      const message = MEMBER_ERRORS[detail.error_slug];
+      if (row?.member && message) rejected.set(row.id, { memberUuid: row.member.uuid, message });
+    }
+    setRejectedMembers(rejected);
+    return rejected.size > 0;
+  };
+
   const handleConfirmSave = async () => {
     const validRows = parseRows();
 
@@ -137,9 +160,12 @@ export function LedgersNewEntriesPage() {
       await mutateAsync({ fundSourceUuid, rows: validRows });
     } catch (error) {
       setConfirmOpen(false);
+      const description = showRejectedMembers(error)
+        ? 'Chưa có bút toán nào được lưu. Vui lòng kiểm tra các ô Thành viên bị tô đỏ.'
+        : getErrorMessage(error);
       toast.add({
         title: 'Không thể lưu bút toán',
-        description: <span className="whitespace-pre-line">{getErrorMessage(error)}</span>,
+        description: <span className="whitespace-pre-line">{description}</span>,
         type: 'error',
       });
       return;
@@ -250,6 +276,7 @@ export function LedgersNewEntriesPage() {
         closeDate={period.closeDate}
         latestEntry={latestEntries?.items[0]}
         checkedRowIds={checkedRowIds}
+        rejectedMembers={rejectedMembers}
       />
 
       <div className="bg-background flex shrink-0 flex-col gap-4 border-t p-4 md:flex-row md:items-center md:justify-between md:border-0 md:p-0">

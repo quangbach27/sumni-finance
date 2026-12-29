@@ -16,6 +16,7 @@ type ListLedgerEntries struct {
 	LedgerPeriodUUID *domain.LedgerPeriodUUID // nil = all periods
 	FundSourceUUID   *domain.FundSourceUUID   // nil = all fund sources
 	CategoryUUID     *domain.CategoryUUID     // matches the category and its sub-categories
+	MemberUUID       *domain.MemberUUID       // nil = any or no member
 	Kind             *domain.EntryKind        // nil = both
 	Status           *domain.EntryStatus      // nil = both posted and voided
 	FromDate         *time.Time

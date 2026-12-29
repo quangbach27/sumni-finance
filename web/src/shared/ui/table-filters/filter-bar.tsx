@@ -7,6 +7,7 @@ import { DateRangePicker } from '@/shared/ui/date-range-picker';
 import { Button } from '@/shared/ui/shadcn/button';
 
 import { ClearableControl, HIDE_TRAILING_CHEVRON, TRIGGER_IN_CONTROL } from './clearable-control';
+import { CustomFilter } from './custom-filter';
 import { FilterDrawer } from './filter-drawer';
 import { FROM_DATE_KEY, getDateRange, getFilterChips, getString, TO_DATE_KEY } from './model';
 import { SearchFilter } from './search-filter';
@@ -74,6 +75,16 @@ export function FilterBar() {
                 filter={filter}
                 value={getString(value, filter.key)}
                 onChange={(option) => onChange({ [filter.key]: option })}
+                className={DESKTOP_ONLY}
+              />
+            );
+          case 'custom':
+            return (
+              <CustomFilter
+                key={filter.key}
+                filter={filter}
+                value={getString(value, filter.key)}
+                onChange={(next) => onChange({ [filter.key]: next })}
                 className={DESKTOP_ONLY}
               />
             );

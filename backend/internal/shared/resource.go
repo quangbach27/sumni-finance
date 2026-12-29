@@ -23,6 +23,8 @@ func (v ResourceValues) Values() []string {
 		"fund_source",
 		"access_grant",
 		"ledger_category",
+		"member",
+		"member_group",
 	}
 }
 
@@ -32,11 +34,21 @@ var (
 	ResourceFundSource     = common.MustEnum[Resource]("fund_source")
 	ResourceAccessGrant    = common.MustEnum[Resource]("access_grant")
 	ResourceLedgerCategory = common.MustEnum[Resource]("ledger_category")
+	ResourceMember         = common.MustEnum[Resource]("member")
+	ResourceMemberGroup    = common.MustEnum[Resource]("member_group")
 )
 
 // AllResources returns every resource. The slice is a copy.
 func AllResources() []Resource {
-	return []Resource{ResourceLedgerPeriod, ResourceLedgerEntry, ResourceFundSource, ResourceAccessGrant, ResourceLedgerCategory}
+	return []Resource{
+		ResourceLedgerPeriod,
+		ResourceLedgerEntry,
+		ResourceFundSource,
+		ResourceAccessGrant,
+		ResourceLedgerCategory,
+		ResourceMember,
+		ResourceMemberGroup,
+	}
 }
 
 // ResourceScope points at one instance of a resource, written "resource/id"
