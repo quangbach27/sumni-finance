@@ -9,7 +9,7 @@ resource "digitalocean_app" "this" {
       id = var.vpc_id
     }
 
-    # `zone` is left unset: the records are managed by the domain module.
+    # `zone` is left unset: the records are managed by the Cloudflare modules.
     domain {
       name = var.api_domain
       type = "PRIMARY"

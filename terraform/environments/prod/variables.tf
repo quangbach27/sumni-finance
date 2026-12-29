@@ -29,7 +29,7 @@ variable "slack_channel" {
 }
 
 variable "cloudflare_account_id" {
-  description = "Cloudflare account id. Empty: Cloudflare is not used."
+  description = "Cloudflare account id. Empty: no DNS zone, API protection or web app is created."
   type        = string
   default     = ""
 }
