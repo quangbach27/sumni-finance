@@ -1,15 +1,19 @@
-import type { FundSource } from '@/entities/fund-sources';
+import { useSuspenseQuery } from '@tanstack/react-query';
+
+import { fundSourceQueries } from '@/entities/fund-sources';
 
 import { formatDate } from '@/shared/lib/format-date';
 import { formatVnd } from '@/shared/lib/format-money';
 import { Card, CardContent } from '@/shared/ui/shadcn/card';
 
 type FundSourceBalanceCardProps = {
-  fundSource: FundSource;
+  fundSourceUuid: string;
   className?: string;
 };
 
-export function FundSourceBalanceCard({ fundSource, className }: FundSourceBalanceCardProps) {
+export function FundSourceBalanceCard({ fundSourceUuid, className }: FundSourceBalanceCardProps) {
+  const { data: fundSource } = useSuspenseQuery(fundSourceQueries.detail(fundSourceUuid));
+
   return (
     <Card className={className}>
       <CardContent className="flex flex-wrap items-end justify-between gap-4">
