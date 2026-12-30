@@ -50,12 +50,13 @@ install -m 0755 deploy-ssh.sh /usr/local/sbin/deploy-ssh
 install -m 0755 rotate-keys.sh /usr/local/sbin/rotate-keys
 install -m 0755 backup-db.sh /usr/local/sbin/backup-db
 
-if [[ -e "$CONFIG_DIR/alloy.env" ]]; then
+if grep -qs '^PROM_URL=.' "$CONFIG_DIR/alloy.env"; then
   docker compose --project-directory "$APP_DIR" up -d --no-deps alloy
   # config.alloy is mounted, so a change to it does not restart the container by itself.
   docker restart alloy > /dev/null
 else
-  echo "Alloy starts with the first run of the Rotate Server Keys workflow"
+  # One that already runs keeps its old config until then.
+  echo "TODO: run the Rotate Server Keys workflow (alloy), which starts Alloy with this config"
 fi
 
 if [[ -e "$CONFIG_DIR/backup.env" ]]; then

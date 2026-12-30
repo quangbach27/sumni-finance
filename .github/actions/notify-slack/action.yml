@@ -1,0 +1,50 @@
+name: Notify Slack
+description: Posts the start or the result of a workflow run. A problem with Slack only gives a warning.
+inputs:
+  webhook-url:
+    description: "Slack webhook, from the secrets of the caller"
+    required: true
+  subject:
+    description: "What runs, for example: backend deploy of `abc`"
+    required: true
+  status:
+    description: "started, or the job.status of the caller: success, failure or cancelled"
+    required: true
+  details:
+    description: "Added after a failure or a cancellation. Never pass secrets or raw output"
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SLACK_WEBHOOK_URL: ${{ inputs.webhook-url }}
+        SUBJECT: ${{ inputs.subject }}
+        STATUS: ${{ inputs.status }}
+        DETAILS: ${{ inputs.details }}
+      run: |
+        started="$RUNNER_TEMP/notify-slack-started"
+        after="" took=""
+        if [[ "$STATUS" == started ]]; then
+          date +%s > "$started"
+        elif [[ -s "$started" ]]; then
+          seconds=$(( $(date +%s) - $(cat "$started") ))
+          after=" after ${seconds}s" took=" (${seconds}s)"
+        fi
+
+        case "$STATUS" in
+          started) text="$SUBJECT started by $GITHUB_ACTOR." ;;
+          success) text=":white_check_mark: $SUBJECT succeeded$took." ;;
+          cancelled) text=":warning: $SUBJECT was cancelled$after.${DETAILS:+ $DETAILS}" ;;
+          *) text=":x: $SUBJECT failed$after.${DETAILS:+ $DETAILS}" ;;
+        esac
+
+        # Slack reads &, < and > as markup, and a branch name may contain them.
+        # The URL is a secret: pass it in a file descriptor, not in the command line.
+        run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        jq -n --arg text "$text" --arg url "$run_url" \
+          '{text: "sumni-finance: \($text | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) <\($url)|Run>"}' |
+          curl -fsS --max-time 15 --output /dev/null -H 'Content-Type: application/json' \
+            --data-binary @- --config <(printf 'url = "%s"\n' "$SLACK_WEBHOOK_URL") ||
+          echo "::warning::cannot post to Slack"

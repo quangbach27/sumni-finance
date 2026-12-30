@@ -39,6 +39,26 @@ jobs:
         with:
           ref: refs/heads/${{ inputs.branch }}
 
+      # After the checkout above, which empties the workspace, and in its own folder, because the deployed
+      # branch may not have the action. It also runs if that checkout failed, for the message at the end.
+      # A problem with Slack never fails the deploy.
+      - name: Get the Slack action
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          path: .ci
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Tell Slack that it started
+        continue-on-error: true
+        uses: ./.ci/.github/actions/notify-slack
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          subject: web deploy of `${{ inputs.branch }}`
+          status: started
+
       # Before npm ci, so that only the source and the lockfile are scanned, not node_modules.
       - name: Scan web code (Anchore)
         uses: anchore/scan-action@v7
@@ -116,3 +136,12 @@ jobs:
             echo "### Web deployed to $WEB_URL"
             echo "Branch: \`$BRANCH\` (\`$COMMIT\`)"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tell Slack the result
+        if: always()
+        continue-on-error: true
+        uses: ./.ci/.github/actions/notify-slack
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          subject: web deploy of `${{ inputs.branch }}`
+          status: ${{ job.status }}

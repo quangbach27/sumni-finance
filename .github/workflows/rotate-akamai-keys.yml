@@ -22,7 +22,8 @@ concurrency:
   group: akamai-backend-${{ inputs.environment }}
   cancel-in-progress: false
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   rotate:
@@ -34,6 +35,22 @@ jobs:
       CLOUDFLARED_SHA256: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
       SSH_HOST: ssh.deadun.site
     steps:
+      # A problem with Slack never fails the rotation.
+      - name: Get the Slack action
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Tell Slack that it started
+        continue-on-error: true
+        uses: ./.github/actions/notify-slack
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          subject: key rotation of `${{ inputs.target }}`
+          status: started
+
       - name: Install cloudflared
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/cloudflared" \
@@ -44,6 +61,7 @@ jobs:
       # Sends the values of the GitHub environment, so change them there first. They go through stdin
       # and never appear in a command line. The backend is not touched.
       - name: Rotate
+        id: rotate
         shell: bash # turns on pipefail
         env:
           TARGET: ${{ inputs.target }}
@@ -53,11 +71,13 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
           LOKI_URL: ${{ vars.LOKI_URL }}
           LOKI_USER: ${{ vars.LOKI_USER }}
           LOKI_PASSWORD: ${{ secrets.LOKI_PASSWORD }}
+          PROM_URL: ${{ vars.PROM_URL }}
+          PROM_USER: ${{ vars.PROM_USER }}
+          PROM_PASSWORD: ${{ secrets.PROM_PASSWORD }}
 
           SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
@@ -66,10 +86,10 @@ jobs:
         run: |
           names=(TARGET)
           if [[ "$TARGET" != alloy ]]; then
-            names+=(R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AGE_RECIPIENT SLACK_WEBHOOK_URL)
+            names+=(R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AGE_RECIPIENT)
           fi
           if [[ "$TARGET" != backup ]]; then
-            names+=(LOKI_URL LOKI_USER LOKI_PASSWORD)
+            names+=(LOKI_URL LOKI_USER LOKI_PASSWORD PROM_URL PROM_USER PROM_PASSWORD)
           fi
 
           missing=()
@@ -104,7 +124,8 @@ jobs:
             -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
             -o ServerAliveInterval=15 \
             -o ProxyCommand="$RUNNER_TEMP/cloudflared access ssh --hostname %h" \
-            "deploy@$SSH_HOST" sudo /usr/local/sbin/rotate-keys
+            "deploy@$SSH_HOST" sudo /usr/local/sbin/rotate-keys \
+            2> >(tee "$RUNNER_TEMP/rotate-errors" >&2)
 
       - name: Summary
         env:
@@ -114,3 +135,40 @@ jobs:
             echo "### Keys rotated: $TARGET"
             echo "Check the result, then delete the old keys where they were issued."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Find out which keys the server uses
+        id: details
+        if: failure() || cancelled()
+        continue-on-error: true
+        env:
+          STATUS: ${{ job.status }}
+          ROTATE: ${{ steps.rotate.outcome }}
+        run: |
+          # The texts are those of "fail" in rotate-keys.sh. Never send other output of the server: it may
+          # hold private data.
+          said() { grep -qsxE "error: $1" "$RUNNER_TEMP/rotate-errors"; }
+          text="Check which keys the server uses, see the run."
+          if [[ "$STATUS" == cancelled ]]; then
+            :
+          elif [[ "$ROTATE" == skipped ]]; then
+            text="It never reached the server, so nothing changed there."
+          elif said '.+, nothing was changed'; then
+            text="The server refused the new keys and changed nothing."
+          elif said 'went back to the previous keys, but Alloy does not start with them either'; then
+            text=":rotating_light: Alloy is down, so logs and metrics are not shipped."
+          elif said 'went back to the previous keys'; then
+            text="Alloy does not start with the new keys, the server went back to the previous ones."
+          elif said 'there are no previous keys to go back to, Alloy is stopped'; then
+            text=":rotating_light: Alloy is stopped, so logs and metrics are not shipped."
+          fi
+          echo "text=$text" >> "$GITHUB_OUTPUT"
+
+      - name: Tell Slack the result
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/notify-slack
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          subject: key rotation of `${{ inputs.target }}`
+          status: ${{ job.status }}
+          details: ${{ steps.details.outputs.text }}

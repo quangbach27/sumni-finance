@@ -1,10 +1,5 @@
 name: Backend Commit Stage
 on:
-  workflow_call:
-    outputs:
-      image:
-        description: "Published image (repository:sha)"
-        value: ${{ jobs.package.outputs.image }}
   workflow_dispatch:
 
 env:

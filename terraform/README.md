@@ -13,6 +13,7 @@ The backend and the database run on Akamai (Linode, `terraform/modules/akamai`),
 | Way in | Cloudflare Tunnel (`cloudflare/tunnel`), for the API and for SSH. SSH also needs Cloudflare Access. `cloudflared` runs on the server as a systemd service, so SSH does not depend on Docker |
 | Secrets | The `prod` GitHub environment, sent to the server by two workflows. Only the tunnel token comes from Terraform (see [Secrets](#secrets)) |
 | Logs | Alloy on the server ships its journal to Loki (see [Logs](#logs)) |
+| Metrics | Alloy also sends the metrics of the containers to Prometheus (see [Metrics](#metrics)) |
 | Backups | Nightly encrypted dump to R2 (`cloudflare/r2-object-storage`), locked for 30 days, then deleted (see [Backups](#backups)) |
 | DNS | Cloudflare zone (`cloudflare/zone`). `cloudflare/app-web` owns `www` and the bare domain, which redirects to `www`; `cloudflare/tunnel` owns `api` and `ssh` |
 | API protection | Rate limit, body limit and timeouts in the backend, and Cloudflare in front of it (`cloudflare/api-protection`, see [API protection](#api-protection)) |
@@ -46,7 +47,7 @@ tf() { terraform -chdir=terraform/environments/prod "$@"; }
    ```
 7. **GitHub:** create the `prod` environment (repo Settings > Environments), limit its deployments to the default branch, and add everything under [Secrets](#secrets).
 8. **Go live:** deploy the backend (see [Deploying](#deploying)). It creates its tables in `sumni_finance`. Until then the API answers with an error of Cloudflare.
-9. **Logs and backups:** run **Rotate Server Keys** with `all`. Neither works before that.
+9. **Logs, metrics and backups:** run **Rotate Server Keys** with `all`. None of them works before that.
 10. In WorkOS, add `https://www.deadun.site` to the allowed origins. In the application's **Redirects** tab, set the default redirect URI to `https://www.deadun.site/callback` and the initiate login URI to `https://www.deadun.site/login` (used when sign-in starts outside the app, e.g. from an invitation email).
 11. Deploy the web app and attach its domain: see [Web app](#web-app).
 
@@ -60,7 +61,7 @@ The `prod` GitHub environment is the only place to change a value. The server ke
 |---|---|---|
 | `backend.env` | **Deploy Akamai Backend**, every time | the backend |
 | `backup.env` | **Rotate Server Keys**, `backup` or `all` | the nightly dump |
-| `alloy.env` | **Rotate Server Keys**, `alloy` or `all` | shipping logs to Loki |
+| `alloy.env` | **Rotate Server Keys**, `alloy` or `all` | shipping logs to Loki and metrics to Prometheus |
 | `cloudflared.env` | Terraform, on the first start only | the tunnel, which both workflows need |
 
 The files are not encrypted one by one: the server would need the key next to them. The disk is encrypted, and containers cannot reach the metadata service, which holds the tunnel token (`block-metadata.service`).
@@ -82,9 +83,11 @@ The files are not encrypted one by one: the server would need the key next to th
 | var | `R2_BUCKET` | `name` of `db-dumps` in the `r2_buckets` output |
 | secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `access_key_id`, `secret_access_key` of the same |
 | var | `AGE_RECIPIENT` | `age` public key (`age1...`), never the private one |
-| secret | `SLACK_WEBHOOK_URL` | told about each backup |
+| secret | `SLACK_WEBHOOK_URL` | told about each deploy and key rotation. Not sent to the server |
 | var | `LOKI_URL`, `LOKI_USER` | full push URL (`https://<host>/loki/api/v1/push`) and user |
 | secret | `LOKI_PASSWORD` | Loki token |
+| var | `PROM_URL`, `PROM_USER` | full push URL (`https://<host>/api/prom/push`) and user |
+| secret | `PROM_PASSWORD` | Prometheus token |
 
 The other backend variables are in `.github/workflows/deploy-akamai-backend.yml`. A new variable must be added there and to `BACKEND_KEYS` in `deploy-backend.sh` of the server; run `update.sh` (see [Changing the server](#changing-the-server)) before the next deploy, because the server refuses names it does not know.
 
@@ -102,13 +105,14 @@ gh secret set DEPLOY_SSH_KEY --env prod < <private key file>
 
 ### Rotating keys
 
-Change the value in the GitHub environment, then run **Rotate Server Keys** with the target. It does not restart the API. If Loki refuses the new login or Alloy does not start with it, the server keeps the old keys and the workflow fails.
+Change the value in the GitHub environment, then run **Rotate Server Keys** with the target. It does not restart the API. If Loki or Prometheus refuses the new login or Alloy does not start with it, the server keeps the old keys and the workflow fails.
 
 | Key | Steps |
 |---|---|
 | Loki token | Create a second token in the same Grafana Cloud policy, change `LOKI_PASSWORD`, rotate `alloy`, check that logs arrive, delete the old token. With an expired token the API keeps working, but logs are missing from Loki without any alert |
+| Prometheus token | The same with `PROM_PASSWORD`; check that metrics arrive |
 | R2 key | `tf apply -replace='module.r2_object_storage[0].cloudflare_account_token.this["db-dumps"]'`, change both `R2_*KEY*` secrets, rotate `backup`. The old key stops working at once, so finish before 02:00 |
-| Slack webhook | Change `SLACK_WEBHOOK_URL`, rotate `backup` |
+| Slack webhook | Change `SLACK_WEBHOOK_URL`. The workflows use the new one at once, there is nothing to rotate |
 | `age` key | Change `AGE_RECIPIENT`, rotate `backup`. Keep the old private key until the dumps made with it are gone |
 | Backend values | Change them, then deploy the same tag again |
 | Tunnel token | Not from GitHub: `sudoedit /etc/sumni-finance/cloudflared.env` on the server, then `sudo systemctl restart cloudflared` |
@@ -120,7 +124,7 @@ After rotating `backup`, `sudo systemctl start backup-db` on the server tests th
 All workflows are started by hand (Actions > the workflow > Run workflow; leave "Use workflow from" on `main`). The backend and the web are deployed independently; when the web needs an API change, deploy the backend first:
 
 - **Deploy Akamai Backend**: enter the image tag, the full SHA shown in the summary of a successful **Backend Commit Stage** run. The API is down for a few seconds while the container restarts. If the new version does not become healthy, the server goes back to the previous tag and values, and the workflow fails. Roll back by deploying an older SHA.
-- **Rotate Server Keys**: sends new keys for the backups and logs, see [Rotating keys](#rotating-keys).
+- **Rotate Server Keys**: sends new keys for the backups, logs and metrics, see [Rotating keys](#rotating-keys).
 - **Deploy Cloudflare Web**: enter the branch (default `develop`); GitHub Actions builds its latest commit and uploads it to the Worker in `web/wrangler.jsonc`. Roll back by deploying a good branch, or with `npx wrangler rollback` in `web/`.
 
 ### Changing the server
@@ -170,9 +174,21 @@ On the server: `sudo journalctl CONTAINER_NAME=sumni-finance-backend -f`. It kee
 
 The database's own logs are not shipped.
 
+## Metrics
+
+Every minute, Alloy sends the CPU, memory, network and disk I/O of each container (`name` is `sumni-finance-backend` or `alloy`) to Prometheus, using its built-in cAdvisor. `cloudflared`, the backup, the server as a whole and the database are not covered.
+
+- Memory: `container_memory_working_set_bytes{env="prod"}`; the limit is `container_spec_memory_limit_bytes`
+- CPU cores: `sum by (name) (rate(container_cpu_usage_seconds_total{env="prod"}[5m]))`
+- Restarts: `changes(container_start_time_seconds{env="prod"}[1h])`
+
+For Grafana Cloud, `PROM_USER` is the numeric Prometheus user id, not the Loki one, and `PROM_PASSWORD` an access policy token with only `metrics:write`.
+
+cAdvisor needs a privileged container with the Docker socket and the disk of the server (read-only), so whoever controls Alloy controls the server. Never publish a port of it.
+
 ## Backups
 
-`backup-db.timer` dumps the database every night at 02:00 Vietnam time to `daily/` in the `sumni-finance-prod-db-dumps` bucket. Slack gets a message when it starts, succeeds or fails. No message at all means that the server is off or cannot reach Slack.
+`backup-db.timer` dumps the database every night at 02:00 Vietnam time to `daily/` in the `sumni-finance-prod-db-dumps` bucket. **Nothing alerts when it fails or does not run**, so check it now and then: `{service_name="backup-db"}` in Loki, or the commands below.
 
 - **Check:** the script reads the whole dump back before uploading it, so a cut-off or damaged one is never uploaded.
 - **Encryption:** with `age` and the public key `AGE_RECIPIENT`. The private key is only in the password manager and an offline copy. **Without it, no dump can be read.** To create a pair, on your own machine: `brew install age`, then `age-keygen`. After changing it, keep the old private key until the dumps made with it are gone.
@@ -227,6 +243,6 @@ First deploy, once the zone is active:
 - **Server updates:** security patches of Ubuntu install by themselves. Docker and `cloudflared` upgrades (`sudo apt update && sudo apt upgrade`) and reboots are manual; everything starts again after a reboot. After a `cloudflared` upgrade, run `sudo systemctl restart cloudflared`, which cuts the SSH connection and takes the API down for a few seconds. Cloudflare supports a version for one year.
 - **Replacing the server:** changes to cloud-init, the image or the SSH keys in Terraform are ignored for an existing server. To apply them, run `tf apply -replace=module.backend.linode_instance.this` and, after it, wait for the tunnel. Then update `DEPLOY_SSH_KNOWN_HOSTS`, deploy, and run **Rotate Server Keys** with `all`. It holds no data, but the API is down meanwhile.
 - **Client id:** after changing `AUTH_CLIENT_ID`, deploy both the backend and the web.
-- **Alerts:** a failed deploy shows in GitHub Actions, the result of each backup in Slack, and Linode emails about high CPU of the server. Nothing watches the database or 5xx answers.
+- **Alerts:** Slack shows the start and result of each deploy and key rotation, and Linode emails about high CPU of the server. Nothing watches the backups, the database or 5xx answers.
 - **Deleting the database or a bucket:** Terraform refuses (`prevent_destroy`).
 - **Login domain:** `VITE_AUTH_API_HOSTNAME` is not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).
