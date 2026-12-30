@@ -37,14 +37,21 @@ services:
         required: false # does not exist before the first key rotation
         format: raw
     environment:
-      GOMEMLIMIT: 180MiB
+      GOMEMLIMIT: 250MiB
     volumes:
       - ./config.alloy:/etc/alloy/config.alloy:ro
       - /var/log/journal:/var/log/journal:ro
       - /etc/machine-id:/etc/machine-id:ro
-      - alloy-data:/var/lib/alloy/data # position in the journal
+      - alloy-data:/var/lib/alloy/data # position in the journal, unsent metrics
+      # For the container metrics (cAdvisor). /var/run has the Docker and containerd sockets.
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    privileged: true # cAdvisor needs it. Equals root on the server, so never publish a port
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 220m
+    mem_limit: 300m
     logging: *logging
 
 volumes:

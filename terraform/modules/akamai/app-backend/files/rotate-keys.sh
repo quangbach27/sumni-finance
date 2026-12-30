@@ -12,8 +12,8 @@ APP_DIR="${APP_DIR:-/opt/sumni-finance}"
 CONFIG_DIR="${CONFIG_DIR:-/etc/sumni-finance}"
 ALLOY_WAIT="${ALLOY_WAIT:-10}"
 
-BACKUP_KEYS=(R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AGE_RECIPIENT SLACK_WEBHOOK_URL)
-ALLOY_KEYS=(LOKI_URL LOKI_USER LOKI_PASSWORD)
+BACKUP_KEYS=(R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY AGE_RECIPIENT)
+ALLOY_KEYS=(LOKI_URL LOKI_USER LOKI_PASSWORD PROM_URL PROM_USER PROM_PASSWORD)
 
 fail() {
   echo "error: $*" >&2
@@ -78,9 +78,26 @@ curl_quote() {
   printf '"%s"' "${text//\"/\\\"}"
 }
 
+# Pushes nothing, which is enough for the service to check the login.
+check_login() { # LOKI|PROM curl-options...
+  local name="$1" status
+  shift
+  status="$(
+    {
+      printf 'url = %s\n' "$(curl_quote "${values[${name}_URL]}")"
+      printf 'user = %s\n' "$(curl_quote "${values[${name}_USER]}:${values[${name}_PASSWORD]}")"
+    } | curl -sS --max-time 15 --output /dev/null --write-out '%{http_code}' --config - "$@"
+  )" || true
+  case "$status" in
+    2?? | 400 | 422) ;; # 400 and 422: the login is fine, the empty push is not
+    401 | 403) fail "${name}_URL refuses the login ($status), nothing was changed" ;;
+    404) fail "there is nothing at ${name}_URL (404), nothing was changed" ;;
+    *) echo "warning: could not check the login of ${name}_URL, it answered ${status:-nothing}" >&2 ;;
+  esac
+}
+
 if [[ "$TARGET" != alloy ]]; then
   [[ "${values[R2_ENDPOINT]}" == https://* ]] || fail "R2_ENDPOINT must start with https://"
-  [[ "${values[SLACK_WEBHOOK_URL]}" == https://* ]] || fail "SLACK_WEBHOOK_URL must start with https://"
   # A private key (AGE-SECRET-KEY-...) must never be stored here.
   [[ "${values[AGE_RECIPIENT]}" == age1* ]] || fail "AGE_RECIPIENT must be a public key (age1...)"
   age --encrypt --recipient "${values[AGE_RECIPIENT]}" < /dev/null > /dev/null 2>&1 ||
@@ -91,20 +108,10 @@ fi
 if [[ "$TARGET" != backup ]]; then
   [[ "${values[LOKI_URL]}" == https://*/loki/api/v1/push ]] ||
     fail "LOKI_URL must be the full push URL: https://<host>/loki/api/v1/push"
-  # Pushes nothing, which is enough for Loki to check the login.
-  status="$(
-    {
-      printf 'url = %s\n' "$(curl_quote "${values[LOKI_URL]}")"
-      printf 'user = %s\n' "$(curl_quote "${values[LOKI_USER]}:${values[LOKI_PASSWORD]}")"
-    } | curl -sS --max-time 15 --output /dev/null --write-out '%{http_code}' --config - \
-      -H 'Content-Type: application/json' -d '{"streams":[]}'
-  )" || true
-  case "$status" in
-    2?? | 400 | 422) ;; # 400 and 422: the login is fine, Loki does not like the empty push
-    401 | 403) fail "Loki refuses the login ($status), nothing was changed" ;;
-    404) fail "there is no Loki at LOKI_URL (404), nothing was changed" ;;
-    *) echo "warning: could not check the login, Loki answered ${status:-nothing}" >&2 ;;
-  esac
+  [[ "${values[PROM_URL]}" == https://*/api/prom/push ]] ||
+    fail "PROM_URL must be the full push URL: https://<host>/api/prom/push"
+  check_login LOKI -H 'Content-Type: application/json' -d '{"streams":[]}'
+  check_login PROM -H 'Content-Type: application/x-protobuf' -d ''
   write_env alloy.env "${ALLOY_KEYS[@]}"
 fi
 

@@ -1,5 +1,6 @@
 // Sends the journal of the server to Loki: containers (Docker's journald log driver) and systemd
-// services. LOKI_* come from /etc/sumni-finance/alloy.env.
+// services. Sends the metrics of the containers to Prometheus. LOKI_* and PROM_* come from
+// /etc/sumni-finance/alloy.env.
 
 loki.relabel "journal" {
 	forward_to = []
@@ -39,6 +40,52 @@ loki.write "default" {
 		basic_auth {
 			username = sys.env("LOKI_USER")
 			password = sys.env("LOKI_PASSWORD")
+		}
+	}
+}
+
+prometheus.exporter.cadvisor "containers" {
+	docker_only            = true
+	store_container_labels = false
+	housekeeping_interval  = "15s"
+	enabled_metrics        = ["cpu", "memory", "network", "diskIO", "oom_event"]
+}
+
+prometheus.scrape "containers" {
+	targets         = prometheus.exporter.cadvisor.containers.targets
+	scrape_interval = "60s"
+	forward_to      = [prometheus.relabel.containers.receiver]
+}
+
+prometheus.relabel "containers" {
+	forward_to = [prometheus.remote_write.default.receiver]
+
+	// Only containers have a name. The others are cgroups of the system.
+	rule {
+		source_labels = ["__name__", "name"]
+		regex         = "(up|machine_.+);.*|[^;]+;.+"
+		action        = "keep"
+	}
+
+	rule {
+		target_label = "env"
+		replacement  = "prod"
+	}
+
+	// The default is the id of the Alloy container, which changes when it is recreated.
+	rule {
+		target_label = "instance"
+		replacement  = "backend-server"
+	}
+}
+
+prometheus.remote_write "default" {
+	endpoint {
+		url = sys.env("PROM_URL")
+
+		basic_auth {
+			username = sys.env("PROM_USER")
+			password = sys.env("PROM_PASSWORD")
 		}
 	}
 }

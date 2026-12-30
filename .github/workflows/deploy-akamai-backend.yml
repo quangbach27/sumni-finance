@@ -34,6 +34,22 @@ jobs:
       CLOUDFLARED_SHA256: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
       SSH_HOST: ssh.deadun.site
     steps:
+      # A problem with Slack never fails the deploy.
+      - name: Get the Slack action
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Tell Slack that it started
+        continue-on-error: true
+        uses: ./.github/actions/notify-slack
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          subject: backend deploy of `${{ inputs.tag }}`
+          status: started
+
       - name: Log into container registry
         uses: docker/login-action@v4
         with:
@@ -61,6 +77,7 @@ jobs:
       # go through stdin, so they never appear in a command line. The backend's variables live here:
       # to change one, edit it in the GitHub environment and deploy the same tag again.
       - name: Deploy
+        id: deploy
         shell: bash # turns on pipefail
         env:
           IMAGE_TAG: ${{ inputs.tag }}
@@ -124,7 +141,8 @@ jobs:
             -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
             -o ServerAliveInterval=15 \
             -o ProxyCommand="$RUNNER_TEMP/cloudflared access ssh --hostname %h" \
-            "deploy@$SSH_HOST" sudo /usr/local/sbin/deploy-backend | tee "$RUNNER_TEMP/ssh/output"
+            "deploy@$SSH_HOST" sudo /usr/local/sbin/deploy-backend \
+            2> >(tee "$RUNNER_TEMP/deploy-errors" >&2) | tee "$RUNNER_TEMP/ssh/output"
 
           # Printed by the deploy script once the new version is healthy. Otherwise the old version could
           # pass the check below.
@@ -147,3 +165,51 @@ jobs:
             echo "### Backend deployed"
             echo "Image tag: \`$TAG\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Find out which version runs
+        id: details
+        if: failure() || cancelled()
+        continue-on-error: true
+        env:
+          STATUS: ${{ job.status }}
+          DEPLOY: ${{ steps.deploy.outcome }}
+        run: |
+          # Which version runs after a failure. The texts are those of "fail" in deploy-backend.sh. Never
+          # send other output of the server: it may hold private data.
+          server_result() {
+            local errors="$RUNNER_TEMP/deploy-errors" sha
+            said() { grep -qsxE "error: $1" "$errors"; }
+            case "$DEPLOY" in
+              success) echo "The new version runs on the server, but the API check through Cloudflare failed."; return ;;
+              skipped) echo "It never reached the server, so nothing changed there."; return ;;
+            esac
+            sha="$(sed -nE 's/^error: went back to ([0-9a-f]{40})(, but it is not healthy either)?$/\1/p' "$errors" 2> /dev/null | tail -n 1 || true)"
+            if said 'went back to [0-9a-f]{40}, but it is not healthy either'; then
+              echo ":rotating_light: The server went back to \`$sha\`, but it is not healthy either. *The API is probably down.*"
+            elif [[ -n "$sha" ]]; then
+              echo "The server went back to \`$sha\`."
+            elif said 'there is no previous version to go back to, the backend is stopped'; then
+              echo ":rotating_light: There is no previous version, so the backend is stopped."
+            elif said 'cannot pull .+, the running version is unchanged'; then
+              echo "The server could not pull the image, the running version is unchanged."
+            else
+              echo "The server did not say which version runs, see the run."
+            fi
+          }
+
+          if [[ "$STATUS" == cancelled ]]; then
+            text="Check which version runs."
+          else
+            text="$(server_result)"
+          fi
+          echo "text=$text" >> "$GITHUB_OUTPUT"
+
+      - name: Tell Slack the result
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/notify-slack
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          subject: backend deploy of `${{ inputs.tag }}`
+          status: ${{ job.status }}
+          details: ${{ steps.details.outputs.text }}
