@@ -48,7 +48,10 @@ jobs:
         uses: ./.github/actions/notify-slack
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          subject: key rotation of `${{ inputs.target }}`
+          app: sumni-finance-prod-backend
+          app-url: ${{ vars.API_URL }}/healthz
+          kind: key rotation
+          version: Keys ${{ inputs.target }}
           status: started
 
       - name: Install cloudflared
@@ -169,6 +172,9 @@ jobs:
         uses: ./.github/actions/notify-slack
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          subject: key rotation of `${{ inputs.target }}`
+          app: sumni-finance-prod-backend
+          app-url: ${{ vars.API_URL }}/healthz
+          kind: key rotation
+          version: Keys ${{ inputs.target }}
           status: ${{ job.status }}
           details: ${{ steps.details.outputs.text }}

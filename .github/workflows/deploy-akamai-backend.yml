@@ -47,7 +47,10 @@ jobs:
         uses: ./.github/actions/notify-slack
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          subject: backend deploy of `${{ inputs.tag }}`
+          app: sumni-finance-prod-backend
+          app-url: ${{ vars.API_URL }}/healthz
+          kind: deployment
+          version: Version ${{ inputs.tag }}
           status: started
 
       - name: Log into container registry
@@ -210,6 +213,9 @@ jobs:
         uses: ./.github/actions/notify-slack
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          subject: backend deploy of `${{ inputs.tag }}`
+          app: sumni-finance-prod-backend
+          app-url: ${{ vars.API_URL }}/healthz
+          kind: deployment
+          version: Version ${{ inputs.tag }}
           status: ${{ job.status }}
           details: ${{ steps.details.outputs.text }}

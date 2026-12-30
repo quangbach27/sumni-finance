@@ -1,11 +1,20 @@
 name: Notify Slack
-description: Posts the start or the result of a workflow run. A problem with Slack only gives a warning.
+description: Posts the start or the result of a workflow run as a card. A problem with Slack only gives a warning.
 inputs:
   webhook-url:
     description: "Slack webhook, from the secrets of the caller"
     required: true
-  subject:
-    description: "What runs, for example: backend deploy of `abc`"
+  app:
+    description: "What it is about, for example: sumni-finance-prod-backend"
+    required: true
+  app-url:
+    description: "Where the app runs"
+    required: true
+  kind:
+    description: "deployment or key rotation"
+    default: deployment
+  version:
+    description: "What is deployed or rotated, for example: Branch develop"
     required: true
   status:
     description: "started, or the job.status of the caller: success, failure or cancelled"
@@ -20,31 +29,54 @@ runs:
     - shell: bash
       env:
         SLACK_WEBHOOK_URL: ${{ inputs.webhook-url }}
-        SUBJECT: ${{ inputs.subject }}
+        APP: ${{ inputs.app }}
+        APP_URL: ${{ inputs.app-url }}
+        KIND: ${{ inputs.kind }}
+        VERSION: ${{ inputs.version }}
         STATUS: ${{ inputs.status }}
         DETAILS: ${{ inputs.details }}
       run: |
         started="$RUNNER_TEMP/notify-slack-started"
-        after="" took=""
+        took=""
         if [[ "$STATUS" == started ]]; then
           date +%s > "$started"
         elif [[ -s "$started" ]]; then
-          seconds=$(( $(date +%s) - $(cat "$started") ))
-          after=" after ${seconds}s" took=" (${seconds}s)"
+          took=" after $(( $(date +%s) - $(cat "$started") ))s"
         fi
 
-        case "$STATUS" in
-          started) text="$SUBJECT started by $GITHUB_ACTOR." ;;
-          success) text=":white_check_mark: $SUBJECT succeeded$took." ;;
-          cancelled) text=":warning: $SUBJECT was cancelled$after.${DETAILS:+ $DETAILS}" ;;
-          *) text=":x: $SUBJECT failed$after.${DETAILS:+ $DETAILS}" ;;
+        case "$KIND" in
+          "key rotation") name="Key Rotation" live="Succeeded" went_live="succeeded" ;;
+          *) name="Deployment" live="Live" went_live="went live" ;;
         esac
+        green="#2eb67d" yellow="#ecb22e" red="#e01e5a"
+        case "$STATUS" in
+          started) color="$green" icon=":gear:" result="Started" verb="started" DETAILS="" ;;
+          success) color="$green" icon=":sunglasses:" result="$live" verb="$went_live" DETAILS="" ;;
+          cancelled) color="$yellow" icon=":warning:" result="Cancelled" verb="was cancelled" ;;
+          *) color="$red" icon=":x:" result="Failed" verb="failed" ;;
+        esac
+        now="$(TZ=Asia/Ho_Chi_Minh date '+%H:%M:%S %B %-d, %Y')"
 
         # Slack reads &, < and > as markup, and a branch name may contain them.
         # The URL is a secret: pass it in a file descriptor, not in the command line.
-        run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        jq -n --arg text "$text" --arg url "$run_url" \
-          '{text: "sumni-finance: \($text | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) <\($url)|Run>"}' |
+        jq -n --arg color "$color" --arg name "$name" --arg app_url "$APP_URL" \
+          --arg run_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+          --arg title "$icon $name $result for App: $APP" \
+          --arg text "A $KIND for $APP $verb at $now (Vietnam time)$took.${DETAILS:+$'\n'$DETAILS}" \
+          --arg footer "$VERSION · by $GITHUB_ACTOR" '
+            def escape: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+            {attachments: [{
+              color: $color,
+              fallback: ($title | escape),
+              title: ($title | escape),
+              text: ($text | escape),
+              fields: [
+                {title: "App", value: "<\($app_url)|App Details>", short: true},
+                {title: $name, value: "<\($run_url)|\($name) Details>", short: true}
+              ],
+              footer: ($footer | escape),
+              mrkdwn_in: ["text", "fields"]
+            }]}' |
           curl -fsS --max-time 15 --output /dev/null -H 'Content-Type: application/json' \
             --data-binary @- --config <(printf 'url = "%s"\n' "$SLACK_WEBHOOK_URL") ||
           echo "::warning::cannot post to Slack"

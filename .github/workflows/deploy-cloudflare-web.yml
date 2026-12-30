@@ -56,7 +56,10 @@ jobs:
         uses: ./.ci/.github/actions/notify-slack
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          subject: web deploy of `${{ inputs.branch }}`
+          app: sumni-finance-prod-web
+          app-url: ${{ vars.WEB_URL }}
+          kind: deployment
+          version: Branch ${{ inputs.branch }}
           status: started
 
       # Before npm ci, so that only the source and the lockfile are scanned, not node_modules.
@@ -143,5 +146,8 @@ jobs:
         uses: ./.ci/.github/actions/notify-slack
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
-          subject: web deploy of `${{ inputs.branch }}`
+          app: sumni-finance-prod-web
+          app-url: ${{ vars.WEB_URL }}
+          kind: deployment
+          version: Branch ${{ inputs.branch }}
           status: ${{ job.status }}
