@@ -41,13 +41,7 @@ declare module '@tanstack/react-router' {
 export function AppRouter() {
   const { isLoading, user, signIn, signOut, getAccessToken } = useAuth();
 
-  if (isLoading) {
-    return (
-      <div className="flex min-h-svh">
-        <RoutePending />
-      </div>
-    );
-  }
+  if (isLoading) return <RoutePending />;
 
   // Registered during render, not in an effect: the router starts loading routes
   // (and their queries) in its own mount effect, which runs before ours would.

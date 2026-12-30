@@ -1,19 +1,19 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
+
 import { Link } from '@tanstack/react-router';
 
 import { CreateFundSourceButton } from '@/features/create-fund-source';
 
-import { fundSourceQueries } from '@/entities/fund-sources';
-
 import { ContentLayout } from '@/shared/ui/layout/content-layout';
 import { Button } from '@/shared/ui/shadcn/button';
 
-import { FundSourceEmptyState } from './fund-source-empty-state';
-import { FundSourceList } from './fund-source-list';
+import { FundSourceListSkeleton } from './fund-source-list-skeleton';
+
+const FundSourceList = lazy(() =>
+  import('./fund-source-list').then((m) => ({ default: m.FundSourceList })),
+);
 
 export function FundSourcesPage() {
-  const { data: fundSources } = useSuspenseQuery(fundSourceQueries.list());
-
   return (
     <ContentLayout
       title="Nguồn Quỹ"
@@ -21,16 +21,20 @@ export function FundSourcesPage() {
         <p>
           Theo dõi số dư các tài khoản ngân hàng và tiền mặt của bạn. Giao dịch được ghi nhận trong{' '}
           <Button
-            render={<Link to="/ledgers">Sổ cái</Link>}
+            render={<Link to="/ledgers" />}
             nativeButton={false}
             variant="link"
-            className="p-0 underline"
-          />
+            className="h-auto p-0 underline"
+          >
+            Sổ cái
+          </Button>
         </p>
       }
       additionalActions={<CreateFundSourceButton />}
     >
-      {fundSources.length === 0 ? <FundSourceEmptyState /> : <FundSourceList />}
+      <Suspense fallback={<FundSourceListSkeleton />}>
+        <FundSourceList />
+      </Suspense>
     </ContentLayout>
   );
 }
