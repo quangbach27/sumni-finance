@@ -3,6 +3,7 @@ cloudflare_account_id = "..."
 admin_ssh_public_key  = "ssh-ed25519 AAAA... you@laptop"
 deploy_ssh_public_key = "ssh-ed25519 AAAA... github-actions"
 access_emails         = ["you@example.com"]
+grafana_stack_slug    = "..." # only the <slug> of <slug>.grafana.net
 
 # Only if SSH through the tunnel does not work: your address (curl -4 ifconfig.me). Remove it afterwards.
 # admin_ssh_cidrs = ["203.0.113.7/32"]

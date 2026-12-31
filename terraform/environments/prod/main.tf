@@ -98,3 +98,26 @@ module "cloudflare_web" {
   web_domain  = local.web_domain
   worker_name = "${local.name}-web" # the name in web/wrangler.jsonc
 }
+
+# Synthetic Monitoring and the tokens of the module below.
+module "grafana_setup" {
+  source    = "../../modules/grafana/setup"
+  providers = { grafana = grafana.cloud }
+
+  name       = local.name
+  stack_slug = var.grafana_stack_slug
+}
+
+# Uptime checks, their Slack alerts and the dashboard.
+module "grafana_monitoring" {
+  source    = "../../modules/grafana/monitoring"
+  providers = { grafana = grafana.stack }
+
+  name              = local.name
+  web_url           = local.web_url
+  api_health_url    = "${local.api_url}/healthz"
+  slack_webhook_url = var.slack_webhook_url
+
+  # Reads the list of probes only after the tokens exist, so that one apply is enough.
+  depends_on = [module.grafana_setup]
+}

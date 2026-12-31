@@ -14,6 +14,7 @@ The backend and the database run on Akamai (Linode, `terraform/modules/akamai`),
 | Secrets | The `prod` GitHub environment, sent to the server by two workflows. Only the tunnel token comes from Terraform (see [Secrets](#secrets)) |
 | Logs | Alloy on the server ships its journal to Loki (see [Logs](#logs)) |
 | Metrics | Alloy also sends the metrics of the containers to Prometheus (see [Metrics](#metrics)) |
+| Monitoring | Uptime checks of the web app and the API, Slack alerts and a dashboard in Grafana Cloud (`grafana/setup`, `grafana/monitoring`, see [Monitoring](#monitoring)) |
 | Backups | Nightly encrypted dump to R2 (`cloudflare/r2-object-storage`), locked for 30 days, then deleted (see [Backups](#backups)) |
 | DNS | Cloudflare zone (`cloudflare/zone`). `cloudflare/app-web` owns `www` and the bare domain, which redirects to `www`; `cloudflare/tunnel` owns `api` and `ssh` |
 | API protection | Rate limit, body limit and timeouts in the backend, and Cloudflare in front of it (`cloudflare/api-protection`, see [API protection](#api-protection)) |
@@ -28,28 +29,30 @@ tf() { terraform -chdir=terraform/environments/prod "$@"; }
 
 1. **Cloudflare:** in the dashboard, turn on R2 and Zero Trust once, and check that One-time PIN is a login method of Zero Trust. Create an API token for Terraform with Edit on: Workers Scripts, Workers R2 Storage, Cloudflare Tunnel, Access: Apps and Policies, Access: Service Tokens, Account API Tokens (account); Zone, Zone Settings, DNS, Zone WAF, Single Redirect, SSL and Certificates, Workers Routes (all zones). It can create other tokens: keep it on your machine only.
 2. **Linode:** create a token with read/write on Linodes, Databases, VPCs and Firewalls.
-3. **Keys:** your own SSH key, a separate pair for GitHub Actions (`ssh-keygen -t ed25519 -N "" -f <file>`), and an `age` pair for the [backups](#backups).
-4. **Create everything.** Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in. Then:
+3. **Grafana Cloud:** in the stack that receives the logs, create an access policy token for Terraform with `accesspolicies:read`, `accesspolicies:write`, `accesspolicies:delete`, `stacks:read` and `stack-service-accounts:write`. It can create other tokens: keep it on your machine only.
+4. **Keys:** your own SSH key, a separate pair for GitHub Actions (`ssh-keygen -t ed25519 -N "" -f <file>`), and an `age` pair for the [backups](#backups).
+5. **Create everything.** Copy `terraform.tfvars.example` to `terraform.tfvars` in `environments/prod` and fill it in. Then:
    ```sh
-   export LINODE_TOKEN=... CLOUDFLARE_API_TOKEN=...
+   export LINODE_TOKEN=... CLOUDFLARE_API_TOKEN=... GRAFANA_CLOUD_ACCESS_POLICY_TOKEN=...
+   export TF_VAR_slack_webhook_url=...   # the same webhook as SLACK_WEBHOOK_URL
    tf init
    tf apply   # the database takes about 15 minutes
    ```
-5. **Check the server.** Its first start installs Docker, `cloudflared` and everything in `modules/akamai/app-backend/files`, and opens the tunnel, which takes a few minutes. Port 22 stays closed: set up [SSH through the tunnel](#connecting-to-the-server), then:
+6. **Check the server.** Its first start installs Docker, `cloudflared` and everything in `modules/akamai/app-backend/files`, and opens the tunnel, which takes a few minutes. Port 22 stays closed: set up [SSH through the tunnel](#connecting-to-the-server), then:
    ```sh
    ssh ssh.deadun.site cloud-init status --wait   # "done"
    ```
    If the tunnel does not come up, see [Connecting to the server](#connecting-to-the-server) and read `/var/log/cloud-init-output.log` there.
-6. **Create the app database:** Akamai only creates `defaultdb`, and its Terraform provider cannot add another. Open the [tunnel to the database](#connecting-to-the-database), then:
+7. **Create the app database:** Akamai only creates `defaultdb`, and its Terraform provider cannot add another. Open the [tunnel to the database](#connecting-to-the-database), then:
    ```sh
    PGPASSWORD="$(tf output -raw db_password)" \
      createdb -h localhost -p 5433 -U "$(tf output -raw db_username)" --maintenance-db=defaultdb sumni_finance
    ```
-7. **GitHub:** create the `prod` environment (repo Settings > Environments), limit its deployments to the default branch, and add everything under [Secrets](#secrets).
-8. **Go live:** deploy the backend (see [Deploying](#deploying)). It creates its tables in `sumni_finance`. Until then the API answers with an error of Cloudflare.
-9. **Logs, metrics and backups:** run **Rotate Server Keys** with `all`. None of them works before that.
-10. In WorkOS, add `https://www.deadun.site` to the allowed origins. In the application's **Redirects** tab, set the default redirect URI to `https://www.deadun.site/callback` and the initiate login URI to `https://www.deadun.site/login` (used when sign-in starts outside the app, e.g. from an invitation email).
-11. Deploy the web app and attach its domain: see [Web app](#web-app).
+8. **GitHub:** create the `prod` environment (repo Settings > Environments), limit its deployments to the default branch, and add everything under [Secrets](#secrets).
+9. **Go live:** deploy the backend (see [Deploying](#deploying)). It creates its tables in `sumni_finance`. Until then the API answers with an error of Cloudflare.
+10. **Logs, metrics and backups:** run **Rotate Server Keys** with `all`. None of them works before that.
+11. In WorkOS, add `https://www.deadun.site` to the allowed origins. In the application's **Redirects** tab, set the default redirect URI to `https://www.deadun.site/callback` and the initiate login URI to `https://www.deadun.site/login` (used when sign-in starts outside the app, e.g. from an invitation email).
+12. Deploy the web app and attach its domain: see [Web app](#web-app).
 
 For a domain that is not on Cloudflare yet: add its existing DNS records to `extra_records` of the `cloudflare/zone` module, apply with `-target=module.cloudflare_zone`, check that DNSSEC is off, set the `cloudflare_nameservers` output at the registrar, and wait until the zone is active.
 
@@ -112,7 +115,7 @@ Change the value in the GitHub environment, then run **Rotate Server Keys** with
 | Loki token | Create a second token in the same Grafana Cloud policy, change `LOKI_PASSWORD`, rotate `alloy`, check that logs arrive, delete the old token. With an expired token the API keeps working, but logs are missing from Loki without any alert |
 | Prometheus token | The same with `PROM_PASSWORD`; check that metrics arrive |
 | R2 key | `tf apply -replace='module.r2_object_storage[0].cloudflare_account_token.this["db-dumps"]'`, change both `R2_*KEY*` secrets, rotate `backup`. The old key stops working at once, so finish before 02:00 |
-| Slack webhook | Change `SLACK_WEBHOOK_URL`. The workflows use the new one at once, there is nothing to rotate |
+| Slack webhook | Change `SLACK_WEBHOOK_URL`. The workflows use the new one at once, there is nothing to rotate. For the alerts, also run `tf apply` with the new `TF_VAR_slack_webhook_url` |
 | `age` key | Change `AGE_RECIPIENT`, rotate `backup`. Keep the old private key until the dumps made with it are gone |
 | Backend values | Change them, then deploy the same tag again |
 | Tunnel token | Not from GitHub: `sudoedit /etc/sumni-finance/cloudflared.env` on the server, then `sudo systemctl restart cloudflared` |
@@ -179,12 +182,29 @@ The database's own logs are not shipped.
 Every minute, Alloy sends the CPU, memory, network and disk I/O of each container (`name` is `sumni-finance-backend` or `alloy`) to Prometheus, using its built-in cAdvisor. `cloudflared`, the backup, the server as a whole and the database are not covered.
 
 - Memory: `container_memory_working_set_bytes{env="prod"}`; the limit is `container_spec_memory_limit_bytes`
-- CPU cores: `sum by (name) (rate(container_cpu_usage_seconds_total{env="prod"}[5m]))`
+- CPU cores: `sum by (name) (rate(container_cpu_usage_seconds_total{env="prod"}[5m]))`; the limit is `container_spec_cpu_quota / container_spec_cpu_period`
 - Restarts: `changes(container_start_time_seconds{env="prod"}[1h])`
 
 For Grafana Cloud, `PROM_USER` is the numeric Prometheus user id, not the Loki one, and `PROM_PASSWORD` an access policy token with only `metrics:write`.
 
 cAdvisor needs a privileged container with the Docker socket and the disk of the server (read-only), so whoever controls Alloy controls the server. Never publish a port of it.
+
+## Monitoring
+
+`tf output -raw grafana_dashboard_url` prints the address of the dashboard: alerts and uptime, containers with their limits, and logs. It is changed in `modules/grafana/monitoring/files/dashboard.json`, not in Grafana.
+
+**Following one request:** copy the `Correlation-ID` header of its response (network tab of the browser) into **Correlation ID** at the top of the dashboard. **Log source** must include `sumni-finance-backend`, and the time range the request.
+
+| Check | How | Every | Runs in 31 days | Free plan | Alerts when at least 80% failed in |
+|---|---|---|---|---|---|
+| `https://www.deadun.site` | browser script (`files/website-check.js`) | 5 minutes | 8,928 | 10,000 browser | 15 minutes |
+| `https://api.deadun.site/healthz` | HTTP, must answer 200 | 1 minute | 44,640 | 100,000 API | 3 minutes |
+
+- Both run from Singapore only. Another location, or a shorter interval of the browser check, exceeds the free plan for the browser check. Other checks in the same Grafana organization count too.
+- Alerts go to Slack, also when a check stops sending results. Right after the first apply, a "no data" alert may arrive and resolve by itself.
+- The browser check looks for the title, heading and login button of the home page. After changing one of them, change the script and run `tf apply`.
+- **Backend errors** alerts when the backend logs 3 or more lines at level `ERROR` in 5 minutes (`error_log_threshold` in `modules/grafana/monitoring/alerts.tf`). Client errors (4xx) are not logged at that level. It stays silent when no logs arrive.
+- `/healthz` does not use the database, so a database outage raises an alert only through the errors of the requests that fail.
 
 ## Backups
 
@@ -239,10 +259,10 @@ First deploy, once the zone is active:
 
 ## Good to know
 
-- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep the disk of that machine encrypted, and a backup encrypted with `age`: without it, every resource must be imported by hand. It holds the database password, the tunnel token, the Access service token and the R2 keys in plain text.
+- **State:** a local, git-ignored file, `terraform/environments/prod/terraform.tfstate`. Only the machine that has it can apply. Keep the disk of that machine encrypted, and a backup encrypted with `age`: without it, every resource must be imported by hand. It holds the database password, the tunnel token, the Access service token, the R2 keys, the Grafana tokens and the Slack webhook in plain text.
 - **Server updates:** security patches of Ubuntu install by themselves. Docker and `cloudflared` upgrades (`sudo apt update && sudo apt upgrade`) and reboots are manual; everything starts again after a reboot. After a `cloudflared` upgrade, run `sudo systemctl restart cloudflared`, which cuts the SSH connection and takes the API down for a few seconds. Cloudflare supports a version for one year.
 - **Replacing the server:** changes to cloud-init, the image or the SSH keys in Terraform are ignored for an existing server. To apply them, run `tf apply -replace=module.backend.linode_instance.this` and, after it, wait for the tunnel. Then update `DEPLOY_SSH_KNOWN_HOSTS`, deploy, and run **Rotate Server Keys** with `all`. It holds no data, but the API is down meanwhile.
 - **Client id:** after changing `AUTH_CLIENT_ID`, deploy both the backend and the web.
-- **Alerts:** Slack shows the start and result of each deploy and key rotation, and Linode emails about high CPU of the server. Nothing watches the backups, the database or 5xx answers.
+- **Alerts:** Slack shows the start and result of each deploy and key rotation, and when the web app or the API is down or the backend logs errors (see [Monitoring](#monitoring)). Linode emails about high CPU of the server. Nothing alerts about the backups or the database itself.
 - **Deleting the database or a bucket:** Terraform refuses (`prevent_destroy`).
 - **Login domain:** `VITE_AUTH_API_HOSTNAME` is not set, so WorkOS's default domain is used. Production needs a custom one (see `web/src/shared/config/env.ts`).

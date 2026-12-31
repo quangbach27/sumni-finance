@@ -25,6 +25,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 300m
+    cpus: "0.75"
+    pids_limit: 200
     logging: *logging
 
   alloy:
@@ -52,6 +54,7 @@ services:
     privileged: true # cAdvisor needs it. Equals root on the server, so never publish a port
     security_opt: ["no-new-privileges:true"]
     mem_limit: 300m
+    cpus: "0.5"
     logging: *logging
 
 volumes:
