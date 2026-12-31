@@ -19,15 +19,17 @@ export function FundSourceBar({
   ...balances
 }: FundSourceBarProps) {
   return (
-    <div className="border-primary bg-background flex flex-col overflow-hidden rounded-xl border-[1.5px] @6xl:flex-row">
-      <FundSourceSelect
-        periodUuid={periodUuid}
-        value={fundSourceUuid}
-        onChange={onFundSourceChange}
-        className="bg-primary/10 p-4 md:px-6 @6xl:basis-[36%]"
-      />
+    <div className="bg-background flex flex-col rounded-xl border @6xl:flex-row @6xl:items-center">
+      <div className="p-3 md:p-4 @6xl:w-1/4 @6xl:shrink-0">
+        <FundSourceSelect
+          periodUuid={periodUuid}
+          value={fundSourceUuid}
+          onChange={onFundSourceChange}
+        />
+      </div>
+      <div className="bg-border hidden h-12 w-px shrink-0 @6xl:block" aria-hidden />
       <BalanceSummary
-        className="hidden border-t px-6 py-4 md:grid @6xl:flex-1 @6xl:border-t-0 @6xl:border-l"
+        className="hidden border-t px-6 py-4 md:grid @6xl:flex-1 @6xl:border-t-0"
         {...balances}
       />
     </div>
