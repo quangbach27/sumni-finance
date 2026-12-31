@@ -34,3 +34,19 @@ variable "cloudflare_account_id" {
     error_message = "Required: without it, Terraform would destroy the zone, the web app and the tunnel."
   }
 }
+
+variable "grafana_stack_slug" {
+  description = "Slug of the Grafana Cloud stack: <slug>.grafana.net."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9]+$", var.grafana_stack_slug))
+    error_message = "Only the slug, without .grafana.net or https://."
+  }
+}
+
+variable "slack_webhook_url" {
+  description = "Slack webhook for the alerts. Pass it as TF_VAR_slack_webhook_url."
+  type        = string
+  sensitive   = true
+}

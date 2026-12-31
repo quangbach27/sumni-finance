@@ -56,6 +56,12 @@ output "access_client_secret" {
   sensitive = true
 }
 
+# Monitoring
+
+output "grafana_dashboard_url" {
+  value = module.grafana_monitoring.dashboard_url
+}
+
 # Object storage
 
 output "r2_endpoint" {
