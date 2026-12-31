@@ -202,11 +202,6 @@ export interface components {
             /** @description Identity provider organization id. */
             id: string;
             name: string;
-            external_id?: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
         };
         ListOrganizationsResponse: {
             items: components["schemas"]["Organization"][];

@@ -93,13 +93,9 @@ type ListOrganizationsResponse struct {
 
 // Organization defines model for Organization.
 type Organization struct {
-	CreatedAt  time.Time `json:"created_at"`
-	ExternalId *string   `json:"external_id,omitempty"`
-
 	// Id Identity provider organization id.
-	Id        string    `json:"id"`
-	Name      string    `json:"name"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Id   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // OrganizationMember defines model for OrganizationMember.

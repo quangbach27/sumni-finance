@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	common "github.com/quangbach27/golang-common"
 	"github.com/workos/workos-go/v11"
@@ -16,8 +15,6 @@ import (
 
 const (
 	membershipsPageSize = 100
-	// maxConcurrentOrgFetches bounds the parallel GET /organizations/{id} calls.
-	maxConcurrentOrgFetches = 5
 	// maxConcurrentUserFetches bounds the parallel GET /users/{id} calls made
 	// when a membership comes without its user.
 	maxConcurrentUserFetches = 5
@@ -41,45 +38,13 @@ func NewOrganizationsReadModel(client *workos.Client) (*OrganizationsReadModel, 
 	return &OrganizationsReadModel{client: client}, nil
 }
 
+// ListOrganizationsByUser pages through the user's active memberships and returns
+// their organizations in the order WorkOS lists them, without duplicates. The
+// membership carries the organization name, so no organization is fetched.
 func (rm *OrganizationsReadModel) ListOrganizationsByUser(
 	ctx context.Context,
 	userID string,
 ) (portHttp.ListOrganizationsResponse, error) {
-	orgIDs, err := rm.listActiveOrganizationIDs(ctx, userID)
-	if err != nil {
-		return portHttp.ListOrganizationsResponse{}, err
-	}
-
-	items := make([]portHttp.Organization, len(orgIDs))
-
-	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(maxConcurrentOrgFetches)
-	for i, id := range orgIDs {
-		g.Go(func() error {
-			org, err := rm.client.Organizations().Get(gctx, id)
-			if err != nil {
-				return fmt.Errorf("workos get organization %s: %w", id, err)
-			}
-
-			item, err := toOrganization(org)
-			if err != nil {
-				return err
-			}
-
-			items[i] = item
-			return nil
-		})
-	}
-	if err := g.Wait(); err != nil {
-		return portHttp.ListOrganizationsResponse{}, err
-	}
-
-	return portHttp.ListOrganizationsResponse{Items: items}, nil
-}
-
-// listActiveOrganizationIDs pages through the user's active memberships and returns
-// their organization ids in the order WorkOS lists them, without duplicates.
-func (rm *OrganizationsReadModel) listActiveOrganizationIDs(ctx context.Context, userID string) ([]string, error) {
 	limit := membershipsPageSize
 	it := rm.client.OrganizationMembership().List(ctx, &workos.OrganizationMembershipListParams{
 		PaginationParams: workos.PaginationParams{Limit: &limit},
@@ -89,46 +54,32 @@ func (rm *OrganizationsReadModel) listActiveOrganizationIDs(ctx context.Context,
 		},
 	})
 
-	ids := []string{}
+	items := []portHttp.Organization{}
 	seen := map[string]struct{}{}
 	for it.Next() {
-		id := it.Current().OrganizationID
-		if _, ok := seen[id]; ok {
+		m := it.Current()
+		if _, dup := seen[m.OrganizationID]; dup {
 			continue
 		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
+		seen[m.OrganizationID] = struct{}{}
+		items = append(items, toOrganization(m))
 	}
 	if err := it.Err(); err != nil {
-		return nil, fmt.Errorf("workos list organization memberships: %w", err)
+		return portHttp.ListOrganizationsResponse{}, fmt.Errorf("workos list organization memberships: %w", err)
 	}
 
-	return ids, nil
+	return portHttp.ListOrganizationsResponse{Items: items}, nil
 }
 
-func toOrganization(org *workos.Organization) (portHttp.Organization, error) {
-	createdAt, err := time.Parse(time.RFC3339, org.CreatedAt)
-	if err != nil {
-		return portHttp.Organization{}, fmt.Errorf("workos organization %s: parse created_at: %w", org.ID, err)
+// toOrganization falls back to the organization id when WorkOS sends no name, so
+// the organization can still be selected.
+func toOrganization(m *workos.UserOrganizationMembership) portHttp.Organization {
+	name := m.OrganizationID
+	if n := nonEmpty(m.OrganizationName); n != nil {
+		name = *n
 	}
 
-	updatedAt, err := time.Parse(time.RFC3339, org.UpdatedAt)
-	if err != nil {
-		return portHttp.Organization{}, fmt.Errorf("workos organization %s: parse updated_at: %w", org.ID, err)
-	}
-
-	var externalID *string
-	if org.ExternalID != nil && *org.ExternalID != "" {
-		externalID = org.ExternalID
-	}
-
-	return portHttp.Organization{
-		Id:         org.ID,
-		Name:       org.Name,
-		ExternalId: externalID,
-		CreatedAt:  createdAt,
-		UpdatedAt:  updatedAt,
-	}, nil
+	return portHttp.Organization{Id: m.OrganizationID, Name: name}
 }
 
 // ListMembers pages through the active memberships of the organization and keeps
