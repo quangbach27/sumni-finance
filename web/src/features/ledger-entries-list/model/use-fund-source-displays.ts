@@ -16,7 +16,8 @@ export type FundSourceDisplay = { label: string; colorClassName?: string };
 /**
  * Label and dot colour per fund source. In a period, coloured by its position in the
  * period (as elsewhere); in a fund-source scope, just that fund source's label.
- * Both queries are already loaded by the page, so they don't suspend here.
+ * Neither query suspends: until its data arrives, `getFundSourceDisplay` falls back to the
+ * entry's own fund source name.
  */
 export function useFundSourceDisplays(scope: EntriesScope) {
   const { data: period } = useQuery({

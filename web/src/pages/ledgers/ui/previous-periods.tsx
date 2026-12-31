@@ -19,8 +19,6 @@ import {
   TableRow,
 } from '@/shared/ui/shadcn/table';
 
-const PREVIOUS_PERIOD_COUNT = 5;
-
 function BalanceChange({ period }: { period: LedgerPeriod }) {
   if (period.closingBalance === undefined) return '–';
 
@@ -146,9 +144,7 @@ function PeriodCardList({ periods }: { periods: LedgerPeriod[] }) {
 }
 
 export function PreviousPeriods() {
-  const { data } = useSuspenseQuery(
-    ledgerQueries.list({ status: 'reconciled', page_size: PREVIOUS_PERIOD_COUNT }),
-  );
+  const { data } = useSuspenseQuery(ledgerQueries.previous());
 
   if (data.items.length === 0) return null;
 

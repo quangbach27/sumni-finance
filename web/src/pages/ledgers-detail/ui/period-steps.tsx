@@ -2,19 +2,25 @@ import { lazy, Suspense } from 'react';
 
 import { useSuspenseQuery } from '@tanstack/react-query';
 
-import { ReconcilePanel } from '@/features/reconcile-ledger-period';
-
 import { ledgerQueries } from '@/entities/ledgers';
 
 import { Card } from '@/shared/ui/shadcn/card';
 import { Steps, StepsContent, StepsList, StepsTrigger } from '@/shared/ui/steps';
 
 import { ClosePeriodButton } from './close-period-button';
+import { LedgerPeriodPreviewSkeleton } from './ledger-period-preview-skeleton';
+import { ReconcilePanelSkeleton } from './reconcile-panel-skeleton';
 import { ReopenPeriodButton } from './reopen-period-button';
 
 const LedgerPeriodPreview = lazy(() =>
   import('./ledger-period-preview').then((m) => ({
     default: m.LedgerPeriodPreview,
+  })),
+);
+
+const ReconcilePanel = lazy(() =>
+  import('@/features/reconcile-ledger-period').then((m) => ({
+    default: m.ReconcilePanel,
   })),
 );
 
@@ -48,13 +54,15 @@ export function PeriodSteps({ periodUuid }: Props) {
         </div>
 
         <StepsContent step={1}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<LedgerPeriodPreviewSkeleton />}>
             <LedgerPeriodPreview periodUuid={periodUuid} />
           </Suspense>
         </StepsContent>
 
         <StepsContent step={2}>
-          <ReconcilePanel periodUuid={periodUuid} />
+          <Suspense fallback={<ReconcilePanelSkeleton />}>
+            <ReconcilePanel periodUuid={periodUuid} />
+          </Suspense>
         </StepsContent>
         <StepsContent step={3}>
           <div className="px-5 py-4 md:px-6">Heel0p</div>

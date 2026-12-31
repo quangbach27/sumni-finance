@@ -33,9 +33,11 @@ type Props = {
   periodUuid: string;
 };
 
-/** Opening, change and live balance of each fund source in an opened period. */
+/** Opening, change and live balance of each fund source. Shown for an opened period only. */
 export function PeriodFundSourcesTable({ periodUuid }: Props) {
   const { data: period } = useSuspenseQuery(ledgerQueries.detail(periodUuid));
+
+  if (period.status !== 'opened') return null;
 
   const rows = period.statements.map((statement) => ({
     uuid: statement.uuid,
@@ -49,7 +51,7 @@ export function PeriodFundSourcesTable({ periodUuid }: Props) {
   const totalCurrent = rows.reduce((total, row) => total + row.current, 0);
 
   return (
-    <section>
+    <section className="mt-8">
       <h2 className="text-lg font-bold">
         Nguồn quỹ{' '}
         <span className="text-muted-foreground font-normal">

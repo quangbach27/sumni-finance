@@ -1,19 +1,23 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
+
 import { Link } from '@tanstack/react-router';
 import { ListTreeIcon } from 'lucide-react';
-
-import { ledgerQueries } from '@/entities/ledgers';
 
 import { ContentLayout } from '@/shared/ui/layout/content-layout';
 import { Button } from '@/shared/ui/shadcn/button';
 
-import { NextPeriodCard } from './next-period-card';
-import { PreviousPeriods } from './previous-periods';
-import { UnlockedPeriodCard } from './unlocked-period-card';
+import { CurrentPeriodSkeleton } from './current-period-skeleton';
+import { PreviousPeriodsSkeleton } from './previous-periods-skeleton';
+
+const CurrentPeriod = lazy(() =>
+  import('./current-period').then((m) => ({ default: m.CurrentPeriod })),
+);
+
+const PreviousPeriods = lazy(() =>
+  import('./previous-periods').then((m) => ({ default: m.PreviousPeriods })),
+);
 
 export function LedgersPage() {
-  const { data: period } = useSuspenseQuery(ledgerQueries.unlock());
-
   return (
     <ContentLayout
       title="Sổ cái"
@@ -37,9 +41,13 @@ export function LedgersPage() {
       }
     >
       <div className="mt-6">
-        {period ? <UnlockedPeriodCard period={period} /> : <NextPeriodCard />}
+        <Suspense fallback={<CurrentPeriodSkeleton />}>
+          <CurrentPeriod />
+        </Suspense>
       </div>
-      <PreviousPeriods />
+      <Suspense fallback={<PreviousPeriodsSkeleton />}>
+        <PreviousPeriods />
+      </Suspense>
     </ContentLayout>
   );
 }

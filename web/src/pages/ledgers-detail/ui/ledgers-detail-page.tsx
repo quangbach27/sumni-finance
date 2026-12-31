@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { BookOpenIcon, ListTreeIcon, Pencil } from 'lucide-react';
 
@@ -9,8 +9,12 @@ import { ledgerQueries } from '@/entities/ledgers';
 import { formatDayMonth } from '@/shared/lib/format-date';
 import { ContentLayout } from '@/shared/ui/layout/content-layout';
 import { Button } from '@/shared/ui/shadcn/button';
+import { Skeleton } from '@/shared/ui/shadcn/skeleton';
 
-import { PeriodSteps } from './period-steps';
+import { PeriodFundSourcesTableSkeleton } from './period-fund-sources-table-skeleton';
+import { PeriodStepsSkeleton } from './period-steps-skeleton';
+
+const PeriodSteps = lazy(() => import('./period-steps').then((m) => ({ default: m.PeriodSteps })));
 
 const PeriodFundSourcesTable = lazy(() =>
   import('./period-fund-sources-table').then((m) => ({
@@ -22,15 +26,21 @@ const route = getRouteApi('/_app/ledgers_/$uuid/');
 
 export function LedgerDetailsPage() {
   const { uuid } = route.useParams();
-  const { data: period } = useSuspenseQuery(ledgerQueries.detail(uuid));
+  // Not a suspense query, so the page shows before the period arrives. A failed load is
+  // thrown to the route's error screen by the sections below.
+  const { data: period } = useQuery(ledgerQueries.detail(uuid));
 
   return (
     <ContentLayout
-      title={period.name}
+      title={period ? period.name : <Skeleton className="h-8 w-56 md:h-10" />}
       description={
-        <p>
-          {formatDayMonth(period.openDate)} – {formatDayMonth(period.closeDate)}
-        </p>
+        period ? (
+          <p>
+            {formatDayMonth(period.openDate)} – {formatDayMonth(period.closeDate)}
+          </p>
+        ) : (
+          <Skeleton className="mt-1 h-5 w-32" />
+        )
       }
       additionalActions={
         <>
@@ -54,7 +64,7 @@ export function LedgerDetailsPage() {
             <BookOpenIcon data-icon="inline-start" />
             Tất cả bút toán
           </Button>
-          {period.status === 'opened' && (
+          {period?.status === 'opened' && (
             <Button
               size="lg"
               nativeButton={false}
@@ -68,15 +78,13 @@ export function LedgerDetailsPage() {
       }
     >
       <div className="mt-6">
-        <PeriodSteps periodUuid={uuid} />
+        <Suspense fallback={<PeriodStepsSkeleton />}>
+          <PeriodSteps periodUuid={uuid} />
+        </Suspense>
       </div>
-      {period.status === 'opened' && (
-        <div className="mt-8">
-          <Suspense fallback={null}>
-            <PeriodFundSourcesTable periodUuid={uuid} />
-          </Suspense>
-        </div>
-      )}
+      <Suspense fallback={<PeriodFundSourcesTableSkeleton />}>
+        <PeriodFundSourcesTable periodUuid={uuid} />
+      </Suspense>
     </ContentLayout>
   );
 }

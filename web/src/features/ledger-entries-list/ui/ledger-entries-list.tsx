@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 
 import type { LedgerEntryPage } from '@/entities/ledgers';
 
-import { Skeleton } from '@/shared/ui/shadcn/skeleton';
 import {
   FilterBar,
   type FilterConfig,
   TableParamsProvider,
   useTableParamsState,
 } from '@/shared/ui/table-filters';
+import { TableResultsSkeleton } from '@/shared/ui/table-results-skeleton';
 
 import { useFundSourceFilterConfig, usePeriodFilterConfig } from '../model/entries-filter-config';
 import type { EntriesScope } from '../model/entries-scope';
@@ -70,7 +70,7 @@ function EntriesListBody({ scope, emptyState, children }: LedgerEntriesListProps
     isPlaceholderData,
   } = useLedgerEntriesQuery(scope, selectTotalCount);
 
-  if (isPending) return <Skeleton className="h-96 w-full rounded-xl" />;
+  if (isPending) return <TableResultsSkeleton />;
 
   if (totalCount === 0 && !hasActiveFilters && !isPlaceholderData) return emptyState;
 

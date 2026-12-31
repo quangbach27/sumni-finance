@@ -206,6 +206,10 @@
   html {
     @apply font-sans;
   }
+  /* Full height, so pending and error screens outside the app shell can center themselves. */
+  #root {
+    @apply flex min-h-svh flex-col;
+  }
 
   code,
   pre {

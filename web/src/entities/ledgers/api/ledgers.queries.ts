@@ -5,6 +5,7 @@ import { getPeriods, type GetPeriodsQuery } from './get-periods';
 import { getUnlockPeriod } from './get-unlock-period';
 
 const PATH_PREFIX = '/api/v1/ledger-periods' as const;
+const PREVIOUS_PERIOD_COUNT = 5;
 
 export const queries = {
   all: () => [PATH_PREFIX] as const,
@@ -15,6 +16,9 @@ export const queries = {
       queryKey: [...queries.lists(), query] as const,
       queryFn: ({ signal }) => getPeriods(query, signal),
     }),
+
+  /** The latest reconciled periods, newest first. */
+  previous: () => queries.list({ status: 'reconciled', page_size: PREVIOUS_PERIOD_COUNT }),
 
   unlocks: () => [...queries.all(), 'unlock'] as const,
   unlock: () =>
