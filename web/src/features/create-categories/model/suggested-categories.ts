@@ -3,23 +3,18 @@ import type { CategoryRow, CreateCategoriesSchema } from './schema';
 export const suggestedCategoryRows: CategoryRow[] = [
   {
     name: 'Hiệp Thông',
-    description:
-      'Các khoản thu chi liên quan đến Hiệp Thông: lễ 1/10, cảm tạ, đặc biệt và chủ nhật.',
+    description: 'Dùng để ghi nhận các khoản hiệp thông',
     tags: ['1/10', 'Cảm tạ', 'Đặc biệt', 'Chủ nhật'],
   },
   {
-    name: 'Vận Hành',
-    description: 'Chi phí vận hành thường xuyên như tiền thuê nhà, tiền điện.',
-    tags: ['Tiền thuê nhà', 'Tiền điện'],
+    name: 'Hóa Đơn',
+    description:
+      'Dùng để quản lý các khoản hóa đơn như tiền điện, tiền thuê nhà và các chi phí định kỳ khác, giúp theo dõi và thanh toán đúng hạn.',
+    tags: ['Hóa đơn điện', 'Hóa đơn thuê nhà'],
   },
   {
-    name: 'Quỹ Văn Phòng',
-    description: 'Thu chi của quỹ văn phòng: Love Lunch và khoản thu từ thành viên.',
-    tags: ['Love Lunch', 'Thu từ thành viên'],
-  },
-  {
-    name: 'Khác',
-    description: 'Các khoản không thuộc danh mục nào ở trên.',
+    name: 'Văn Phòng',
+    description: 'Dùng để quản lý các khoản thu chi của văn phòng như trang trí, love lunch, ...',
     tags: [],
   },
 ];
